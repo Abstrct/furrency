@@ -12,6 +12,7 @@ import { roster } from '../net/roster';
 import { txq } from '../wallet/queue';
 import { audio } from '../core/audio';
 import { beastName, fmtAlpha, shards } from '../lore';
+import { spendableAlpha } from '../game/funds';
 
 const nameOf = (pid: string) => {
   const p = empire.players.get(pid);
@@ -121,7 +122,8 @@ export function startAlarms(go: (path: string) => void) {
 
 interface Snap { at: number; alpha: string; ore: number; kin: string[]; king: boolean }
 const snapKey = (pid: string) => `furrency.away.${pid}`;
-const take = (p: PlayerState): Snap => ({ at: Date.now(), alpha: p.alpha.toString(), ore: p.ore, kin: [...p.structs.values()].filter((s) => !s.destroyed && s.built).map((s) => s.id), king: [...p.structs.values()].some((s) => s.typeId === 1 && !s.destroyed) });
+// All the alpha the chief can spend, so gathering it from their own addresses into the vault isn't news.
+const take = (p: PlayerState): Snap => ({ at: Date.now(), alpha: spendableAlpha(p).toString(), ore: p.ore, kin: [...p.structs.values()].filter((s) => !s.destroyed && s.built).map((s) => s.id), king: [...p.structs.values()].some((s) => s.typeId === 1 && !s.destroyed) });
 
 export function watchAway() {
   let told = '';

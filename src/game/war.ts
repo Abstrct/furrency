@@ -213,10 +213,14 @@ export interface Shot {
   damage: number; hits: number; stone: number; cracked: boolean;
   counters: { by: string; type: number; dmg: number }[];
   back: number; targetFelled: boolean; targetHpAfter: number; targetMax: number;
+  /** Damage a felled mark bursts back onto the attacker as it goes (postDestructionDamage). */
+  rebound: number;
 }
 export interface Blow {
   key: string; attackerId: string; attackerType: number; attackerOwner: string; guided: boolean;
   shots: Shot[]; cannon: number; attackerHpAfter: number; attackerMax: number; attackerFelled: boolean;
+  /** The attacker's own weapon kicking back (recoilDamage). */
+  recoil: number;
 }
 const n = (v: unknown) => Number(v ?? 0) || 0;
 const b = (v: unknown) => v === true || v === 'true';
@@ -233,8 +237,8 @@ export function readBlow(data: any, key: string, typeOf: (id: number) => StructT
     const id = String(r.targetStructId || '');
     let s = shots[shots.length - 1];
     // a multi-shot volley is told as several rows for one mark; only the last carries the outcome
-    if (!s || s.targetId !== id || s.counters.length || s.back || s.targetFelled) {
-      s = { targetId: id, targetType: n(r.targetStructTypeId), targetOwner: String(r.targetPlayerId || ''), evaded: false, blockerFelled: false, damage: 0, hits: 0, stone: 0, cracked: false, counters: [], back: 0, targetFelled: false, targetHpAfter: 0, targetMax: n(r.targetHealthMax) };
+    if (!s || s.targetId !== id || s.counters.length || s.back || s.targetFelled || s.rebound) {
+      s = { targetId: id, targetType: n(r.targetStructTypeId), targetOwner: String(r.targetPlayerId || ''), evaded: false, blockerFelled: false, damage: 0, hits: 0, stone: 0, cracked: false, counters: [], back: 0, targetFelled: false, targetHpAfter: 0, targetMax: n(r.targetHealthMax), rebound: 0 };
       shots.push(s);
     }
     if (n(r.damageDealt) > 0) s.hits++;
@@ -245,6 +249,8 @@ export function readBlow(data: any, key: string, typeOf: (id: number) => StructT
     s.stone = Math.max(s.stone, n(r.damageReduction)); s.cracked = s.cracked || b(r.armourPiercing);
     for (const c of r.eventAttackDefenderCounterDetail || []) s.counters.push({ by: String(c.counterByStructId), type: n(c.counterByStructTypeId), dmg: n(c.counterDamage) });
     if (b(r.targetCountered)) s.back = n(r.targetCounteredDamage);
+    // Read every blow back even on the row that fells the mark: the fall never hides what it did first.
+    if (b(r.postDestructionDamageToAttacker)) s.rebound += n(r.postDestructionDamage);
     s.targetFelled = s.targetFelled || b(r.targetDestroyed);
     s.blockerFelled = s.blockerFelled || b(r.blockerDestroyed);
     if (r.blockerHealthAfter != null) s.blockerHpAfter = n(r.blockerHealthAfter);
@@ -256,6 +262,7 @@ export function readBlow(data: any, key: string, typeOf: (id: number) => StructT
     guided: d.weaponControl === 'guided' || d.weaponControl === 1 || (!d.weaponControl && typeOf(typeId)?.primaryWeaponControl === 'guided'),
     shots, cannon: n(d.planetaryDefenseCannonDamage), attackerHpAfter: n(d.attackerHealthAfter), attackerMax: n(d.attackerHealthMax) || n(typeOf(typeId)?.maxHealth),
     attackerFelled: n(d.attackerHealthAfter) === 0 && d.attackerHealthAfter != null,
+    recoil: b(d.recoilDamageToAttacker) ? n(d.recoilDamage) : 0,
   };
 }
 
@@ -275,7 +282,9 @@ export function tellBlow(bw: Blow, who: (structId: string, typeId: number, owner
     } else if (bw.attackerFelled && !sh.damage) bits.push({ text: 'TOO LATE', tone: 'miss' });
     if (sh.targetFelled) bits.push({ text: `${cap(who(sh.targetId, sh.targetType, sh.targetOwner))} FALLS!`, tone: 'fell' });
     if (sh.back) bits.push({ text: `${cap(who(sh.targetId, sh.targetType, sh.targetOwner))} BACK −${sh.back}`, tone: 'back' });
+    if (sh.rebound) bits.push({ text: `${cap(who(sh.targetId, sh.targetType, sh.targetOwner))} BURSTS −${sh.rebound}`, tone: 'back' });
   }
+  if (bw.recoil) bits.push({ text: `RECOIL −${bw.recoil}`, tone: 'back' });
   if (bw.cannon) bits.push({ text: `THORN SPIRE −${bw.cannon}`, tone: 'back' });
   if (bw.attackerFelled) bits.push({ text: `${cap(who(bw.attackerId, bw.attackerType, bw.attackerOwner))} FALLS`, tone: 'fell' });
   return { head, bits };

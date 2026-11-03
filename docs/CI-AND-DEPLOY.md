@@ -66,6 +66,7 @@ empty value means the default.
 | `SITE_URL` / `VITE_SITE_URL` | none (relative tags); on Pages, the Pages address | Canonical, OG/Twitter, sitemap, 404 home |
 | `VITE_LCD_URL` | `https://public.testnet.structs.network` | Chain REST |
 | `VITE_RPC_WS_URL` | `wss://public.testnet.structs.network:26657/websocket` | Live blocks |
+| `VITE_RPC_URL` | the `VITE_RPC_WS_URL` host over https | Reads pinned to one block (`abci_query`): spend planning and proving a dropped tx |
 | `VITE_GRASS_URL` | `wss://beta.playstructs.com:1443` | Clan event stream (`off` disables it) |
 | `VITE_DEFAULT_GUILD` | `0-5` | The clan whose infrastructure backs the client by default |
 | `VITE_GUILD_DATA` | on | `off` stops reading the clan Guild API (chain only) |
@@ -92,9 +93,13 @@ concurrency: { group: ci-${{ github.ref }}, cancel-in-progress: true }   # a new
 
 | Suite | Checks |
 |---|---|
-| `tests/pow.test.ts` | The howl hasher's midstate SHA-256 against `@noble/hashes` for one- and two-block tails, exact nonce editing, structsd's difficulty curve |
-| `tests/wallet.test.ts` | Re-encodes real signed testnet transactions (`tests/fixtures/signed-txs.json`) byte for byte, verifies their signatures over our SignDoc, derives addresses, checks the clan sign-in message. Nothing is broadcast. |
-| `tests/words.test.ts` | Every struct type has its own fur name, chain refusals become short signs (never sentences), "guild" never shows, time and pace words |
+| `tests/pow.test.ts` | The howl hasher's midstate SHA-256 against `@noble/hashes` for one- and two-block tails, exact nonce editing, structsd v0.22.0's integer difficulty against its own test vectors |
+| `tests/wallet.test.ts` | Re-encodes real signed testnet transactions (`tests/fixtures/signed-txs.json`, including v0.22.0 vault sends and vault-first reactor legs with `timeout_height`) byte for byte, verifies their signatures over our SignDoc, derives addresses, checks the clan sign-in message, 256-bit Coin amounts. Nothing is broadcast. |
+| `tests/funds.test.ts` | Spending from the vault against an in-memory chain: only the shortfall is gathered (in the same tx, ahead of the spend), foreign addresses never count, rights are checked, pulls go vault first, and every read for one spend is pinned to one height (over the RPC's `abci_query`), and an answer for another block is refused |
+| `tests/queue.test.ts` | A tx the chain has no record of: pending until its `timeout_height` passes, then dropped only with its account sequence unmoved (a game move goes again, an alpha move never on its own), and never re-sent when the sequence moved or nothing can prove it; unknown fates are re-checked 10→600 blocks and never pruned, cleared or retried; unreadable records are quarantined |
+| `tests/war.test.ts` | A blow read back from an `EventAttack`: every shot in order, counters, answers and bursts kept on the row that fells the mark, recoil, and the attacker's fall told last |
+| `tests/clan.test.ts` | A clan's snapshot meta, judged as the reference client's `validateReadSnapshot` judges it (chain, contract and cache epoch, protocol, inventory authority, readiness, model list, consistent heights, not past our tip). Each case's verdict was taken from the reference run on the same meta. Includes a real readiness row read from a live v0.22.0 guild stack. An older server is judged by lag alone |
+| `tests/words.test.ts` | Live struct-type numbers override the bundle (names kept). Every struct type has its own fur name, chain refusals become short signs (never sentences), "guild" never shows, time and pace words |
 | `tests/site.test.ts` | The site plugin with and without `SITE_URL` (root and project path): share tags, robots, sitemap, 404, and the links to playstructs.com and structs.ai |
 
 ### `smoke` (30 min, after `check`): end-to-end against the live testnet
@@ -219,6 +224,37 @@ CI doesn't build or push the image.
 | Share card and icons (`public/og.png`, `icon-*.png`, `favicon-32.png`) | Locally: `node scripts/brand/render.mjs http://localhost:5193` with `pnpm dev` running; results are committed | Drawn by the game's own ink in a real browser |
 | Playtest lab and the ten playtesters (`qa/lab.mjs`, `qa/PLAYTEST.md`) | Locally, against a private devnet | Needs a `structsd` binary, and it signs real transactions |
 | Devnet end-to-end (join, call, dig, forge, prowl) | Locally | Needs a private chain |
+
+### The v0.22.0 money paths, on a local chain
+
+The vault, gathering and expiry paths were checked end to end on a single-node chain built from structsd `96cea3a` (v0.22.0), with the `furrency-devnet` preview signing through the real paw and deed queue. A plain `staking delegate` creates the test chief and leaves its stake at the primary address, and faucet alpha stays there too: exactly the retained alpha and retained stake the public testnet no longer has.
+
+| Deed | What the chain shows |
+|---|---|
+| FEED 3 α, empty vault | One tx: `MsgPlayerSend` 3 α primary → vault, then `MsgReactorInfuse` `ownerId`. The vault is provisioned in the tx, primary 40 → 37 α, vault stake 3 α, `timeout_height` = signed height + 60 |
+| SEND 1 α to a chief, 0.4 α in the vault | Gathers exactly 0.6 α, then `MsgVaultSend`. The recipient's vault gains 1 α |
+| SEND 0.5 α to an address | Gathers 0.5 α, then `MsgPlayerSend` from the vault. The address gains 0.5 α |
+| PULL 4 α (vault 3, primary 10) | One tx, two legs: vault 3 α by `ownerId`, then primary 1 α by `delegator_address`. A cooldown entry appears on each |
+| A tx signed to lapse next block, never sent | Pending before expiry. After it, with the sequence unmoved, the game move re-queues and the alpha move fails as "nothing moved". The stale bytes are refused with code 30 (LAPSED) |
+| FEED 2.5 α through the GLOW dialog | ALPHA 35.90 → 33.40, YOURS 9.00 → 11.50, and the same gather-then-infuse tx |
+| CALL a Glow Stone (type 20), then the howl | The howl task is anchored on the chain's own build start (block 370, range 700). The engine sends `MsgStructBuildComplete` with an 8-zero proof once the integer difficulty is within reach, and the stone is built and online |
+| FEED 2 α to the Glow Stone, empty vault | One tx: `MsgPlayerSend` 2 α primary → vault, then `MsgStructGeneratorInfuse`, which burns it from the vault. The vault's infusion holds 2 α fuel and 4 power (rate 2), and the chief's capacity rises by exactly 4,000,000 |
+| Register the soulstone's second key to the chief (play and howl rights only) | The proof is signed over `CHAIN…|REGISTERADDRESSPLAYER…ADDRESS…NONCE0`. The address becomes the chief's with exactly those bits, its nonce goes 0 → 1, and its 1 α is swept into the chief's vault |
+| The second key acts | It can nap and wake its kin. A vault send is refused (no transfer right) |
+| Revoke it, then replay the first proof | The revoke clears the association but the nonce stays 1, so the old proof is refused (signature verification failure, SIGN AGAIN) |
+| Register it again, fresh proof | Accepted, nonce 1 → 2. Registering it a third time is refused before signing |
+| Grant more than the signing key holds | Refused by the client (no right to grant) and by the chain alike |
+| Revoke the primary address | Refused by the client and by the chain (`primary_address`) |
+| Change the second key's rights: add token-infuse and an unknown bit, then remove hash-raid | Each change is applied as current, plus these, minus those. 15728641 → 32505889 → 24117281: every bit not named is kept, the unknown bit included |
+| The second key raises its own rights | Refused by the client (no right to change all of that) and by the chain |
+| Narrow the primary address | Refused by the client and by the chain ("must keep full access"). The primary keeps 33554431 |
+| Two tabs: the non-signing tab queues two moves | They go through the inbox to the signing tab: two distinct hashes, the sequence +2, both tabs see both settle. A dependent move simulated a block early is refused before broadcast, never sent twice |
+| Close the signing tab | The other tab takes the signer's lock and signs the next move once, its history intact |
+
+A live v0.22.0 clan backend (structs-pg `400e1c1` with `sync-state`, indexing `structstestnet-111` at the tip) reports readiness through `structs.api_readiness()`, and the webapp's `meta` is that row. Read once, read-only, it is accepted by Furrency's check and by the reference `validateReadSnapshot` alike at the public tip. The same row is refused by both when the client's tip is behind it, when it names another chain, or when the writer isn't ready. That row is kept as `tests/fixtures/live-readiness.json`.
+
+From a public HTTPS origin (as the Pages build is served), the public testnet answers every route the page uses with `Access-Control-Allow-Origin: *`: LCD reads, the simulate and broadcast preflights, RPC `abci_query` and `/status`. The WSS socket upgrades (101).
+
 | Performance probe (`node qa/perf.mjs --join --cpu-canvas --dpr 2`) | Locally, against a devnet dev server | Frame rate, main-thread time and DOM churn per place. `--cpu-canvas` paints canvases the way Firefox does when its canvas acceleration is off; `--gpu` times the real GPU |
 | Firefox probe (`node qa/perf-firefox.mjs --join --headed`) | Locally, with Firefox installed | The same places in real Firefox over WebDriver BiDi (`qa/lib/bidi.mjs`): frame rate, frame pacing (p95) and the resolution each place settled at. `--canvas cpu` forces Firefox's software canvas; `--pin 2` turns the governor off for a baseline |
 

@@ -21,6 +21,8 @@ export function enumValue(enumName: string, v: unknown): number {
 
 function asUint(v: unknown, field: string): bigint {
   if (v == null || v === '') return 0n;
+  // A Number past 2^53 has already lost digits: refuse it rather than sign the wrong value.
+  if (typeof v === 'number' && !Number.isSafeInteger(v)) throw new Error(`${field} lost precision (${v}); pass it as a string`);
   const s = typeof v === 'bigint' ? v.toString() : String(v).trim();
   if (!/^\d+$/.test(s)) throw new Error(`${field} must be a whole number, got "${s}"`);
   const n = BigInt(s);
@@ -34,15 +36,24 @@ function asInt(v: unknown, field: string): bigint {
   return BigInt(s);
 }
 
+/** A Coin amount is the chain's math.Int (up to 256 bits), not a uint64: exact digits only. */
+function asAmount(v: unknown, field: string): string {
+  const s = typeof v === 'bigint' ? v.toString() : typeof v === 'number' && Number.isSafeInteger(v) ? String(v) : typeof v === 'string' ? v.trim() : '';
+  if (!/^\d+$/.test(s)) throw new Error(`${field} must be a whole number of base units, got "${String(v)}"`);
+  const n = BigInt(s);
+  if (n >= 1n << 256n) throw new Error(`${field} is too large`);
+  return n.toString();
+}
+
 function asCoin(v: unknown, field: string): { denom: string; amount: string } {
   if (typeof v === 'string') {
     const m = /^\s*(\d+)\s*([a-zA-Z][a-zA-Z0-9/.:_-]*)\s*$/.exec(v);
     if (!m) throw new Error(`${field} must look like "100ualpha"`);
-    return { amount: m[1], denom: m[2] };
+    return { amount: asAmount(m[1], field), denom: m[2] };
   }
   const c = v as { denom?: string; amount?: unknown } | null;
   if (!c || !c.denom) throw new Error(`${field} needs a denom`);
-  return { denom: c.denom, amount: asUint(c.amount, field).toString() };
+  return { denom: c.denom, amount: asAmount(c.amount, field) };
 }
 
 function writeField(w: Writer, f: FieldSpec, v: unknown, owner: string) {

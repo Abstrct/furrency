@@ -1,19 +1,21 @@
 /* Game verbs: every struct, fleet and planet action as one call that checks what it can,
  * names itself in Furrency words, prices its pulse and queues the transaction. Every screen acts
  * through here. */
-import { txq, type TxJob } from '../wallet/queue';
+import { movesAlpha, txq, type TxJob } from '../wallet/queue';
 import { wallet } from '../wallet/wallet';
 import { empire, type OwnedStruct, type PlayerState } from './empire';
 import { typeOf, type StructType, type WeaponSystem } from '../data/catalogue';
-import { beastName, fmtMana, shards } from '../lore';
+import { beastName, fmtAlpha, fmtMana, shards } from '../lore';
+import { prepareGeneratorInfuse, prepareSend } from './funds';
+import type { Msg } from '../wallet/encode';
 
 const M = (name: string, value: Record<string, unknown>) => ({ typeUrl: `/structs.structs.${name}`, value });
 const ZONE: Record<string, string> = { space: 'STAR', air: 'SKY', land: 'ROOT', water: 'TIDE' };
 
 export interface Verb { id: string; label: string; cost: number; hint: string; danger?: boolean; run: () => TxJob }
 
-function q(p: PlayerState, name: string, value: Record<string, unknown>, label: string, cost?: number, source = 'you'): TxJob {
-  return txq.enqueue(M(name, value), {
+function q(p: PlayerState, name: string | Msg[], value: Record<string, unknown>, label: string, cost?: number, source = 'you'): TxJob {
+  return txq.enqueue(typeof name === 'string' ? M(name, value) : name, {
     account: p.account, playerId: p.playerId, label, source,
     lane: cost != null ? 'action' : 'immediate', chargeCost: cost,
   });
@@ -37,14 +39,16 @@ export const act = {
     const cost = weapon === 'primaryWeapon' ? t.primaryWeaponCharge : t.secondaryWeaponCharge;
     return q(p, 'MsgStructAttack', { operatingStructId: s.id, targetStructId: targets, weaponSystem: weapon }, `POUNCE · ${name(s)} → ${targets.map(whoseOf).join(' + ')}`, cost, source);
   },
-  infuseGenerator: (p: PlayerState, s: OwnedStruct, ualpha: bigint) => q(p, 'MsgStructGeneratorInfuse', { structId: s.id, infuseAmount: `${ualpha}ualpha` }, `FEED · ${Number(ualpha) / 1e6} α → ${name(s)}`),
-  trash: (p: PlayerState, s: OwnedStruct) => q(p, 'MsgStructTrash', { structId: s.id }, `RELEASE · ${name(s)}`, s.type?.buildCharge ?? 8),
+  /** Burned from the vault; any shortfall is gathered from the chief's own addresses in the same tx. */
+  infuseGenerator: async (p: PlayerState, s: OwnedStruct, ualpha: bigint) => q(p, await prepareGeneratorInfuse(p, s.id, ualpha), {}, `FEED · ${fmtAlpha(ualpha)} α → ${name(s)}`),
+  trash: (p: PlayerState, s: OwnedStruct) => q(p, 'MsgStructTrash', { structId: s.id }, `RELEASE · ${name(s)}`, s.type?.buildCharge ?? 1),
   fleetMove: (p: PlayerState, destination: string, source?: string) => q(p, 'MsgFleetMove', { fleetId: p.fleetId, destinationLocationId: destination }, destination === p.planetId ? 'PACK · HOME' : `PROWL · ${denOf(destination)}`, undefined, source),
   explore: (p: PlayerState, source?: string) => q(p, 'MsgPlanetExplore', { playerId: p.playerId }, p.planetId ? 'ROAM · NEW DEN' : 'ROAM · FIRST DEN', undefined, source),
   renamePlanet: (p: PlayerState, nm: string) => q(p, 'MsgPlanetUpdateName', { planetId: p.planetId, name: nm }, `NAME DEN · ${nm.toUpperCase()}`),
   renamePlayer: (p: PlayerState, nm: string) => q(p, 'MsgPlayerUpdateName', { playerId: p.playerId, name: nm }, `NAME · ${nm.toUpperCase()}`),
   setPortrait: (p: PlayerState, attrs: Record<string, number>, source?: string) => q(p, 'MsgPlayerUpdatePfpClientRenderAttributes', { playerId: p.playerId, pfpClientRenderAttributes: JSON.stringify(attrs) }, 'NEW FACE', undefined, source),
-  send: (p: PlayerState, to: string, ualpha: bigint, source?: string) => q(p, 'MsgPlayerSend', { from_address: p.address, to_address: to, amount: [{ denom: 'ualpha', amount: ualpha.toString() }] }, `SEND · ${Number(ualpha) / 1e6} α`, undefined, source),
+  /** To another chief (vault to vault) or to a bare address (from the vault). */
+  send: async (p: PlayerState, to: { playerId: string } | { address: string }, ualpha: bigint, source?: string) => q(p, await prepareSend(p, to, ualpha), {}, `SEND · ${fmtAlpha(ualpha)} α`, undefined, source),
 };
 
 /** Why the chain would refuse a build for this player right now (BuildInitiateReadiness and
@@ -120,6 +124,10 @@ function totemsOn(p: PlayerState): string[] {
 export const AGAIN_MS = 2 * 60_000;
 export function canRetry(j: TxJob, now = Date.now()): boolean {
   if (j.status !== 'failed' || now - j.updatedAt > AGAIN_MS) return false;
+  // Alpha moves were planned against a balance read then; they go again through their dialog.
+  if (movesAlpha(j)) return false;
+  // One that may have landed is never sent again.
+  if (j.unknown) return false;
   if (j.playerId && !wallet.byPlayer(j.playerId)) return false;
   const p = j.playerId ? empire.players.get(j.playerId) : undefined;
   for (const m of j.msgs) {

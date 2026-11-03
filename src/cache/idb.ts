@@ -8,6 +8,8 @@
  * written to `meta` in batches (and before every prune), so the LRU sees reads without a
  * write per read. */
 
+import { PROTO_REF } from '../wallet/schema.gen';
+
 export interface CacheEntry<T = unknown> { k: string; ns: string; v: T; at: number; exp: number; size: number; hit: number }
 type Meta = Pick<CacheEntry, 'k' | 'ns' | 'exp' | 'hit' | 'size'>;
 
@@ -143,7 +145,11 @@ function forget(k: string) {
   hits.delete(k);
 }
 
-const full = (ns: string, key: string) => ns + '\u0000' + key;
+/** Rows are kept per chain endpoint and ledger protocol: what a clan or the chain said under another
+ * one (before an upgrade, or on a devnet) is never served as last known here. Old rows age out by TTL. */
+const ENV = (import.meta as { env?: Record<string, string | undefined> }).env || {};
+const EPOCH = `${ENV.VITE_LCD_URL || 'https://public.testnet.structs.network'}|${PROTO_REF}`;
+const full = (ns: string, key: string) => EPOCH + '\u0001' + ns + '\u0000' + key;
 
 export const cache = {
   /** The entry (even an expired one: callers decide whether stale is useful), or null. */

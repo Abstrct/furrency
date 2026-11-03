@@ -8,7 +8,9 @@
 import { guildFetch, GuildBlockedError } from './transport';
 import { cached } from '../cache/idb';
 
-export interface Envelope<T> { success: boolean; errors: Record<string, string> | unknown[]; data: T; total?: number; meta?: { height?: number } }
+/** `meta` on a v0.22.0-contract server also names what its rows are for (chain, protocol, readiness). */
+export interface Envelope<T> { success: boolean; errors: Record<string, string> | unknown[]; data: T; total?: number; meta?: SnapshotMeta }
+export interface SnapshotMeta { height?: number | string | null; indexed_height?: string; observed_tip?: string; chain_id?: string; protocol?: string; observed_protocol?: string; data_ready?: boolean; transaction_ready?: boolean; api_contract?: string; cache_epoch?: string; inventory_authority?: string; activation_height?: string; required_models?: string[] }
 
 export type GuildApiErrorCode = 'http' | 'server' | 'network' | 'blocked';
 export class GuildApiError extends Error {
@@ -166,7 +168,6 @@ export class GuildApi {
   settings() { return this.cachedGet<SettingRow[]>('setting', 3_600_000); }
   /** An address's player id in this guild, or null if not approved here. */
   playerIdFor(address: string) { return this.get<{ player_id: string } | null>(`auth/player-address/${enc(address)}/guild/${enc(this.guildId)}/player-id`).then((r) => r?.player_id ?? null); }
-  activationCode(code: string) { return this.get<{ player_id: string; tag: string; username: string; pfp: string; pfp_client_render_attributes: string }>(`auth/activation-code/${enc(code)}`); }
 
   /* ── Guilds ──────────────────────────────────────────────────────────── */
 
@@ -291,6 +292,8 @@ export class GuildApi {
     return this.cachedGet<StatAggregate[]>(`stat/${enc(metric)}/aggregate/range`, 600_000, q);
   }
   block() { return this.get<BlockRow>('block'); }
+  /** The indexed block with its snapshot meta: which chain and protocol the clan's rows are for, and whether they are ready. */
+  blockSnapshot() { return this.call<BlockRow>('block'); }
   denoms() { return this.cachedGet<Record<string, unknown>>('denom', 86_400_000); }
   resolve(q: string) { return this.get<ResolveRow[]>('resolve', { q }); }
   /** Raw rows for up to 200 object keys at once ("1-12,2-40,5-7"). */

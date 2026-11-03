@@ -18,6 +18,18 @@ const refusals: [string, string][] = [
   ['planet 2-7 is empty, nothing to mine', 'DEN EMPTY'],
   ['Failed to fetch', 'NET DOWN'],
   ['the request timed out', 'TOO SLOW'],
+  ['Not enough alpha: 1 of 3 α', 'LOW ALPHA'],
+  ['Only 2 α can be pulled from this sun', 'LOW ALPHA'],
+  ['Only 1 α in the vault, and this paw may not gather the rest', 'NO RIGHT'],
+  ['This paw holds no right to move that alpha', 'NO RIGHT'],
+  ['This paw no longer speaks for that chief', 'NOT YOURS'],
+  ['Expired before it landed — nothing moved', 'LAPSED'],
+  ['The rite waited too long and lapsed unheard — nothing happened', 'LAPSED'],
+  ['Not found, and nothing can prove it never ran — not re-sending', 'FATE UNKNOWN'],
+  ['Proof signature verification failure', 'SIGN AGAIN'],
+  ['Address validation failed for structs1abc: primary_address', 'FIRST PAW'],
+  ['The chief’s own first paw can’t be let go', 'FIRST PAW'],
+  ['Primary address (structs1abc) must keep full access; rotate the primary address before narrowing this one', 'FIRST PAW'],
   ['something nobody has seen before', 'NOPE'],
 ];
 for (const [err, want] of refusals) ok(tag(err) === want, `"${err}" → ${want}`);
@@ -45,4 +57,17 @@ for (const [n, want] of [
   ['FANGZCLAW', 'NAME TAKEN'], ['FANG2CLAVV', 'NAME TAKEN'], ['FANG2CLAW', 'NAME TAKEN'], ['MOD_TEAM', 'STAFF NAME'], ['GAMEMASTER', 'STAFF NAME'], ['FVCK', 'NOT ALLOWED'], ['Pissed', 'NOT ALLOWED'],
 ] as [string, string][]) ok(nameProblem(n, taken) === want, `name "${n}" → ${want || 'ok'} (got ${nameProblem(n, taken) || 'ok'})`);
 
+// The chain's numbers win over the bundled snapshot; the realm's names never change.
+{
+  const { refreshCatalogue, typeOf } = await import('../src/data/catalogue');
+  const name1 = typeOf(1).type, charge2 = typeOf(2).buildCharge;
+  globalThis.fetch = (async () => new Response(JSON.stringify({ StructType: [
+    { id: '1', type: 'Command Ship', buildCharge: String(typeOf(1).buildCharge) },
+    { id: '2', type: 'Starfighter', buildCharge: String(charge2 + 4), movable: 'false', buildDifficulty: '99999999999999999999' },
+  ] }))) as typeof fetch;
+  const changed = await refreshCatalogue('https://lcd.test');
+  ok(typeOf(2).buildCharge === charge2 + 4 && typeOf(2).movable === false && changed.includes('2.buildCharge'), 'live struct-type numbers replace the bundled ones');
+  ok(typeOf(1).type === name1 && !changed.some((c) => c.endsWith('.type')), 'a kin keeps its own name');
+  ok(!changed.includes('2.buildDifficulty'), 'a number too big to hold exactly is left alone');
+}
 done('words');

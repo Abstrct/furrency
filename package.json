@@ -10,8 +10,10 @@
     "preview": "vite preview",
     "start": "node serve.mjs",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.tests.json",
-    "test": "tsx tests/pow.test.ts && tsx tests/wallet.test.ts && tsx tests/words.test.ts && tsx tests/den-layout.test.ts && tsx tests/site.test.ts",
-    "smoke": "node scripts/smoke.mjs"
+    "test": "tsx tests/pow.test.ts && tsx tests/wallet.test.ts && tsx tests/funds.test.ts && tsx tests/queue.test.ts && tsx tests/war.test.ts && tsx tests/clan.test.ts && tsx tests/words.test.ts && tsx tests/den-layout.test.ts && tsx tests/site.test.ts",
+    "smoke": "node scripts/smoke.mjs",
+    "gen:msgs": "node scripts/gen-msgs.mjs",
+    "gen:types": "node scripts/gen-struct-types.mjs"
   },
   "dependencies": {
     "@noble/curves": "^2.4.0",

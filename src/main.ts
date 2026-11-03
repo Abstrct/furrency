@@ -15,7 +15,7 @@ import { openPact } from './ui/pact';
 import { mountShell } from './ui/shell';
 import { takeClaim } from './core/claims';
 import { canRetry } from './game/actions';
-import { typeOf } from './data/catalogue';
+import { refreshCatalogue, typeOf } from './data/catalogue';
 import type { Screen, Ctx } from './screens/types';
 import { grass } from './grass/grass';
 import { startAlarms, watchAway } from './ui/alarms';
@@ -78,6 +78,9 @@ async function route() {
 }
 
 /* The herald: deeds that land or fail, told once as a short sign, wherever the chief is. */
+// Queue records that could not be read were set aside, not thrown away; what they did is unknown.
+if (txq.quarantined) toast('Queue records set aside — fate unknown', 'warn', 9000);
+
 txq.onSettled((j) => {
   const urls = j.msgs.map((m) => m.typeUrl).join();
   if (j.source === 'pow' && j.status === 'success') {
@@ -108,6 +111,8 @@ async function boot() {
   live.start();
   // the long-run block time, for steady idle hours (re-read every 10 minutes)
   live.onBlock(() => { void live.steady(LCD_URL); });
+  // the chain's own numbers for every kin (build pulse, howl difficulty…), over the bundled snapshot
+  refreshCatalogue(LCD_URL).then((c) => { if (c.length) console.info('[catalogue] the chain changed', c.join(', ')); }, () => undefined);
   bootStep.textContent = 'PAW';
   await Promise.race([wallet.restore(), new Promise((r) => setTimeout(r, 5000))])
     .catch((e) => toast(tag((e as Error).message), 'enemy', 9000, { label: 'PAW', run: () => openPact() }));

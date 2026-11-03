@@ -1,6 +1,6 @@
 /* Proof-of-work hashing, as the ledger node checks it (x/structs/types/work.go):
  *   proof = hex(sha256(prefix + nonce)), valid when its first D hex characters are '0',
- *   D = CalculateDifficulty(age, range) = 64 − ⌊log10(age)/log10(range) × 63⌋ (≥1; 64 at age ≤1).
+ *   D = CalculateDifficulty(age, range) = 64 − ⌊63·log(age)/log(range)⌋, in integers (≥1; 64 at age ≤1).
  * The prefix is fixed per job ("5-12BUILD3007073NONCE", "9-4@2-7RAID3001000NONCE"), so the
  * whole 64-byte blocks of it are compressed once (the midstate) and only the tail block that
  * carries the nonce is hashed per try. The nonce is a fixed-width decimal counter edited in
@@ -119,9 +119,16 @@ export function tryNonce(job: HashJob, out: Int32Array = scratch): number {
   return leadingZeros(out);
 }
 
-/** the ledger node's CalculateDifficulty. */
+/** the ledger node's CalculateDifficulty (v0.22.0, in integers): 64 − max{k ≤ 63 : rangeᵏ ≤ age⁶³}.
+ * The old float log10 form could land a whole zero off where 63·log(age)/log(range) is exact. */
 export function difficultyAt(age: number, range: number): number {
-  if (age <= 1) return 64;
-  const d = 64 - Math.floor((Math.log10(age) / Math.log10(range)) * 63);
-  return d < 1 ? 1 : d;
+  if (age <= 1 || range <= 1) return 64;
+  const ceiling = BigInt(Math.floor(age)) ** 63n, base = BigInt(Math.floor(range));
+  let power = 1n, exponent = 0;
+  for (let k = 1; k <= 63; k++) {
+    power *= base;
+    if (power > ceiling) break;
+    exponent = k;
+  }
+  return 64 - exponent;
 }

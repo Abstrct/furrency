@@ -253,26 +253,34 @@ export function prowl(ctx: Ctx): Screen {
     });
     paintFray(); paint();
   }
+  /** The blow as the chain told it, in its order: every shot of the volley with its counters, burst
+   * and answer, the recoil and spire, and only then the attacker's fall. */
   function show(bw: Blow, ours: boolean) {
-    const sh = bw.shots[0]; if (!sh) return;
-    const onId = sh.blockerId || sh.targetId;
-    scene.blow(bw.attackerId, onId, { ours, miss: sh.evaded, dmg: sh.damage, blocked: !!sh.blockerId, word: sh.evadedBy ? `${sh.evadedBy}!` : 'MISS' });
-    setTimeout(() => {
-      if (!sh.evaded) { audio.pow(); stage.shake(sh.damage >= 2 ? 14 : 8); }
-      const fell = (id: string) => { if (fallen.has(id)) return; fallen.add(id); scene.fall(id); audio.thud(); stage.shake(18); };
-      if (sh.blockerFelled && sh.blockerId) fell(sh.blockerId);
-      if (sh.targetFelled) fell(sh.targetId);
-      let delay = 300;
-      for (const c of sh.counters) if (c.dmg) { setTimeout(() => scene.blow(c.by, bw.attackerId, { ours: !ours, dmg: c.dmg }), delay); delay += 280; }
-      if (sh.back) setTimeout(() => scene.blow(sh.targetId, bw.attackerId, { ours: !ours, dmg: sh.back }), delay);
-      if (bw.attackerFelled) setTimeout(() => fell(bw.attackerId), delay + 500);
-      const p = me(), f = foe();
-      const theirKing = wyrmOf(f)?.id, myKing = wyrmOf(p)?.id;
-      if (theirKing && (sh.targetFelled && sh.targetId === theirKing)) setTimeout(() => { scene.fx.word(defending() ? 'SAVED!' : 'KING DOWN!', canvas.clientWidth * 0.5, canvas.clientHeight * 0.35, '#FFE53B', 90, '#FF2E88'); audio.howl(0.12); }, 700);
-      if (myKing && ((sh.targetFelled && sh.targetId === myKing) || (bw.attackerFelled && bw.attackerId === myKing))) setTimeout(() => scene.fx.word('YOUR KING!', canvas.clientWidth * 0.5, canvas.clientHeight * 0.35, '#FFF8E7', 80, '#0A0612'), 700);
-      if (p) void empire.refresh(p.playerId);
-      if (f && f.playerId !== p?.playerId) void empire.refresh(f.playerId);
-    }, 280);
+    if (!bw.shots.length) return;
+    const fell = (id: string) => { if (fallen.has(id)) return; fallen.add(id); scene.fall(id); audio.thud(); stage.shake(18); };
+    const back = (from: string, dmg: number) => scene.blow(from, bw.attackerId, { ours: !ours, dmg });
+    let at = 0;
+    const later = (f: () => void, step: number) => { setTimeout(f, at); at += step; };
+    for (const sh of bw.shots) {
+      later(() => scene.blow(bw.attackerId, sh.blockerId || sh.targetId, { ours, miss: sh.evaded, dmg: sh.damage, blocked: !!sh.blockerId, word: sh.evadedBy ? `${sh.evadedBy}!` : 'MISS' }), 280);
+      later(() => {
+        if (!sh.evaded) { audio.pow(); stage.shake(sh.damage >= 2 ? 14 : 8); }
+        if (sh.blockerFelled && sh.blockerId) fell(sh.blockerId);
+        if (sh.targetFelled) fell(sh.targetId);
+      }, 300);
+      for (const c of sh.counters) if (c.dmg) later(() => back(c.by, c.dmg), 280);
+      if (sh.back) later(() => back(sh.targetId, sh.back), 280);
+      if (sh.rebound) later(() => back(sh.targetId, sh.rebound), 280);
+    }
+    if (bw.recoil) later(() => back(bw.attackerId, bw.recoil), 280);
+    if (bw.attackerFelled) later(() => fell(bw.attackerId), 500);
+    const p = me(), f = foe();
+    const theirKing = wyrmOf(f)?.id, myKing = wyrmOf(p)?.id;
+    const felled = (id?: string) => !!id && bw.shots.some((sh) => sh.targetFelled && sh.targetId === id);
+    if (felled(theirKing)) setTimeout(() => { scene.fx.word(defending() ? 'SAVED!' : 'KING DOWN!', canvas.clientWidth * 0.5, canvas.clientHeight * 0.35, '#FFE53B', 90, '#FF2E88'); audio.howl(0.12); }, 700);
+    if (felled(myKing) || (bw.attackerFelled && bw.attackerId === myKing)) setTimeout(() => scene.fx.word('YOUR KING!', canvas.clientWidth * 0.5, canvas.clientHeight * 0.35, '#FFF8E7', 80, '#0A0612'), 700);
+    // the canonical state once the show is over, never the animation's arithmetic
+    setTimeout(() => { if (p) void empire.refresh(p.playerId); if (f && f.playerId !== p?.playerId) void empire.refresh(f.playerId); }, at);
   }
   const offTx = live.onTx((tx) => {
     if (tx.events.some((e) => e.type === 'EventAttack')) hear(tx.events, tx.hash || String(tx.height), tx.height);

@@ -10,6 +10,7 @@ import { safeEach, sleep } from '../core/util';
 import { typeOf, type StructType } from '../data/catalogue';
 import { packOf, type PackRow } from '../net/clan';
 import { grass } from '../grass/grass';
+import { readRetained } from './funds';
 
 export interface OwnedStruct {
   id: string; typeId: number; type: StructType | undefined;
@@ -32,7 +33,11 @@ export interface PlayerState {
   substationId: string;
   planetId: string;
   fleetId: string;
-  alpha: bigint;          // ualpha in the player's wallet (playerInventory)
+  /** The address the chain knows as the player's own (it holds every right). */
+  primaryAddress: string;
+  alpha: bigint;          // ualpha in the player's vault (playerInventory)
+  /** ualpha still on the player's own addresses (ours only; null when unread or unknown). See game/funds.ts. */
+  retained: bigint | null;
   ore: number;            // stored ore (raidable)
   load: bigint; structsLoad: bigint; capacity: bigint; connectionCapacity: bigint;
   lastAction: number;
@@ -87,6 +92,10 @@ class Empire {
       if (this.dirty.size) void this.flush();
     });
     txq.onSettled((j) => { if (j.playerId && this.players.has(j.playerId)) { this.dirty.add(j.playerId); void this.flush(); } });
+    // Neither feed replays what it missed while down: back up, everything we follow is read again.
+    live.onReconnect(() => { void this.refresh(); });
+    let grassWas = grass.state;
+    grass.onState((s) => { if (s === 'live' && grassWas !== 'live' && grassWas !== 'idle') void this.refresh(); grassWas = s; });
     // The queue asks us how charged a player is before it sends a struct action.
     txq.chargeOf = (pid) => { const p = this.players.get(pid); return p ? this.charge(p) : null; };
     this.sync();
@@ -94,6 +103,14 @@ class Empire {
 
   onChange(f: Fn) { this.listeners.add(f); f(); return () => this.listeners.delete(f); }
   private emit() { safeEach(this.listeners, (f) => f()); }
+
+  /** Alpha on the chief's own addresses, read beside the main refresh; news only when it changed. */
+  private async readRetained(st: PlayerState) {
+    const r = await readRetained(st);
+    if (this.players.get(st.playerId) !== st || r === st.retained) return;
+    st.retained = r;
+    this.emit();
+  }
 
   get commander(): PlayerState | null {
     const a = wallet.active;
@@ -189,10 +206,12 @@ class Empire {
       }
       const height = live.height || (await lcd.latestHeight().then((r) => r.height).catch(() => 0));
       const st: PlayerState = {
-        playerId, account: acct ? acct.index : -1, address: acct ? acct.address : P.primaryAddress,
+        playerId, account: acct ? acct.index : -1, address: acct ? acct.address : P.primaryAddress, primaryAddress: P.primaryAddress,
         name: P.name || playerId, pfp: P.pfpClientRenderAttributes, guildId: P.guildId, substationId: P.substationId,
         planetId: P.planetId, fleetId: P.fleetId,
         alpha: big(pf.playerInventory?.rocks?.amount), ore: num(g.ore),
+        // the last reading, until the fresh one (below) lands: a slow node never holds the read up
+        retained: this.players.get(playerId)?.retained ?? null,
         load: big(g.load), structsLoad: big(g.structsLoad), capacity: big(g.capacity), connectionCapacity: share,
         lastAction: num(g.lastAction),
         online: big(g.load) + big(g.structsLoad) <= big(g.capacity) + share,
@@ -205,6 +224,7 @@ class Empire {
       if (st.planetId) this.owner.set(st.planetId, playerId);
       if (st.fleetId) this.owner.set(st.fleetId, playerId);
       for (const id of structs.keys()) this.owner.set(id, playerId);
+      if (acct) void this.readRetained(st);
       // Keep the vault's label in step with the chain name.
       if (acct && P.name && acct.label !== P.name && (acct.label === 'Commander' || acct.label === 'Warden' || /^Replicant/.test(acct.label))) wallet.setAccount(acct.index, { label: P.name });
       this.emit();

@@ -29,7 +29,7 @@ export function relayGuilds(): Promise<GuildEntry[]> {
 
 /** A call to a guild's own API: through the relay when there is one, else straight to the address
  * its guild.json names (which works only if that host sends CORS). */
-export async function guildApi<T = unknown>(guildId: string, path: string, init: RequestInit = {}): Promise<{ status: number; success: boolean; data: T; errors: Record<string, string> }> {
+export async function guildApi<T = unknown>(guildId: string, path: string, init: RequestInit = {}): Promise<{ status: number; success: boolean; data: T; errors: Record<string, string>; retryAfter: number }> {
   const rest = path.replace(/^\//, '');
   const headers = { accept: 'application/json', ...(init.body ? { 'content-type': 'application/json' } : {}), ...(init.headers || {}) };
   let r: Response;
@@ -42,7 +42,8 @@ export async function guildApi<T = unknown>(guildId: string, path: string, init:
   }
   let j: { success?: boolean; data?: T; errors?: Record<string, string> } = {};
   try { j = await r.json(); } catch { /* not json */ }
-  return { status: r.status, success: !!j.success, data: j.data as T, errors: (j.errors && typeof j.errors === 'object' && !Array.isArray(j.errors) ? j.errors : {}) };
+  const wait = Number(r.headers.get('retry-after'));
+  return { status: r.status, success: !!j.success, data: j.data as T, errors: (j.errors && typeof j.errors === 'object' && !Array.isArray(j.errors) ? j.errors : {}), retryAfter: Number.isFinite(wait) && wait > 0 ? wait : 0 };
 }
 
 /** Sign up account `index` with guild `guildId` under `username`; resolves with the new player id. */
@@ -56,16 +57,21 @@ export async function joinGuild(index: number, guildId: string, username: string
   const message = `GUILD${guildId}ADDRESS${acct.address}NONCE0`;
   const sig = wallet.signMessage(index, message);
   onStep('ASK CLAN');
-  const r = await guildApi(guildId, 'auth/signup', {
-    method: 'POST',
-    body: JSON.stringify({ primary_address: sig.address, signature: sig.signature, pubkey: sig.pubkey, guild_id: guildId, username }),
-  });
+  // The same signed request each time: a busy clan (429) is waited out as it asks, never re-signed.
+  const body = JSON.stringify({ primary_address: sig.address, signature: sig.signature, pubkey: sig.pubkey, guild_id: guildId, username });
+  let r = await guildApi(guildId, 'auth/signup', { method: 'POST', body });
+  for (let i = 0; r.status === 429 && i < 4; i++) {
+    onStep('CLAN BUSY');
+    await sleep(Math.min(120, r.retryAfter || 10 * 2 ** i) * 1000);
+    r = await guildApi(guildId, 'auth/signup', { method: 'POST', body });
+  }
   if (!(r.status === 202 || r.success || /exist/i.test(Object.values(r.errors).join(' ')))) {
     throw new Error('The coven refused you: ' + (Object.values(r.errors).join('; ') || `HTTP ${r.status}`));
   }
   onStep('WAIT CLAN');
-  for (let i = 0; i < 40; i++) {
-    await sleep(i < 5 ? 3000 : 6000);
+  // From 2 s, doubling to 30 s, for about four minutes: GRASS or a timeout is no answer, only the chain.
+  for (let gap = 2000, spent = 0; spent < 240_000; spent += gap, gap = Math.min(30_000, gap * 2)) {
+    await sleep(gap);
     const a = await lcd.address(acct.address).catch(() => null);
     if (a?.playerId && a.playerId !== '1-0') {
       wallet.setAccount(index, { playerId: a.playerId });

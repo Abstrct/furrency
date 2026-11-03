@@ -13,10 +13,16 @@ export const GAS_MULTIPLIER = 1.6;
 export interface SignerData { chainId: string; accountNumber: bigint; sequence: bigint }
 export interface Fee { amount: { denom: string; amount: string }[]; gas: number }
 
-export function txBody(msgs: Msg[], memo = ''): Uint8Array {
+/** How long a signed tx may wait to be included (blocks past the height it was signed at). After
+ * that the chain refuses it for good, so a tx not found once it has expired, with its account's
+ * sequence unmoved, provably never ran. */
+export const TX_VALIDITY_BLOCKS = 60n;
+
+export function txBody(msgs: Msg[], memo = '', timeoutHeight: bigint = 0n): Uint8Array {
   const w = new Writer();
   for (const m of msgs) w.msg(1, encodeAny(m), true);
   w.string(2, memo);
+  w.uint(3, timeoutHeight);
   return w.finish();
 }
 
@@ -41,8 +47,8 @@ export function txRaw(body: Uint8Array, auth: Uint8Array, sigs: Uint8Array[]): U
   return w.finish();
 }
 
-export function signTx(key: KeyPair, msgs: Msg[], signer: SignerData, fee: Fee, memo = ''): Uint8Array {
-  const body = txBody(msgs, memo);
+export function signTx(key: KeyPair, msgs: Msg[], signer: SignerData, fee: Fee, memo = '', timeoutHeight: bigint = 0n): Uint8Array {
+  const body = txBody(msgs, memo, timeoutHeight);
   const auth = authInfo(key.pubKey, signer.sequence, fee);
   const sig = signBytes(key.privKey, signDoc(body, auth, signer.chainId, signer.accountNumber));
   return txRaw(body, auth, [sig]);
@@ -79,6 +85,7 @@ export function humanError(code: number, codespace: string, log: string): string
     if (ante[code]) return ante[code];
   }
   if (code === 32) return 'Out of turn — speaking it again in the right order';
+  if (code === 30) return 'The rite waited too long and lapsed unheard — nothing happened';
   if (code === 5 || /insufficient funds/i.test(l)) return 'Not enough alpha for that';
   if (code === 11 || /out of gas/i.test(l)) return 'The rite ran short of strength — again, with more';
   if (code === 13) return 'The offering is too small for this keeper';

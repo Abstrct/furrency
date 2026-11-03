@@ -72,9 +72,12 @@ class RosterStore {
     };
   }
 
-  /** GRASS: grid changes of players patch the roster live. */
+  /** GRASS: grid changes of players patch the roster live. GRASS replays nothing it missed while
+   * down, so once it is back the roster is read again in full. */
   private follow() {
     if (this.grassOff) return;
+    let was = grass.state;
+    grass.onState((s) => { if (s === 'live' && was !== 'live' && was !== 'idle' && this.roster) void this.load(true); was = s; });
     let dirty = 0;
     this.grassOff = grass.on({ kind: 'grid', category: ['ore', 'lastAction'] }, (e: GrassEvent) => {
       const id = e.objectId && /^1-\d+$/.test(e.objectId) ? e.objectId : null;

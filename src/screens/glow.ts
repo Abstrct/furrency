@@ -1,13 +1,16 @@
 /* Glow: where alpha becomes power. Every clan keeps a sun (the chain's reactors); feed alpha to one
  * and your den's glow rises, pull it back and it falls. Your link (substation) and your glow meter
- * are read live. FEED and PULL sign MsgReactorInfuse / MsgReactorDefuse. */
+ * are read live. FEED and PULL sign MsgReactorInfuse / MsgReactorDefuse against the chief's vault
+ * (game/funds.ts gathers or unwinds the rest in the same tx). */
 import { h, toast, confirmBox, keepFocus, modal, stable } from '../core/dom';
 import type { Ctx, Screen } from './types';
 import { mountStage, type Scene } from '../art/stage';
 import { INK, burst, halftone, letter, speedLines, FONT_TITLE } from '../art/ink';
 import { Fx } from '../art/fx';
 import { glyph } from '../ui/glyphs';
-import { lcd, big, type Grid, type RawInfusion, type RawReactor } from '../chain/lcd';
+import { lcd, big, infusionOwner, type Grid, type RawInfusion, type RawReactor } from '../chain/lcd';
+import { prepareReactorDefuse, prepareReactorInfuse, spendableAlpha } from '../game/funds';
+import { parseAlpha } from '../core/util';
 import { guilds, type GuildEntry } from '../guild/directory';
 import { empire, type PlayerState } from '../game/empire';
 import { wallet } from '../wallet/wallet';
@@ -16,7 +19,6 @@ import { clanColor, clanName, fmtAlpha, fmtMana } from '../lore';
 import { audio } from '../core/audio';
 
 interface Sun { r: RawReactor; grid: Grid; commission: number }
-const M = (name: string, value: Record<string, unknown>) => ({ typeUrl: `/structs.structs.${name}`, value });
 
 export function glow(ctx: Ctx): Screen {
   const canvas = h('canvas', { class: 'stage', style: { position: 'absolute' } }) as HTMLCanvasElement;
@@ -81,7 +83,15 @@ export function glow(ctx: Ctx): Screen {
     if (left || g !== gen) return;
     clans = new Map(gs.map((c) => [c.id, c]));
     list = rs.map((r, i) => ({ r, grid: grids[i], commission: Number(r.defaultCommission || 0) })).sort((a, b) => Number(big(b.grid.fuel) - big(a.grid.fuel)));
-    feeds = p ? inf.filter((i) => i.address === p.address && i.destinationType === 'reactor') : [];
+    // A chief's stake in one sun can sit in several positions: the vault's, and any infused from
+    // their own addresses before v0.22.0. Shown as one feed per sun.
+    const mine = new Map<string, RawInfusion>();
+    for (const i of p ? inf : []) {
+      if (i.destinationType !== 'reactor' || infusionOwner(i) !== p!.playerId) continue;
+      const was = mine.get(i.destinationId);
+      mine.set(i.destinationId, was ? { ...was, fuel: (big(was.fuel) + big(i.fuel)).toString() } : i);
+    }
+    feeds = [...mine.values()];
     link = sub; loaded = true; failed = false;
     paint();
   }
@@ -96,12 +106,12 @@ export function glow(ctx: Ctx): Screen {
   function feedDialog(s: Sun, pull = false) {
     const p = guard(); if (!p) return;
     const fed = big(feeds.find((f) => f.destinationId === s.r.id)?.fuel);
-    const max = pull ? fed : p.alpha;
+    const max = pull ? fed : spendableAlpha(p);
     if (!pull && max <= 0n) { toast('NO ALPHA · FORGE FIRST', 'warn', 5000, { label: 'DEN', run: () => ctx.go('#/den') }); return; }
     const amt = h('input', { id: 'feed-amt', type: 'number', min: '0.000001', step: '0.1', value: '1', inputMode: 'decimal' }) as HTMLInputElement;
     const preview = h('p', { class: 'boomtxt', style: { fontSize: '22px', minHeight: '28px', margin: '6px 0' } });
     const upd = () => {
-      const u = BigInt(Math.max(0, Math.round(Number(amt.value || 0) * 1e6)));
+      const u = parseAlpha(amt.value) ?? 0n;
       const yours = BigInt(Math.round(Number(u) * (1 - s.commission)));
       preview.textContent = u > max ? `MAX ${fmtAlpha(max)} α` : pull ? `−${fmtMana(yours)} GLOW · SLOW` : `+${fmtMana(yours)} GLOW · ${(s.commission * 100).toFixed(0)}% TO SUN`;
       preview.style.color = u > max ? 'var(--pink)' : '';
@@ -114,12 +124,15 @@ export function glow(ctx: Ctx): Screen {
       h('div', { class: 'row end' },
         h('button', { type: 'button', class: 'cbtn paper', onclick: () => veil.remove() }, 'NO'),
         h('button', { type: 'button', class: pull ? 'cbtn pink' : 'cbtn orange', onclick: async () => {
-          const u = BigInt(Math.round(Number(amt.value || 0) * 1e6));
+          const u = parseAlpha(amt.value) ?? 0n;
           if (u <= 0n || u > max) return;
           if (pull && !(await confirmBox('PULL?', ['GLOW DROPS NOW', 'ALPHA BACK · SLOW'], 'PULL'))) return;
           veil.remove();
           try {
-            const job = txq.enqueue(M(pull ? 'MsgReactorDefuse' : 'MsgReactorInfuse', { delegator_address: p.address, validator_address: s.r.validator, amount: { denom: 'ualpha', amount: u.toString() } }),
+            // Read at one block, and sent as one tx: a feed tops the vault up from the chief's own
+            // addresses first; a pull takes the vault's stake first, then theirs.
+            const msgs = pull ? await prepareReactorDefuse(p, s.r.validator, u) : await prepareReactorInfuse(p, s.r.validator, u);
+            const job = txq.enqueue(msgs,
               { account: p.account, playerId: p.playerId, label: `${pull ? 'PULL' : 'FEED'} · ${fmtAlpha(u)} α · ${name(s.r.guildId)}`, source: 'you' });
             audio.coin();
             fx.fly('coin', 60, 260, canvas.clientWidth * 0.7, 150, 8);
@@ -151,7 +164,7 @@ export function glow(ctx: Ctx): Screen {
         p.online ? null : h('span', { class: 'refusal' }, 'LOW GLOW · KIN NAP')]),
       card('var(--green)', 'clan', 'LINK', link ? `${link.connectionCount || 0} DENS` : p.substationId ? '…' : 'NONE', [h('span', { class: 'tag' }, link ? `EACH UP TO ${fmtMana(big(link.connectionCapacity))}` : 'CLAN LINK')]),
       card('var(--yellow)', 'feed', 'YOUR FEED', `${fmtAlpha(fed)} α`, [h('span', { class: 'tag' }, feeds.length ? `${feeds.length} SUN${feeds.length > 1 ? 'S' : ''}` : 'NOTHING FED')]),
-      card('var(--pink)', 'alpha', 'ALPHA', fmtAlpha(p.alpha), [h('span', { class: 'tag' }, p.alpha > 0n ? 'READY TO FEED' : 'FORGE FIRST')]));
+      card('var(--pink)', 'alpha', 'ALPHA', fmtAlpha(spendableAlpha(p)), [h('span', { class: 'tag' }, spendableAlpha(p) > 0n ? 'READY TO FEED' : 'FORGE FIRST')]));
   }
 
   function paintSuns() { stable(suns, fillSuns); }

@@ -1,0 +1,61 @@
+{
+ "source": "structs.api_readiness(ARRAY[]::text[]) on a live guild stack (structs-pg 400e1c1, sync-state) indexing structstestnet-111, read 2026-11-03",
+ "meta": {
+  "height": "3414416",
+  "models": {
+   "work": {
+    "ready": true,
+    "height": "3414416",
+    "source_time": "2026-11-03T15:40:27.127161+00:00"
+   },
+   "inventory": {
+    "ready": true,
+    "height": "3414416",
+    "source_time": "2026-11-03T15:40:27.127161+00:00"
+   },
+   "guild_bank": {
+    "ready": true,
+    "height": "3414416",
+    "source_time": "2026-11-03T15:40:27.127161+00:00"
+   },
+   "leaderboard_guild": {
+    "ready": true,
+    "height": "3414416",
+    "source_time": "2026-11-03T15:40:27.127161+00:00"
+   },
+   "leaderboard_player": {
+    "ready": true,
+    "height": "3414416",
+    "source_time": "2026-11-03T15:40:27.127161+00:00"
+   },
+   "leaderboard_reactor": {
+    "ready": true,
+    "height": "3414416",
+    "source_time": "2026-11-03T15:40:27.127161+00:00"
+   },
+   "leaderboard_provider": {
+    "ready": true,
+    "height": "3414416",
+    "source_time": "2026-11-03T15:40:27.127161+00:00"
+   },
+   "leaderboard_substation": {
+    "ready": true,
+    "height": "3414416",
+    "source_time": "2026-11-03T15:40:27.127161+00:00"
+   }
+  },
+  "chain_id": "structstestnet-111",
+  "protocol": "v0.22.0",
+  "data_ready": true,
+  "cache_epoch": "structs-api-v022-1:v0.22.0",
+  "source_time": "2026-11-03T15:40:27.127161+00:00",
+  "api_contract": "structs-api-v022-1",
+  "observed_tip": "3414416",
+  "indexed_height": "3414416",
+  "required_models": [],
+  "activation_height": "3353000",
+  "observed_protocol": "v0.22.0",
+  "transaction_ready": true,
+  "inventory_authority": "current-claims-v1"
+ }
+}

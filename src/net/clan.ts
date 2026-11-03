@@ -12,7 +12,9 @@
  * - Relayed (dev, or a page built with VITE_RELAY_URL): the relay keeps one cookie jar per browser.
  * Without a session, or when the clan's indexer lags the chain, every caller falls back to the chain
  * node (LCD): the link only ever makes things faster, never wrong. */
-import { guildApi, buildLoginRequest, GuildApiError, type GuildApi, type StructRow, type WorkRow, type Num } from '../guild/api';
+import { guildApi, buildLoginRequest, GuildApiError, type GuildApi, type SnapshotMeta, type StructRow, type WorkRow, type Num } from '../guild/api';
+import { chainId } from '../wallet/tx';
+import { PROTO_REF } from '../wallet/schema.gen';
 import { holdSession } from '../guild/transport';
 import { RELAY_BASE } from '../guild/relay';
 import { wallet } from '../wallet/wallet';
@@ -119,15 +121,45 @@ class ClanLink {
   private lagUntil = 0;
   private lagAsk: Promise<boolean> | null = null;
   private async askLag(): Promise<boolean> {
-    const b = await this.read((api) => api.block());
-
+    const env = await this.read((api) => api.blockSnapshot());
+    const b = env?.data;
     if (!b) { this.lag = -1; this.lagUntil = Date.now() + 120_000; return false; }
+    // A clan on the v0.22.0 contract says which chain and protocol its rows are for, and whether they
+    // are ready. Rows for another chain or ledger, or not ready, are not ours: the chain node answers.
+    const why = await notOurs(env.meta, Math.max(Number(b.tip_height) || 0, live.height || 0));
+    if (why) { this.lag = -1; this.why = why; this.lagUntil = Date.now() + 60_000; return false; }
     this.lagUntil = Date.now() + 15_000;
     // the indexer's own view of the tip may itself trail the chain: compare with the live feed too
     const tip = Math.max(Number(b.tip_height) || 0, live.height || 0);
     this.lag = Math.max(0, tip - (Number(b.height) || 0));
     return this.lag <= MAX_LAG;
   }
+}
+
+/** The Guild API contract that pairs with ledger v0.22.0 (structs-webapp 0.22.0-migration). */
+export const API_CONTRACT = 'structs-api-v022-1';
+const exactHeight = (v: unknown): bigint | null => {
+  const s = typeof v === 'number' && Number.isSafeInteger(v) ? String(v) : v;
+  return typeof s === 'string' && /^[1-9]\d{0,15}$/.test(s) && BigInt(s) <= BigInt(Number.MAX_SAFE_INTEGER) ? BigInt(s) : null;
+};
+
+/** Why a clan's snapshot can't stand for this chain's state, or '' when it can: the reference
+ * client's read check (validateReadSnapshot), against the tip we have seen ourselves. A server older
+ * than the v0.22.0 contract names none of this, and is judged by its lag alone. */
+export async function notOurs(m: SnapshotMeta | undefined, observed = live.height): Promise<string> {
+  if (!m || (m.chain_id === undefined && m.protocol === undefined && m.data_ready === undefined && m.api_contract === undefined)) return '';
+  const cid = await chainId().catch(() => null);
+  if (!cid || m.chain_id !== cid) return `clan indexes ${m.chain_id || 'another chain'}`;
+  if (m.api_contract !== API_CONTRACT || m.cache_epoch !== `${API_CONTRACT}:${PROTO_REF}`) return `clan api ${m.api_contract || 'unknown'}`;
+  if (m.protocol !== PROTO_REF) return `clan speaks ${m.protocol || 'another ledger'}`;
+  if (m.observed_protocol !== PROTO_REF) return `clan still sees ${m.observed_protocol || 'another ledger'}`;
+  if (m.inventory_authority !== 'current-claims-v1') return 'clan inventory not current';
+  if (m.data_ready !== true) return 'clan not ready';
+  if (!Array.isArray(m.required_models)) return 'clan models unknown';
+  const height = exactHeight(m.height), indexed = exactHeight(m.indexed_height), tip = exactHeight(m.observed_tip);
+  if (height == null || indexed == null || tip == null || height !== indexed || tip < indexed) return 'clan heights inconsistent';
+  if (observed && indexed > BigInt(observed)) return 'clan ahead of our tip';
+  return '';
 }
 
 export const clan = new ClanLink();

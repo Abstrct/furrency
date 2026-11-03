@@ -95,6 +95,29 @@ Every Guild API data route needs a signed-in clan session (a cookie). The clan l
 
 Without a session, or while the clan's indexer trails the chain by more than 4 blocks, reads fall back to the chain node. The top bar shows the links: **GRASS** and **CLAN**. Set `VITE_GUILD_DATA=off` to stay on the chain node alone.
 
+## The ledger: structsd v0.22.0
+
+Furrency speaks the ledger of [structsd v0.22.0](https://github.com/playstructs/structsd/releases/tag/v0.22.0) (`96cea3a`), live on `structstestnet-111` since block 3,353,000. What that release changed for a client, following the [client migration notes](https://structs.ai/develop/client/migration.html):
+
+- **Vaults.** A chief's alpha lives in their vault, a module account derived from the player id. Forging pays into it, and the ALPHA meter shows it. Alpha still sitting on the chief's own addresses ("retained") counts too, but it is spent only by gathering the shortfall into the vault in the *same* transaction as the spend (`MsgPlayerSend` legs first). Sends go vault to vault (`MsgVaultSend`), FEED selects the vault by `ownerId`, and PULL takes the vault's stake first, then stake infused from the chief's addresses before the upgrade, all in one transaction. Every read for one spend is pinned to one block height, over the node's RPC (`abci_query`), because the public LCD's CORS rules out its height header. See `src/game/funds.ts` and `src/chain/abci.ts`.
+- **Expiry.** Every transaction is signed to lapse 60 blocks on (`timeout_height`). A transaction the chain has no record of counts as dropped only once that height has passed and its account sequence is unchanged. Before that it stays pending. If the sequence moved, its fate is unknown and it is never sent again. A dropped alpha move is never re-signed behind the chief's back. See `src/wallet/queue.ts`.
+- **Proof of work.** Difficulty is computed in integers (`64 − max{k : rangeᵏ ≤ age⁶³}`), checked against structsd's own test vectors.
+- **Catalogue.** Every build now costs 1 pulse, and the MOLE (extractor) calls with difficulty 10.
+- **Exact values.** Coin amounts are 256-bit integers, never `Number`s, and typed alpha is parsed exactly.
+- **Evidence is kept.** A send whose fate is unknown is never re-sent, pruned or cleared away. It is looked up again every 10 blocks, doubling to 600, and settles if the chain turns it up. A queue record that can't be read is copied aside under `furrency.rites.quarantine.*` and checked before anything writes over it.
+- **The chain's rules win.** Struct-type numbers are refreshed from the chain at boot, over the bundled snapshot. A clan whose `/api/block` snapshot fails the reference client's read check (chain, API contract, protocol, inventory authority, readiness, consistent heights) is passed over for the chain node. Cached rows are kept per chain endpoint and protocol.
+- **No replay.** The chain socket and GRASS replay nothing they missed, so when either comes back, every chief we follow and the hunt roster are read again. A blow is replayed in the chain's order: every shot with its counters, answers and bursts (even on the row that fells the mark), recoil, then the attacker's fall.
+- **Signup.** A busy clan (429) is waited out with `Retry-After`, reusing the same signed request. The player is then awaited from 2 s, doubling to 30 s.
+- **Another paw for a chief.** `src/game/address.ts` registers one of the soulstone's other keys under a chief, changes its rights (`MsgPermissionSetOnAddress`, keeping every bit not named) and lets it go again. The key consents over the v0.22.0 proof bytes, with the nonce the chain holds for that address, read at one height. A key can't grant rights it doesn't hold, and the primary address can't be revoked. A registration is never re-signed behind the commander's back, because it sweeps the key's alpha. A revoked key needs fresh consent: its old proof can't be replayed.
+- **Not used here.** Furrency has no device-activation codes, keeps no clan bearer tokens and runs no backend. The guide's activation-code, logout and backend sections don't apply.
+
+The codec and catalogue are regenerated rather than hand-edited:
+
+```bash
+pnpm gen:msgs /path/to/structsd v0.22.0            # src/wallet/schema.gen.ts from tx.proto at that ref; --check to verify
+pnpm gen:types                                     # src/data/structTypes.json numbers from the testnet LCD; --check to verify
+```
+
 ## Under the fur
 
 The network layer (LCD + Tendermint websocket, the HD wallet vault, protobuf signing, the deed queue, the multi-worker/WebGPU proof engine, guild signup, the combat math) comes from Wyrmhold / structs-xyz. Everything you see is new: `src/art/` (ink kit, beasts, totems, effects, stage), `src/scenes/`, `src/screens/`, `src/ui/`, `src/lore.ts`.

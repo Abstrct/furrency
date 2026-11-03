@@ -24,6 +24,8 @@ import { audio } from '../core/audio';
 import { losses } from '../ui/alarms';
 import { roster } from '../net/roster';
 import { touchedIds } from '../game/empire';
+import { spendableAlpha } from '../game/funds';
+import { parseAlpha } from '../core/util';
 
 const PATH_KEY = 'furrency.path.done';
 const flag = (k: string) => { try { return !!localStorage.getItem(k); } catch { return false; } };
@@ -75,11 +77,7 @@ export function den(ctx: Ctx): Screen {
     const why = needsGlow ? actionBlock(p) : null;
     if (why) { toast(why, 'enemy'); return; }
     if (sid && note?.sid === sid) note = null;
-    try {
-      const ran = run();
-      if (ran instanceof Promise) { ran.catch((e) => toast((e as Error).message, 'enemy')); audio.pop(); return; }
-      const job = ran as TxJob | undefined;
-      audio.pop();
+    const track = (job: TxJob | undefined) => {
       if (sid && job && typeof job === 'object' && 'id' in job) {
         claimJob(job.id); pending.add(job.id);
         const off = txq.onSettled((j) => {
@@ -93,6 +91,13 @@ export function den(ctx: Ctx): Screen {
         });
         offs.push(off);
       }
+    };
+    try {
+      const ran = run();
+      audio.pop();
+      // Moves that spend alpha read the chain before they are queued.
+      if (ran instanceof Promise) { ran.then((j) => track(j as TxJob | undefined), (e) => toast((e as Error).message, 'enemy')); return; }
+      track(ran as TxJob | undefined);
     } catch (e) { toast((e as Error).message, 'enemy'); }
   }
 
@@ -402,16 +407,15 @@ export function den(ctx: Ctx): Screen {
   function feedDialog(p: PlayerState, s: OwnedStruct) {
     const amt = h('input', { id: 'feed-amt', type: 'number', min: '0.001', step: '0.1', value: '1', inputMode: 'decimal' }) as HTMLInputElement;
     const veil = dialog(`FEED · ${beastName(s.typeId)}`, 'var(--yellow)', [
-      h('div', { class: 'row' }, glyph('alpha', 34, '#0A0612'), h('span', { class: 'big-num' }, fmtAlpha(p.alpha)), h('span', { class: 'tag' }, 'HAVE')),
+      h('div', { class: 'row' }, glyph('alpha', 34, '#0A0612'), h('span', { class: 'big-num' }, fmtAlpha(spendableAlpha(p))), h('span', { class: 'tag' }, 'HAVE')),
       h('p', { class: 'boomtxt', style: { fontSize: '22px', margin: '8px 0' } }, 'ALPHA → GLOW · FOREVER'),
       h('div', { class: 'field' }, h('label', { for: 'feed-amt' }, 'ALPHA'), amt),
       h('div', { class: 'row end' },
         h('button', { type: 'button', class: 'cbtn paper', onclick: () => veil.remove() }, 'NO'),
         h('button', { type: 'button', class: 'cbtn yellow', onclick: () => {
-          const g = Number(amt.value);
-          if (!(g > 0)) return;
-          const u = BigInt(Math.round(g * 1e6));
-          if (u > p.alpha) { toast('LOW ALPHA', 'warn'); return; }
+          const u = parseAlpha(amt.value);
+          if (!u) return;
+          if (u > spendableAlpha(p)) { toast('LOW ALPHA', 'warn'); return; }
           veil.remove(); deed(p, () => act.infuseGenerator(p, s, u), false, s.id);
           scene.fly(s.id, 'coin', 0, 0, 0);
         } }, glyph('feed', 20, '#0A0612'), 'FEED'))]);

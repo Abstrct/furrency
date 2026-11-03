@@ -54,6 +54,13 @@ export function formatPower(mw: string | number | bigint | null | undefined): st
   return (Math.abs(r1) >= 100 || Number.isInteger(r1) ? Math.round(v).toFixed(0) : r1.toFixed(1)) + ' ' + units[i];
 }
 
+/** A typed alpha amount ("1.5") → ualpha, exactly (no float on the way); null when it isn't one. */
+export function parseAlpha(text: string): bigint | null {
+  const m = /^\s*(\d*)(?:\.(\d*))?\s*$/.exec(text);
+  if (!m || (!m[1] && !m[2]) || (m[2] && m[2].length > 6)) return null;
+  return BigInt(m[1] || '0') * 1_000_000n + BigInt((m[2] || '').padEnd(6, '0'));
+}
+
 /** ualpha → grams of Alpha Matter on a metric ladder ("9.4 kg"). */
 export function formatAlpha(ualpha: string | number | null | undefined): string {
   let g: number;
@@ -98,20 +105,6 @@ export const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 export function humanize(s: string | null | undefined): string {
   if (!s) return '';
   return cap(String(s).replace(/([a-z])([A-Z])/g, '$1 $2').replace(/_/g, ' ').toLowerCase());
-}
-
-/* ── Proof-of-work clocks (knowledge/mechanics/hashing.md) ──────────────── */
-
-/** Leading hex zeros a proof needs, `age` blocks after its anchor. */
-export function powDifficulty(age: number, range: number): number {
-  if (age <= 1 || range <= 1) return 64;
-  const d = 64 - Math.floor((Math.log10(age) / Math.log10(range)) * 63);
-  return Math.max(1, Math.min(64, d));
-}
-/** Blocks after the anchor until difficulty falls to `target` or below. */
-export function powAgeFor(target: number, range: number): number {
-  if (range <= 1) return 0;
-  return Math.ceil(Math.pow(range, (64 - target) / 63));
 }
 
 /** Call every listener; one that throws is logged and never stops the others (or the caller). */

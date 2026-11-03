@@ -14,6 +14,7 @@ import { fmtAlpha, fmtMana, short, tag } from '../lore';
 import { audio, ambience } from '../core/audio';
 import { grass } from '../grass/grass';
 import { clan } from '../net/clan';
+import { spendableAlpha } from '../game/funds';
 
 const PLACES: [string, string, GlyphName, string][] = [
   ['den', 'DEN', 'den', 'var(--yellow)'],
@@ -82,7 +83,7 @@ export function mountShell(app: HTMLElement, pact: () => void): Shell {
       const cap = p.capacity + p.connectionCapacity, load = p.load + p.structsLoad, spare = cap - load;
       const ch = empire.charge(p);
       meters.append(
-        meter('alpha', 'alpha', fmtAlpha(p.alpha), 'ALPHA', 'var(--yellow)', Number(p.alpha), { title: 'ALPHA' }),
+        meter('alpha', 'alpha', fmtAlpha(spendableAlpha(p)), 'ALPHA', 'var(--yellow)', Number(spendableAlpha(p)), { title: 'ALPHA' }),
         meter('shard', 'shard', short(p.ore), 'SHARD', 'var(--pink)', p.ore, { low: p.ore > 0, title: p.ore > 0 ? 'SHARD · CAN BE SNATCHED' : 'SHARD' }),
         meter('glow', 'glow', (spare < 0n ? '−' : '') + fmtMana(spare < 0n ? -spare : spare), 'GLOW', 'var(--cyan)', Number(spare), { low: spare < 0n, title: `GLOW · USE ${fmtMana(load)} · OWN ${fmtMana(p.capacity)} · CLAN SHARE ${fmtMana(p.connectionCapacity)}`, fill: cap > 0n ? Number(load * 1000n / cap) / 1000 : 0 }),
         meter('pulse', 'pulse', ch >= 99 ? 'FULL' : String(ch), 'PULSE', 'var(--paper)', ch, { opt: true, title: 'PULSE' }),

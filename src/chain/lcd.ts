@@ -84,7 +84,12 @@ export interface RawReactor { id: string; validator: string; guildId: string; de
 export interface RawSubstation { id: string; owner: string; creator: string; name: string; pfp: string }
 export interface RawAllocation { id: string; type: string; sourceObjectId: string; index: string; destinationId: string; controller: string }
 export interface RawProvider { id: string; substationId: string; rate: { denom: string; amount: string }; accessPolicy: string; capacityMinimum: string; capacityMaximum: string; durationMinimum: string; durationMaximum: string; owner: string }
-export interface RawInfusion { destinationType: string; destinationId: string; fuel: string; power: string; commission: string; playerId: string; address: string; ratio: string; defusing: string }
+/** `address` holds the stake: the owner's vault since v0.22.0, or the address it was infused from before.
+ * `ownerId` names the owner when set (a guild's positions leave `playerId` empty); empty means `playerId`. */
+export interface RawInfusion { destinationType: string; destinationId: string; fuel: string; power: string; commission: string; playerId: string; address: string; ratio: string; defusing: string; ownerId?: string; generatorDisabled?: boolean }
+export const infusionOwner = (i: RawInfusion) => i.ownerId || i.playerId;
+/** An address's player, the permission bits it holds there, and the nonce its next registration proof must carry. */
+export interface RawAddress { address: string; playerId: string; permissions: string; proofNonce?: string }
 
 export interface PlayerFull { Player: RawPlayer; gridAttributes?: Grid; playerInventory?: { rocks?: { denom: string; amount: string } } }
 export interface PlanetFull { Planet: RawPlanet; gridAttributes?: Grid; planetAttributes?: PlanetAttributes }
@@ -98,7 +103,7 @@ export const lcd = {
   fleet: (id: string) => get<{ Fleet: RawFleet }>(`/structs/fleet/${encodeURIComponent(id)}`).then((r) => r.Fleet),
   struct: (id: string) => get<StructFull>(`/structs/struct/${encodeURIComponent(id)}`),
   guild: (id: string) => get<{ Guild: RawGuild }>(`/structs/guild/${encodeURIComponent(id)}`).then((r) => r.Guild),
-  address: (addr: string) => get<{ playerId: string }>(`/structs/address/${encodeURIComponent(addr)}`),
+  address: (addr: string) => get<RawAddress>(`/structs/address/${encodeURIComponent(addr)}`),
   planetsByPlayer: (id: string) => get<{ Planet: RawPlanet[] }>(`/structs/planet_by_player/${encodeURIComponent(id)}`).then((r) => r.Planet || []),
   /** Any entity with its grid attributes: reactor, substation, allocation, provider… */
   entity: <T>(kind: string, id: string) => get<T>(`/structs/${encodeURIComponent(kind)}/${encodeURIComponent(id)}`),

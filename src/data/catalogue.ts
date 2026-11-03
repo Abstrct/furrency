@@ -26,4 +26,26 @@ export interface StructType {
 export const STRUCT_TYPES: StructType[] = (raw as { types: unknown[] }).types as StructType[];
 const BY_ID: Record<number, StructType> = Object.fromEntries(STRUCT_TYPES.map((t) => [t.id, t]));
 export const typeOf = (id: number | string) => BY_ID[Number(id)];
+
+/** The bundled numbers are a snapshot; the chain's are the rules. Once a session, every known type's
+ * numbers are brought in line with the chain's (in place, so every holder sees them). Names (`type`)
+ * stay the realm's own. Resolves with what changed; a read that fails leaves the snapshot standing. */
+export async function refreshCatalogue(lcdUrl: string): Promise<string[]> {
+  const res = await fetch(`${lcdUrl}/structs/struct_type?pagination.limit=500`);
+  if (!res.ok) throw new Error(`The ledger-keeper answered ${res.status}`);
+  const rows = ((await res.json()) as { StructType?: Record<string, unknown>[] }).StructType || [];
+  const changed: string[] = [];
+  for (const c of rows) {
+    const t = BY_ID[Number(c.id)] as unknown as Record<string, unknown> | undefined;
+    if (!t) continue;
+    for (const [k, was] of Object.entries(t)) {
+      if (k === 'type' || k === 'id' || !(k in c)) continue;
+      const v = c[k];
+      const now = typeof was === 'number' ? Number(v) : typeof was === 'boolean' ? v === true || v === 'true' : String(v);
+      if (typeof now === 'number' && !Number.isSafeInteger(now)) continue;
+      if (now !== was) { t[k] = now; changed.push(`${t.id}.${k}`); }
+    }
+  }
+  return changed;
+}
 export type WeaponSystem = 'primaryWeapon' | 'secondaryWeapon';
