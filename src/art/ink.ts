@@ -202,9 +202,9 @@ export function stroke(ctx: CanvasRenderingContext2D, path: Path2D, lw: number, 
 
 /* ── Comic type and effects ─────────────────────────────────────────── */
 
-export const FONT_BOOM = '"AlphaSign", "Bangers", "Impact", sans-serif';
-export const FONT_TITLE = '"AlphaSign", "Dela Gothic One", "Arial Black", sans-serif';
-export const FONT_UI = '"AlphaSign", "Chakra Petch", "Trebuchet MS", sans-serif';
+export const FONT_BOOM = '"AlphaSign", "Signs", "Impact", sans-serif';
+export const FONT_TITLE = '"AlphaSign", "Titles", "Arial Black", sans-serif';
+export const FONT_UI = '"AlphaSign", "Nunito", "Trebuchet MS", sans-serif';
 
 /** Comic lettering: thick ink outline, flat fill, hard offset shadow. */
 export function letter(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, fill: string, o: { font?: string; shadow?: string; align?: CanvasTextAlign; rot?: number; outline?: number; spacing?: number } = {}) {

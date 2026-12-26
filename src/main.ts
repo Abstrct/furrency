@@ -24,6 +24,7 @@ import { clan } from './net/clan';
 
 const MAKERS: Record<string, () => Promise<(ctx: Ctx) => Screen>> = {
   '': () => import('./screens/gate').then((m) => m.gate),
+  rush: () => import('./screens/rush').then((m) => m.rush),
   den: () => import('./screens/den').then((m) => m.den),
   hunt: () => import('./screens/hunt').then((m) => m.hunt),
   prowl: () => import('./screens/prowl').then((m) => m.prowl),
@@ -42,8 +43,10 @@ let routing = 0;
 
 function parse(): { name: string; param?: string; path: string } {
   const raw = (location.hash || '#/').replace(/^#\/?/, '');
-  const [name, param] = raw.split('/');
-  return { name: MAKERS[name] ? name : '', param: param ? decodeURIComponent(param) : undefined, path: '#/' + (MAKERS[name] ? name : '') };
+  const [name, encoded] = raw.split('/');
+  let param: string | undefined;
+  try { if (encoded) param = decodeURIComponent(encoded); } catch { /* malformed link, use the base screen */ }
+  return { name: Object.hasOwn(MAKERS, name) ? name : '', param, path: '#/' + (Object.hasOwn(MAKERS, name) ? name : '') };
 }
 
 async function route() {
@@ -54,8 +57,8 @@ async function route() {
   // a comic panel wipes across between places; the new place appears under it
   if (current && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
     const w = document.createElement('div'); w.className = 'wipe'; document.body.append(w);
-    setTimeout(() => w.remove(), 520);
-    await new Promise((res) => setTimeout(res, 220));
+    setTimeout(() => w.remove(), 325);
+    await new Promise((res) => setTimeout(res, 125));
     if (my !== routing) return;
   }
   current?.leave();
@@ -75,7 +78,7 @@ async function route() {
     const scroller = shell.slot.querySelector<HTMLElement>('.scrolls');
     if (scroller) { scroller.tabIndex = -1; scroller.focus({ preventScroll: true }); } else shell.slot.focus({ preventScroll: true });
   }
-  document.title = current.title ? `${current.title} · Furrency` : 'Furrency — Be the Alpha · a fur-beast strategy game on the Structs network';
+  document.title = current.title ? `${current.title} · Furrency` : 'Furrency — Be the Alpha';
 }
 
 /* The herald: deeds that land or fail, told once as a short sign, wherever the chief is. */
@@ -138,7 +141,8 @@ async function boot() {
   wallet.onChange(() => { void clan.ready(); });
   void clan.ready();
   window.addEventListener('hashchange', route);
-  await document.fonts?.ready.catch(() => undefined);
+  // Start the screen immediately. The title art and type load independently.
+  void document.fonts?.load('20px "Signs"');
   await route();
   const b = document.getElementById('boot');
   b?.classList.add('gone');

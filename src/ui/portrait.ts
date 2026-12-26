@@ -55,8 +55,9 @@ export function kinIcon(typeId: number, size: number, pose: Partial<Pose> & { bg
   const ctx = ctx2d(c);
   const seed = pose.seedFrom ? [...pose.seedFrom].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7) % 997 : typeId * 13 + 5;
   const e: Entry = { c, ctx, type: typeId, size, wide, pose, seed, bg: pose.bg, gone: 0, seen: !watch };
-  setBoil(performance.now() / 1000);
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  setBoil(performance.now() / 1000, reduced ? 0 : 1);
   paint(e, boilStep() / 8);
-  if (!pose.still) { live.add(e); byCanvas.set(c, e); watch?.observe(c); if (!raf) raf = requestAnimationFrame(loop); }
+  if (!pose.still && !reduced) { live.add(e); byCanvas.set(c, e); watch?.observe(c); if (!raf) raf = requestAnimationFrame(loop); }
   return c;
 }

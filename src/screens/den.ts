@@ -1,6 +1,7 @@
 /* The Den: your island, read live from the chain. Every beast and totem is a struct you own; every
  * button signs a real transaction through the deed queue. `#/den/<playerId>` peeks at another
  * chief's den, read-only. */
+import './den.css';
 import { h, clear, toast, confirmBox, keepFocus, stable, modal } from '../core/dom';
 import type { Ctx, Screen } from './types';
 import { mountStage } from '../art/stage';
@@ -10,15 +11,16 @@ import { kinIcon } from '../ui/portrait';
 import { empire, type OwnedStruct, type PlayerState } from '../game/empire';
 import { act, actionBlock, buildBlock, canRetry, exploreConfirmed, verbsFor } from '../game/actions';
 import { wallet } from '../wallet/wallet';
+import { enlisting } from '../game/enlist';
 import { txq, type TxJob } from '../wallet/queue';
 import { claimJob, releaseClaim } from '../core/claims';
-import { STRUCT_TYPES, typeOf, AMBIT_FLAG, type Ambit, type StructType } from '../data/catalogue';
+import { STRUCT_TYPES, AMBIT_FLAG, type Ambit, type StructType } from '../data/catalogue';
 import { num } from '../chain/lcd';
 import { live } from '../chain/live';
 import { isRig, pow } from '../pow/pow';
 import { creditOf, stepsShown } from '../pow/work';
-import { howlSeconds, howlProgress } from '../pow/howl';
-import { pace, fmtSeconds, bellsAsTime, AMBIT_OF_REALM, REALMS, REALM_COLOR, REALM_NAME, REALM_OF_AMBIT, WARD_CRAFT, beastName, fmtAlpha, fmtMana, lore, reachOf, shards, tag } from '../lore';
+import { howlEtaWord, howlProgress } from '../pow/howl';
+import { worldLabel, pace, fmtSeconds, AMBIT_OF_REALM, REALMS, REALM_COLOR, REALM_NAME, REALM_OF_AMBIT, WARD_CRAFT, beastName, fmtAlpha, fmtMana, lore, reachOf, shards, tag } from '../lore';
 import { owned, playerName, raidersAt, realmOf } from '../realm';
 import { reservedSlots } from '../game/actions';
 import { audio } from '../core/audio';
@@ -28,10 +30,30 @@ import { touchedIds } from '../game/empire';
 import { spendableAlpha } from '../game/funds';
 import { parseAlpha } from '../core/util';
 
-const PATH_KEY = 'furrency.path.done';
 const flag = (k: string) => { try { return !!localStorage.getItem(k); } catch { return false; } };
-const pathDone = () => { try { return localStorage.getItem(PATH_KEY) === '1'; } catch { return false; } };
-const markPathDone = () => { try { localStorage.setItem(PATH_KEY, '1'); } catch { /* fine */ } };
+const mark = (key: string) => { try { localStorage.setItem(key, '1'); } catch { /* private browsing */ } };
+
+// The pack can set out on day one. A chief who goes straight from Hunt to the fight and back
+// home never visits the Den while away. Count their confirmed outbound move too.
+function hasProwled(p: PlayerState) {
+  const key = 'furrency.path.prowl.' + p.playerId;
+  if (flag(key) || flag('furrency.path.done.' + p.playerId)) return true;
+  if (p.fleet?.status !== 'away' && !txq.jobs.some((j) => j.playerId === p.playerId && j.status === 'success'
+    && j.label.startsWith('PROWL · ') && j.msgs.some((m) => m.typeUrl.endsWith('MsgFleetMove')))) return false;
+  mark(key);
+  return true;
+}
+
+const calling = (p: PlayerState, type: number) => txq.active.some((j) => j.playerId === p.playerId &&
+  j.msgs.some((m) => m.typeUrl.endsWith('MsgStructBuildInitiate') && Number(m.value.structTypeId) === type));
+const waking = (s: OwnedStruct) => txq.active.some((j) =>
+  j.msgs.some((m) => m.typeUrl.endsWith('MsgStructActivate') && m.value.structId === s.id));
+
+const SHOWCASE: [number, GlyphName, string][] = [
+  [1, 'king', 'PACK LEADER · ALL FOUR ZONES'],
+  [14, 'shard', '3 DAILY DIGS → SHARD'],
+  [15, 'forge', 'SHARD + 6 DAILY FORGES → ALPHA'],
+];
 
 export function den(ctx: Ctx): Screen {
   const watching = ctx.param && !wallet.byPlayer(ctx.param) ? ctx.param : null;
@@ -39,7 +61,7 @@ export function den(ctx: Ctx): Screen {
   const player = (): PlayerState | null => (watching ? empire.players.get(watching) ?? null : ctx.param ? empire.players.get(ctx.param) ?? null : empire.commander);
   const mine = () => { const p = player(); return !!p && empire.commands(p.playerId); };
 
-  let sel: string | null = null;
+  let sel: string | null = null, summary = false;
   const livePlayer = new Proxy({} as PlayerState, { get: (_t, k) => { const q = player() as unknown as Record<string | symbol, unknown> | null; const v = q?.[k]; return typeof v === 'function' ? (v as (...a: unknown[]) => unknown).bind(q) : v; } });
   let raiders: { fleetId: string; owner: string }[] = [];
   let raidCheckAt = 0;
@@ -50,22 +72,59 @@ export function den(ctx: Ctx): Screen {
     void raidersAt(p.planet).then((r) => { if (JSON.stringify(r) !== JSON.stringify(raiders)) { raiders = r; paint(); } });
   };
 
-  const canvas = h('canvas', { class: 'stage' }) as HTMLCanvasElement;
+  const canvas = h('canvas', { class: 'stage', 'aria-hidden': 'true' });
   const packEl = h('aside', { class: 'panel den-pack', 'aria-label': 'Pack' });
   const cardEl = h('section', { class: 'panel dark den-card', 'aria-label': 'Chosen' });
   const omensEl = h('div', { class: 'omens', role: 'status' });
   const dockEl = h('nav', { class: 'dock', 'aria-label': 'Deeds' });
-  const el = h('div', { class: 'screen' }, canvas, packEl, cardEl, omensEl, dockEl);
+  const intro = h('section', { class: 'den-preview', 'aria-label': 'Den preview', hidden: true });
+  const el = h('div', { class: 'screen den-view' }, canvas, intro, packEl, cardEl, omensEl, dockEl);
 
   const scene = new DenScene();
-  scene.onPick = (id) => pick(id);
+  scene.onPick = (id) => { if (id === 'preview') greet(); else if (!scene.view.ghost) pick(id); };
   scene.onSlot = (s) => { const p = player(); if (p && mine()) callDialog(p, s); else if (!wallet.active?.playerId) ctx.pact(); };
   const stage = mountStage(canvas, scene, 'den');
 
-  function pick(id: string | null) {
+  let shown = 0;
+  let lastGreet = -1000;
+  const guest = () => !player() && !watching && !wallet.active?.playerId && !enlisting.running;
+  function greet() {
+    const now = performance.now();
+    if (now - lastGreet < 300) return;
+    lastGreet = now;
+    scene.greet();
+    if (shown === 0) audio.howl(.045);
+    if (shown === 1) audio.dig();
+    if (shown === 2) audio.forge();
+  }
+  function preview() {
+    intro.hidden = !guest();
+    const [id, icon, role] = SHOWCASE[shown];
+    scene.preview = intro.hidden ? null : id;
+    if (intro.hidden) return;
+    stable(intro, (box) => {
+      clear(box);
+      box.append(
+        h('div', { class: 'den-eyebrow' }, glyph('den', 20), 'DEN PREVIEW'),
+        h('div', { class: 'den-star', 'aria-live': 'polite' },
+          h('h1', null, beastName(id)), h('p', null, glyph(icon, 22), role)),
+        h('div', { class: 'den-switch', role: 'group', 'aria-label': 'Meet the kin' },
+          ...SHOWCASE.map(([type], i) => h('button', { type: 'button', 'aria-label': beastName(type), 'aria-pressed': String(shown === i),
+            onclick: () => { shown = i; preview(); greet(); } },
+          kinIcon(type, 84, { still: true, crown: type === 1, seedFrom: String(type) }), lore(type).role))),
+        h('div', { class: 'den-join' },
+          h('button', { type: 'button', class: 'cbtn yellow', onclick: () => ctx.pact() },
+            glyph('paw', 24), wallet.state === 'locked' ? 'UNLOCK' : 'JOIN'),
+          h('a', { class: 'cbtn paper', href: '#/hunt' }, glyph('hunt', 22), 'HUNT')));
+    });
+  }
+
+  function pick(id: string | null, overview = false) {
+    summary = overview;
     sel = id; scene.selected = id;
     if (id) audio.click();
     paint();
+    cardEl.scrollTop = 0;
   }
 
   /* Run a deed, or say why it can't be done. Failures come back as a sign on the card. */
@@ -105,17 +164,29 @@ export function den(ctx: Ctx): Screen {
   /** A mole's or badger's day, as the chain tells it. */
   const dayOf = (s: OwnedStruct) => (s.built && isRig(s) ? pow.rig(s.id) : null);
   const stepsOf = (s: OwnedStruct) => { const d = dayOf(s); return d ? `${stepsShown(d)}/${d.required}` : ''; };
+  function wakeBlock(s: OwnedStruct) {
+    if (waking(s)) return 'WAKING…';
+    const d = dayOf(s);
+    if (d?.solvedToday) return 'DONE TODAY';
+    if (!d?.activation) return '';
+    if (d.activation === 'no_ore') return d.kind === 'mine' ? 'DEN EMPTY' : 'NEEDS A SHARD';
+    if (d.activation === 'under_raid') return 'UNDER PROWL';
+    return 'NOT READY';
+  }
   function stateWord(s: OwnedStruct): [string, string] {
     if (!s.built) return ['CALLING', 'var(--cyan)'];
     const day = dayOf(s);
     if (day && !s.online && day.solvedToday) return ['DONE TODAY', 'var(--green)'];
-    if (day && !s.online && !day.activation) return ['WAKE ME', 'var(--orange)'];
-    if (!s.online) return ['NAP', 'var(--violet)'];
+    if (!s.online) {
+      const blocked = wakeBlock(s);
+      if (blocked) return [blocked, 'var(--cyan)'];
+      return day ? ['WAKE ME', 'var(--orange)'] : ['NAP', 'var(--violet)'];
+    }
     if (s.hidden) return ['HIDDEN', 'var(--violet)'];
     if (s.protectedStructIndex) return ['GUARD', 'var(--yellow)'];
     if (s.typeId === 14) return ['DIG', 'var(--orange)'];
     if (s.typeId === 15) return ['FORGE', 'var(--yellow)'];
-    return ['WAKE', 'var(--green)'];
+    return ['AWAKE', 'var(--green)'];
   }
   const hearts = (n: number, max: number) => h('span', { class: 'hearts', role: 'img', 'aria-label': `FUR ${n}/${max}` }, ...Array.from({ length: max }, (_, i) => h('i', { class: i < n ? '' : 'off' })));
 
@@ -130,14 +201,16 @@ export function den(ctx: Ctx): Screen {
     const kind = s.typeId === 14 ? 'mine' : s.typeId === 15 ? 'refine' : null;
     return kind ? pow.active.find((t) => t.kind === kind && t.objectId === s.id) : undefined;
   }
-  const etaSeconds = howlSeconds;
   function workOf(s: OwnedStruct): number | null { const task = taskOf(s); return task ? howlProgress(task) : null; }
   function etaOf(s: OwnedStruct): string | null {
     const task = taskOf(s) || pow.active.find((t) => t.kind === 'build' && t.objectId === s.id);
-    if (task && !pow.settings.enabled) return 'HOWL OFF';
-    if (task?.waits) return task.waits;
-    const e = etaSeconds(task);
-    return e == null ? null : e < 3 ? 'NOW' : `~${fmtSeconds(e)}`;
+    return howlEtaWord(task) || task?.waits || null;
+  }
+  function cardWait(s: OwnedStruct): string {
+    if (s.built) return etaOf(s) || '';
+    if (!pow.settings.enabled) return 'Turn on Howl to finish this call.';
+    const eta = etaOf(s);
+    return (eta ? eta + ' · ' : '') + 'Keep this tab open while you scout.';
   }
   function freeSlots(p: PlayerState): FreeSlot[] {
     const out: FreeSlot[] = [];
@@ -172,47 +245,79 @@ export function den(ctx: Ctx): Screen {
       });
     }
     scene.set({
-      units, free: mine() ? freeSlots(p) : [], name: (p.planet?.Planet.name || `${playerName(p)} DEN`).toUpperCase(),
+      units, free: mine() ? freeSlots(p) : [], name: (worldLabel(p.planet?.Planet.name) || `${playerName(p)} DEN`).toUpperCase(),
       ward: num(p.planet?.planetAttributes?.planetaryShield), raiders: raiders.length, away, ghost: false, enemy: !!watching, ground: num(p.planet?.gridAttributes?.ore),
       howl: !watching && pow.active.some((t) => t.playerId === p.playerId && t.status === 'hashing'),
     });
   }
 
   /* ── panels ── */
+  function dailyRun(s: OwnedStruct) {
+    const d = dayOf(s);
+    if (!d || !d.required) return null;
+    const n = stepsShown(d);
+    return h('span', { class: 'daily-run', role: 'img', 'aria-label': `${n} of ${d.required} days` },
+      ...Array.from({ length: Math.min(d.required, 24) }, (_, i) => h('i', { class: i < n ? 'done' : i === n && d.job ? 'working' : '' })));
+  }
   function paintPack(p: PlayerState | null, pack: HTMLElement = packEl) {
     clear(pack);
-    const list = p ? [...p.structs.values()].filter((s) => !s.destroyed && s.type).sort((a, b) => (a.typeId === 1 ? -1 : 0) - (b.typeId === 1 ? -1 : 0) || (a.type!.category === 'planet' ? 1 : 0) - (b.type!.category === 'planet' ? 1 : 0) || a.typeId - b.typeId) : [];
-    pack.append(h('div', { class: 'row between' }, h('h2', { style: { fontSize: '28px' } }, watching ? (p ? playerName(p) : 'PEEK') : 'PACK'), h('span', { class: 'tag' }, `${list.length} KIN`)));
-    if (!p) {
-      pack.append(h('p', { class: 'boomtxt', style: { fontSize: '22px', margin: '10px 0' } }, watching || wallet.active?.playerId ? 'READING…' : 'NO CHIEF'),
-        !watching && !wallet.active?.playerId ? h('button', { type: 'button', class: 'cbtn pink', onclick: () => ctx.pact() }, glyph('paw', 22, '#FFF8E7'), 'JOIN') : '');
-      return;
-    }
-    const ul = h('ul');
+    pack.hidden = !p;
+    if (!p) return;
+    const list = [...p.structs.values()].filter((s) => !s.destroyed && s.type).sort((a, b) => (a.typeId === 1 ? -1 : 0) - (b.typeId === 1 ? -1 : 0) || (a.type!.category === 'planet' ? 1 : 0) - (b.type!.category === 'planet' ? 1 : 0) || a.typeId - b.typeId);
+    pack.append(h('div', { class: 'row between' }, glyph('pack', 24, 'var(--cyan)'), h('h2', null, watching ? playerName(p) : 'PACK'), h('span', { class: 'tag' }, `${list.length} KIN`)));
+    const ul = h('ul', null, h('li', { class: 'den-summary' },
+      h('button', { type: 'button', class: 'kinrow' + (summary ? ' on' : ''), 'aria-expanded': String(summary), 'aria-label': watching ? playerName(p) + ' den' : 'Den and daily run', onclick: () => pick(null, !summary) },
+        glyph('den', 29, 'var(--yellow)'), h('span', { class: 'nm' }, watching ? 'DEN' : 'DAILY'))));
     const away = p.fleet?.status === 'away';
     for (const s of list) {
       const [st, color] = stateWord(s);
       const totem = s.type!.category === 'planet';
-      ul.append(h('li', null, h('button', { type: 'button', class: 'kinrow' + (sel === s.id ? ' on' : ''), 'data-key': s.id, onclick: () => pick(s.id) },
-        kinIcon(s.typeId, 40, { still: true, seedFrom: s.id, asleep: s.built && !s.online, building: s.built ? null : 0.5 }),
+      ul.append(h('li', null, h('button', { type: 'button', class: 'kinrow' + (sel === s.id ? ' on' : ''), 'data-key': s.id, 'aria-pressed': String(sel === s.id), onclick: () => pick(s.id) },
+        kinIcon(s.typeId, 44, { still: true, crown: s.typeId === 1, seedFrom: s.id, asleep: s.built && !s.online, building: s.built ? null : 0.5 }),
         h('span', { style: { flex: '1', minWidth: '0' } }, h('span', { class: 'nm' }, beastName(s.typeId)),
-          h('span', { class: 'sub', style: { color: color === 'var(--green)' ? '#1a8a1a' : color === 'var(--yellow)' ? '#a07a00' : color === 'var(--cyan)' ? '#0a7a9a' : color === 'var(--orange)' ? '#b8500a' : '#6a4fd0' } },
-            `${totem ? 'TOTEM' : REALM_NAME[realmOf(s)]} · ${!totem && away ? 'AWAY' : st}`)),
-        hearts(s.health, s.type!.maxHealth))));
+          h('span', { class: 'sub', style: { '--state': color } },
+            `${totem ? 'TOTEM' : REALM_NAME[realmOf(s)]} · ${!totem && away ? 'AWAY' : st}`), dailyRun(s)),
+        h('span', { class: 'den-vitality', 'aria-label': `FUR ${s.health}/${s.type!.maxHealth}` }, glyph('fur', 15, '#ff6593'), `${s.health}/${s.type!.maxHealth}`))));
     }
     pack.append(ul);
   }
 
   const VERB_GLYPH: Record<string, GlyphName> = { on: 'wake', off: 'nap', stealth: 'hide', unstealth: 'show', undefend: 'release', cancel: 'stop' };
   const VERB_COLOR: Record<string, string> = { on: 'yellow', off: 'cyan', stealth: 'violet', unstealth: 'violet', undefend: 'paper', cancel: 'pink' };
+  function overview(p: PlayerState, card: HTMLElement) {
+    const denName = worldLabel(p.planet?.Planet.name) || (watching ? playerName(p) + ' DEN' : 'MY DEN');
+    const stat = (g: GlyphName, label: string, n: number) => h('span', null, glyph(g, 18), label, h('b', null, String(n)));
+    card.append(h('button', { type: 'button', class: 'x den-close-summary', 'aria-label': 'Close overview', onclick: () => pick(null) }, glyph('close', 18, '#FFF8E7')),
+      h('h2', { class: 'den-name' }, glyph('den', 25), denName.toUpperCase()),
+      h('div', { class: 'den-reserves' },
+        p.planet ? stat('dig', 'LEFT', num(p.planet.gridAttributes?.ore)) : null,
+        stat('shard', 'SHARD', p.ore),
+        p.planet ? stat('ward', 'WARD', num(p.planet.planetAttributes?.planetaryShield)) : null));
+    if (mine()) {
+      card.append(h('div', { class: 'den-day' }, 'DAILY RUN', h('small', null, 'NEW DAY · 00:00 UTC')));
+      for (const id of [14, 15]) {
+        const rig = [...p.structs.values()].find((x) => x.typeId === id && !x.destroyed && x.locationId === p.planetId);
+        const queued = !rig && calling(p, id);
+        const state = rig ? stateWord(rig)[0] : queued ? 'CALLING…' :
+          id === 14 ? 'CALL · 3 DAILY DIGS → SHARD' : 'CALL · SHARD + 6 DAILY FORGES → ALPHA';
+        card.append(h('button', { type: 'button', class: 'den-job', 'data-key': 'daily-' + id,
+          disabled: queued,
+          onclick: () => rig ? pick(rig.id) : callDialog(p, undefined, id) },
+          glyph(id === 14 ? 'shard' : 'alpha', 26, id === 14 ? '#ff7595' : '#ffda3e'),
+          h('span', null, beastName(id), h('small', null, state), rig && dailyRun(rig)),
+          h('b', null, rig ? stepsOf(rig) : ''), glyph(rig ? 'go' : 'call', 18, 'var(--cyan)')));
+      }
+    }
+    card.append(h('a', { class: 'den-tips', href: watching ? '#/glyphs/prowl' : '#/glyphs/dig' }, glyph('glyph', 18), watching ? 'PEEK ONLY · PROWL GUIDE' : 'HOW TO DIG & FORGE', glyph('go', 16)));
+  }
   function paintCard(p: PlayerState | null, card: HTMLElement = cardEl) {
     clear(card);
     const s = p && sel ? p.structs.get(sel) : undefined;
     card.classList.toggle('idle', !s);
+    card.classList.toggle('expanded', summary);
     if (!p || !s || !s.type) {
-      card.hidden = !p || !!watching ? !p : false;
-      if (p) card.append(h('div', { class: 'row', style: { gap: '12px' } }, glyph('paw', 40, '#FFE53B'), h('span', { class: 'boomtxt', style: { fontSize: '26px' } }, watching ? 'TAP KIN' : 'TAP KIN · TAP +')));
-      else card.hidden = true;
+      card.hidden = !p;
+      if (p) overview(p, card);
       return;
     }
     card.hidden = false;
@@ -224,7 +329,7 @@ export function den(ctx: Ctx): Screen {
       // a way out that isn't "tap empty ground": ✕ here, and Escape (below)
       h('button', { type: 'button', class: 'x', 'aria-label': 'Close', style: { position: 'absolute', top: '6px', right: '6px', zIndex: '2' }, onclick: () => pick(null) }, glyph('close', 18, '#FFF8E7')),
       h('div', { class: 'row', style: { flexWrap: 'nowrap', alignItems: 'flex-start', gap: '12px' } },
-        h('div', { style: { background: totem ? '#3A2A10' : '#1E1240', border: '4px solid var(--paper)', flex: 'none' } }, kinIcon(s.typeId, 108, { seedFrom: s.id, crown: s.typeId === 1, asleep: s.built && !s.online, building: s.built ? null : buildProgress(s), hp: s.health / t.maxHealth })),
+        h('div', { class: 'den-portrait' }, kinIcon(s.typeId, 100, { seedFrom: s.id, crown: s.typeId === 1, asleep: s.built && !s.online, building: s.built ? null : buildProgress(s), hp: s.health / t.maxHealth })),
         h('div', { style: { minWidth: '0' } },
           h('div', { class: 'row', style: { gap: '6px', paddingRight: '36px' } }, h('span', { class: 'chip', style: { color: totem ? 'var(--yellow)' : REALM_COLOR[realmOf(s)] } }, zone), h('span', { class: 'chip', style: { color } }, st)),
           h('h3', { style: { fontSize: '30px', color: 'var(--yellow)', marginTop: '6px' } }, L.name),
@@ -232,18 +337,27 @@ export function den(ctx: Ctx): Screen {
           h('div', { style: { marginTop: '4px' } }, hearts(s.health, t.maxHealth)))),
       h('dl', { class: 'facts' },
         h('div', null, h('dt', null, 'GLOW'), h('dd', null, `−${fmtMana(t.passiveDraw)}`)),
-        totem ? h('div', null, h('dt', null, s.typeId === 14 ? 'DIG' : s.typeId === 15 ? 'FORGE' : 'CALL'), h('dd', null, `${isRig(s) ? stepsOf(s) || 'DAILY' : pace(t.buildDifficulty)}${etaOf(s) ? ' · ' + etaOf(s) : ''}`)) : h('div', null, h('dt', null, 'HITS'), h('dd', null, s.typeId === 1 ? 'OWN ZONE' : reach.length ? reach.map((r) => REALM_NAME[r]).join(' ') : '—')),
+        totem ? h('div', null, h('dt', null, s.typeId === 14 ? 'DIG' : s.typeId === 15 ? 'FORGE' : 'CALL'), h('dd', null, isRig(s) ? stepsOf(s) || 'DAILY' : pace(t.buildDifficulty))) : h('div', null, h('dt', null, 'HITS'), h('dd', null, s.typeId === 1 ? 'OWN ZONE' : reach.length ? reach.map((r) => REALM_NAME[r]).join(' ') : '—')),
         totem ? null : h('div', null, h('dt', null, 'SKILL'), h('dd', null, WARD_CRAFT[t.unitDefenses] || 'NONE')),
         totem ? null : h('div', null, h('dt', null, 'DMG'), h('dd', null, `${t.primaryWeaponDamage || 0}`))));
     if (!mine()) { card.append(h('p', { class: 'boomtxt', style: { fontSize: '20px', margin: '8px 0 0', color: 'var(--violet)' } }, 'PEEK ONLY')); return; }
+    const d = dayOf(s);
+    if (d) card.append(h('div', { class: 'den-streak' }, dailyRun(s),
+      h('span', null, d.solvedToday ? 'DONE TODAY' : `DAY ${d.nextStep}`),
+      h('span', null, `${d.required} DAYS IN A ROW → ${s.typeId === 14 ? 'SHARD' : 'ALPHA'}`)));
+    if (!s.built) card.append(h('div', { class: 'den-call-wait' },
+      glyph('wait', 19), h('span', { class: 'den-eta' }, cardWait(s))));
+    else if (d) card.append(h('div', { class: 'den-eta' }, cardWait(s)));
     const acts = h('div', { class: 'acts' });
+    if (!s.built) acts.append(h('a', { class: 'cbtn small yellow', href: '#/hunt' }, glyph('hunt', 20), 'SCOUT'));
     for (const v of verbsFor(p, s)) {
-      acts.append(h('button', { type: 'button', class: `cbtn small ${VERB_COLOR[v.id] || ''}`, title: v.hint, onclick: async () => {
+      const block = v.id === 'on' ? wakeBlock(s) : '';
+      acts.append(h('button', { type: 'button', class: `cbtn small ${VERB_COLOR[v.id] || ''}`, title: block || v.hint, disabled: !!block, onclick: async () => {
         if (v.danger && !(await confirmBox(`${v.label}?`, [beastName(s.typeId)], v.label))) return;
         if (v.id === 'off' && pow.rig(s.id)?.job && !(await confirmBox('STOP TODAY?', ['HOWL STARTS OVER'], 'NAP'))) return;
         if (v.id === 'off' && s.typeId === 1 && !(await confirmBox('KING NAP?', ['NO CALLS', 'NO PROWL'], 'NAP'))) return;
         deed(p, v.run, v.id !== 'off' && v.id !== 'cancel', s.id);
-      } }, glyph(VERB_GLYPH[v.id] || 'go', 20, v.id === 'cancel' ? '#FFF8E7' : '#0A0612'), v.label, v.cost ? h('span', { class: 'cost' }, `${v.cost}`) : null));
+      } }, glyph(VERB_GLYPH[v.id] || 'go', 20, v.id === 'cancel' ? '#FFF8E7' : '#0A0612'), v.label, v.cost ? h('span', { class: 'cost', 'aria-label': `Needs ${v.cost} pulse` }, glyph('pulse', 14), `${v.cost}+`) : null));
     }
     if (s.built && t.generatingRate > 0) acts.append(h('button', { type: 'button', class: 'cbtn small yellow', onclick: () => feedDialog(p, s) }, glyph('feed', 20, '#0A0612'), 'FEED'));
     if (s.built && !totem && s.typeId !== 1 && !s.protectedStructIndex) acts.append(h('button', { type: 'button', class: 'cbtn small', onclick: () => guardDialog(p, s) }, glyph('guard', 20, '#0A0612'), 'GUARD', h('span', { class: 'cost' }, `${t.defendChangeCharge}`)));
@@ -262,7 +376,7 @@ export function den(ctx: Ctx): Screen {
     }
     if (note && note.sid === s.id) {
       const n = note;
-      card.append(h('div', { class: 'row', role: 'alert', style: { marginTop: '12px' } }, h('span', { class: 'refusal', title: n.text }, tag(n.text)),
+      card.append(h('div', { class: 'row', role: 'alert', style: { marginTop: '12px' } }, h('span', { class: 'refusal', title: tag(n.text) }, tag(n.text)),
         n.again ? h('button', { type: 'button', class: 'cbtn small yellow', onclick: () => { note = null; n.again!(); } }, 'AGAIN') : null));
     }
   }
@@ -272,38 +386,54 @@ export function den(ctx: Ctx): Screen {
     const list: { rank: number; c: string; text: string; g: GlyphName; act?: [string, () => void] }[] = [];
     const add = (rank: number, c: string, g: GlyphName, text: string, a?: [string, () => void]) => list.push({ rank, c, g, text, act: a });
     if (!p) {
-      if (!watching && !wallet.active?.playerId) add(0, 'var(--pink)', 'paw', 'NO CHIEF', ['JOIN', () => ctx.pact()]);
+      if (!guest()) add(0, 'var(--cyan)', 'live', enlisting.running ? 'JOINING CLAN…' : live.state === 'down' ? 'LINK DOWN · RETRYING' : 'FINDING DEN…');
     } else {
       const m = mine();
+      const king = [...p.structs.values()].find((s) => s.typeId === 1 && !s.destroyed);
+      const ready = !!(king?.built && king.online && p.online && p.fleet);
+      // Recovery is always visible, even when both slots would otherwise go to loss and revenge.
+      // These shortcuts open the call picker or the king's card. Only the player can send a deed.
+      if (m && p.planetId && p.fleet) {
+        if (!king) {
+          if (calling(p, 1)) add(-2, 'var(--cyan)', 'king', 'CALLING SUN LION…');
+          else add(-2, 'var(--pink)', 'king', 'NO KING · RESTORE YOUR PACK', ['+ SUN LION', () => callDialog(p, undefined, 1)]);
+        } else if (!king.built) {
+          const eta = etaOf(king);
+          add(-2, 'var(--cyan)', 'king', 'CALLING SUN LION' + (eta ? ' · ' + eta : ''), ['VIEW', () => pick(king.id)]);
+        } else if (!king.online) {
+          if (waking(king)) add(-2, 'var(--cyan)', 'wake', 'WAKING SUN LION…');
+          else add(-2, 'var(--yellow)', 'wake', 'WAKE YOUR KING TO PROWL', ['SUN LION', () => pick(king.id)]);
+        }
+      }
       // what was taken from this den, by whom, until the chief has seen it
       const lost = m ? losses.list(p.playerId) : [];
       if (lost.length) {
         const last = lost[lost.length - 1];
-        const by = last.by ? ((roster.get(last.by)?.name || empire.players.get(last.by)?.name || '').toUpperCase() || `CHIEF ${last.by.split('-')[1] || last.by}`) : '';
+        const by = last.by ? (worldLabel(roster.get(last.by)?.name || empire.players.get(last.by)?.name).toUpperCase() || `CHIEF ${last.by.split('-')[1] || last.by}`) : '';
         add(-1, 'var(--pink)', 'warn', `LOST · ${lost.map((x) => x.text).slice(-3).join(' · ')}${by ? ` · ${by}` : ''}`, ['SEEN', () => losses.seen(p.playerId)]);
-        if (last.by) add(-1, 'var(--orange)', 'pounce', `PAY BACK · ${by}`, ['FIGHT', () => ctx.go(`#/prowl/${last.by}`)]);
+        if (last.by && ready) add(-1, 'var(--orange)', 'pounce', `PAY BACK · ${by}`, ['FIGHT', () => ctx.go(`#/prowl/${last.by}`)]);
       }
       if (m && wallet.unlocked && wallet.deviceSealed && !wallet.backedUp) add(0, 'var(--pink)', 'words', 'WORDS NOT KEPT', ['KEEP', () => ctx.pact('words')]);
-      const king = [...p.structs.values()].find((s) => s.typeId === 1 && !s.destroyed);
-      if (p.planetId && !king && m) add(0, 'var(--pink)', 'king', 'NO KING', ['CALL', () => { const t = typeOf(1); if (t) deed(p, () => act.build(p, t, 'land', 0), false); }]);
       if (p.planetId && !king && !m) add(1, 'var(--yellow)', 'king', 'KING DOWN', p.ore > 0 ? ['PROWL', () => ctx.go(`#/prowl/${p.playerId}`)] : undefined);
       // who is in the sky, by name: an anonymous "PROWLERS!" can't be answered
-      const who = (pid: string) => (roster.get(pid)?.name || empire.players.get(pid)?.name || '').toUpperCase() || `CHIEF ${pid.split('-')[1] || pid}`;
+      const who = (pid: string) => worldLabel(roster.get(pid)?.name || empire.players.get(pid)?.name).toUpperCase() || `CHIEF ${pid.split('-')[1] || pid}`;
       for (const r of raiders) add(0, 'var(--pink)', 'prowl', `${m ? 'PROWLERS!' : 'PROWLED'} · ${who(r.owner)}`, m ? ['DEFEND', () => ctx.go(`#/prowl/${r.owner}`)] : ['SEE', () => ctx.go(`#/prowl/${r.owner}`)]);
       if (!p.online) add(0, 'var(--orange)', 'glow', 'LOW GLOW', m ? ['GLOW', () => ctx.go('#/glow')] : undefined);
       // moles and badgers do one step a UTC day, and only when woken: say which still owes today's, and
       // how long is left once a run could break
-      const idle = (kind: 'mine' | 'refine') => [...p.structs.values()].find((x) => { const d = dayOf(x); return !x.destroyed && !x.online && d?.kind === kind && !d.activation; });
+      const idle = (kind: 'mine' | 'refine') => [...p.structs.values()].find((x) =>
+        !x.destroyed && !x.online && dayOf(x)?.kind === kind && !wakeBlock(x));
       const wake = (x: OwnedStruct): [string, () => void] => ['WAKE', () => deed(p, () => act.activate(p, x), true, x.id)];
       const due = (x: OwnedStruct, word: string) => {
         const d = dayOf(x)!, left = d.deadline - live.now() / 1000;
-        return { late: d.progress > 0 && left < 6 * 3600, text: `${word} ${d.nextStep}/${d.required} · ${bellsAsTime(left / (live.steadyBlockTime || live.blockTime))} LEFT` };
+        return { late: d.progress > 0 && left < 6 * 3600, text: `${word} ${d.nextStep}/${d.required} · ${left > 0 ? fmtSeconds(left) + ' LEFT' : 'RESETTING'}` };
       };
       if (p.ore > 0) {
         const badger = m ? idle('refine') : undefined, any = [...p.structs.values()].find((x) => !x.destroyed && dayOf(x)?.kind === 'refine');
         // a shard can be snatched until the last forge of its run
         if (badger) { const d = due(badger, 'FORGE'); add(d.late ? 0 : 1, 'var(--yellow)', 'shard', `${shards(p.ore)} AT RISK · ${d.text}`, wake(badger)); }
-        else if (m) add(1, 'var(--yellow)', 'shard', `${shards(p.ore)} AT RISK${any ? ` · FORGE ${stepsOf(any)}` : ''}`, owned(p, 15) ? undefined : ['+ FORGE BADGER', () => callDialog(p, undefined, 15)]);
+        else if (m) add(1, 'var(--yellow)', 'shard', `${shards(p.ore)} AT RISK${any ? ` · FORGE ${stepsOf(any)}` : ''}`,
+          owned(p, 15) || calling(p, 15) || buildBlock(p) ? undefined : ['+ FORGE BADGER', () => callDialog(p, undefined, 15)]);
         else add(1, 'var(--yellow)', 'shard', `${shards(p.ore)} · SNATCH`, ['PROWL', () => ctx.go(`#/prowl/${p.playerId}`)]);
       }
       const mole = m ? idle('mine') : undefined;
@@ -311,20 +441,19 @@ export function den(ctx: Ctx): Screen {
       if (p.fleet?.status === 'away') add(1, 'var(--cyan)', 'prowl', m ? 'PACK AWAY' : 'PACK AWAY · OPEN', m ? ['HOME', () => deed(p, () => act.fleetMove(p, p.planetId), false)] : undefined);
       const ground = num(p.planet?.gridAttributes?.ore);
       if (!p.planetId || (p.planet && ground <= 0 && p.ore === 0)) add(2, 'var(--cyan)', 'roam', p.planetId ? 'DEN EMPTY' : 'NO DEN', m ? ['ROAM', () => deed(p, () => exploreConfirmed(p), false)] : undefined);
-      else if (m && ground > 0 && !owned(p, 14)) add(2, 'var(--green)', 'dig', `DIG DAILY · ${ground} LEFT`, ['+ DIG MOLE', () => callDialog(p, undefined, 14)]);
+      else if (m && ground > 0 && !owned(p, 14) && !calling(p, 14) && !buildBlock(p))
+        add(2, 'var(--green)', 'dig', '3 DAILY DIGS → SHARD', ['+ DIG MOLE', () => callDialog(p, undefined, 14)]);
+      if (m) {
+        const done = [...p.structs.values()].find((s) => s.typeId === 14 && !s.destroyed && dayOf(s)?.solvedToday);
+        if (done && dayOf(done)?.progress) add(3, 'var(--cyan)', 'dig', `DIG ${stepsOf(done)} DONE · NEXT 00:00 UTC`, ['GUIDE', () => ctx.go('#/glyphs/dig')]);
+        if (!hasProwled(p) && ready && p.planetId && !raiders.length && !lost.length) {
+          omens.append(h('a', { class: 'path', href: '#/hunt' },
+            h('b', null, glyph('prowl', 19), 'FIRST PROWL'),
+            h('span', null, 'Scout a den with shards'), glyph('go', 18)));
+        }
+      }
     }
     list.sort((a, b) => a.rank - b.rank);
-    // the first steps, as a strip of signs, until they are all done
-    if (p && mine()) {
-      const has = (id: number) => [...p.structs.values()].some((x) => x.typeId === id && !x.destroyed && x.built);
-      const steps: [GlyphName, string, boolean][] = [
-        ['paw', 'CHIEF', true], ['call', 'MOLE', has(14)], ['dig', 'DIG', flag(`furrency.first.dig.${p.playerId}`) || (has(14) && p.alpha > 0n)], ['call', 'BADGER', has(15)], ['alpha', 'ALPHA', p.alpha > 0n || flag(`furrency.first.forge.${p.playerId}`)], ['prowl', 'PROWL', p.fleet?.status === 'away' || pathDone()],
-      ];
-      if (steps.some((x) => !x[2])) {
-        const now = steps.findIndex((x) => !x[2]);
-        omens.append(h('div', { class: 'path', 'aria-label': 'First steps' }, ...steps.map(([g, w, done], i) => h('span', { class: 'step' + (done ? ' done' : i === now ? ' now' : '') }, glyph(done ? 'done' : g, 18, done ? '#0A0612' : i === now ? '#0A0612' : '#FFF8E7'), w))));
-      } else markPathDone();
-    }
     for (const o of list.slice(0, 2)) omens.append(h('div', { class: 'omen', style: { '--c': o.c } }, glyph(o.g, 24, '#0A0612'), h('span', null, o.text), o.act ? h('button', { type: 'button', class: 'cbtn small ink', onclick: o.act[1] }, o.act[0]) : null));
   }
 
@@ -335,7 +464,6 @@ export function den(ctx: Ctx): Screen {
       : h('button', { type: 'button', class: `cbtn ${color}`, onclick: run }, glyph(g, 30, color === 'pink' ? '#FFF8E7' : '#0A0612'), word, h('small', null, sub));
     if (!p || !mine()) {
       if (watching) dock.append(b('prowl', 'PROWL', 'THIS DEN', 'pink', `#/prowl/${p?.playerId || watching}`), b('back', 'MY DEN', 'HOME', 'yellow', '#/den'));
-      else if (!wallet.active?.playerId) dock.append(b('paw', 'JOIN', 'START', 'pink', () => ctx.pact()), b('hunt', 'HUNT', 'LOOK', 'cyan', '#/hunt'));
       return;
     }
     dock.append(
@@ -348,17 +476,18 @@ export function den(ctx: Ctx): Screen {
 
   /* ── dialogs ── */
   function dialog(title: string, color: string, body: (Node | string | null)[], wide = false) {
-    const veil = h('div', { class: 'veil', onclick: (e: Event) => { if (e.target === veil) veil.remove(); } },
+    const veil = h('div', { class: 'veil den-dialog', onclick: (e: Event) => { if (e.target === veil) veil.remove(); } },
       h('section', { class: 'panel' + (wide ? ' wide' : ''), role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
         h('div', { class: 'dlg-head' }, h('h2', { style: { color } }, title), h('button', { type: 'button', class: 'x', 'aria-label': 'Close', onclick: () => veil.remove() }, glyph('close', 20, '#FFF8E7'))), ...body));
-    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { veil.remove(); document.removeEventListener('keydown', esc); } };
-    document.addEventListener('keydown', esc);
+    veil.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); veil.remove(); } });
     document.body.append(veil);
-    modal(veil, () => veil.querySelector<HTMLElement>('.callcard:not(:disabled), input, .choice'));
+    modal(veil, () => veil.querySelector<HTMLElement>('.call-jumps button, .callcard:not(:disabled), input, .choice'));
     return veil;
   }
 
   function freeFor(p: PlayerState, t: StructType, want?: FreeSlot): { ambit: Ambit; slot: number } | null {
+    // The command position is separate from ordinary pack slots, even when every ring is full.
+    if (t.id === 1) return p.fleet ? { ambit: want ? AMBIT_OF_REALM[want.zone] : 'land', slot: 0 } : null;
     const where = t.category;
     const holder = (where === 'planet' ? p.planet?.Planet : p.fleet) as unknown as Record<string, string[] | string> | undefined;
     if (!holder) return null;
@@ -375,31 +504,42 @@ export function den(ctx: Ctx): Screen {
   }
 
   function callDialog(p: PlayerState, slot?: FreeSlot, only?: number) {
+    const chief = p.playerId;
     const ch = empire.charge(p);
     const spare = p.capacity + p.connectionCapacity - p.load - p.structsLoad;
-    const next = ![...p.structs.values()].some((x) => x.typeId === 1 && !x.destroyed) ? 1 : !owned(p, 14) ? 14 : !owned(p, 15) ? 15 : 0;
-    const kingGone = !![...p.structs.values()].length && ![...p.structs.values()].some((x) => x.typeId === 1 && !x.destroyed);
+    const kingGone = !!p.planetId && !!p.fleet && !owned(p, 1);
+    const next = kingGone ? 1 : p.ore && !owned(p, 15) ? 15 : !owned(p, 14) ? 14 : 0;
     const GROUPS: [string, GlyphName, number[]][] = [
       ...(kingGone && !slot?.totem ? [['KING', 'king', [1]] as [string, GlyphName, number[]]] : []),
       ['GROW', 'dig', [14, 15]],
       ['GLOW', 'glow', [20, 21, 22]],
       ['WARD', 'ward', [16, 17, 18, 19]],
-      ['PACK', 'pack', [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]],
+      // Put the two Root fighters beside each other. Both can reach a starting king.
+      ['PACK', 'pack', [8, 9, 10, 2, 3, 4, 5, 6, 7, 11, 12, 13]],
     ];
     const box = h('div');
+    const jumps = h('nav', { class: 'call-jumps', 'aria-label': 'Jump to a group' });
     for (const [title, g, ids] of GROUPS) {
       const types = ids.map((id) => STRUCT_TYPES.find((t) => t.id === id)).filter((t): t is StructType => !!t && (!only || t.id === only))
         .filter((t) => !slot || ((t.category === 'planet') === slot.totem && !!(t.possibleAmbit & AMBIT_FLAG[AMBIT_OF_REALM[slot.zone]])));
       if (!types.length) continue;
-      box.append(h('h3', { class: 'grouph' }, glyph(g, 30, '#0A0612'), title),
+      const heading = h('h3', { class: 'grouph', tabIndex: -1 }, glyph(g, 30, '#0A0612'), title);
+      jumps.append(h('button', { type: 'button', onclick: () => {
+        heading.focus({ preventScroll: true });
+        heading.scrollIntoView({ block: 'start' });
+      } }, glyph(g, 17), title));
+      box.append(heading,
         h('div', { class: 'callgrid' }, ...types.map((t) => {
           const limit = t.buildLimit && owned(p, t.id) >= t.buildLimit;
           const at = freeFor(p, t, slot);
           // calling a new king is the one call that needs no king
-          const why = limit ? 'ONLY ONE' : !at ? 'NO SLOT' : t.id === 1 ? (p.online ? null : 'LOW GLOW') : buildBlock(p, t);
+          const why = limit ? 'ONLY ONE' : t.buildLimit === 1 && calling(p, t.id) ? 'CALLING…'
+            : !at ? 'NO SLOT' : t.id === 1 ? (p.online ? null : 'LOW GLOW') : buildBlock(p, t);
           const zones = REALMS.filter((r) => t.possibleAmbit & AMBIT_FLAG[AMBIT_OF_REALM[r]]);
           return h('button', { type: 'button', class: 'callcard', disabled: !!why, onclick: () => {
             veil.remove();
+            if (player()?.playerId !== chief) return;
+            if (t.buildLimit === 1 && (owned(p, t.id) || calling(p, t.id))) { toast('ALREADY CALLED', 'warn'); return; }
             deed(p, () => act.build(p, t, at!.ambit, at!.slot));
             scene.word(null, 'CALL!', '#FFE53B', '#22E4FF');
           } },
@@ -410,13 +550,18 @@ export function den(ctx: Ctx): Screen {
             h('span', { class: 'row center', style: { gap: '6px' } },
               h('span', { class: 'chip', style: { color: spare >= BigInt(t.buildDraw) ? '#0a7a9a' : '#c0156a' } }, `${fmtMana(t.buildDraw)} GLOW`),
               h('span', { class: 'chip', style: { color: ch >= t.buildCharge ? '#1a8a1a' : '#a07a00' } }, `PULSE ${t.buildCharge}+`)),
-            h('span', { class: 'row center', style: { gap: '4px' } }, ...zones.map((r) => glyph(r, 16, '#0A0612')), h('span', { class: 'tag' }, `CALL ${pace(t.buildDifficulty)}`)),
+            h('span', { class: 'row center', style: { gap: '4px' } }, ...zones.map((r) => glyph(r, 16, '#0A0612')),
+              h('span', { class: 'tag den-call-pace' }, glyph('wait', 14), pace(t.buildDifficulty))),
             why ? h('span', { class: 'why' }, why) : null);
         })));
     }
     const veil = dialog(slot ? `CALL · ${REALM_NAME[slot.zone]}` : 'CALL', 'var(--pink)', [
       h('div', { class: 'row', style: { marginBottom: '10px' } }, h('span', { class: 'chip fill', style: { '--c': 'var(--cyan)' } }, `GLOW ${spare < 0n ? '−' : ''}${fmtMana(spare < 0n ? -spare : spare)}`), h('span', { class: 'chip fill', style: { '--c': 'var(--paper)' } }, `PULSE ${ch >= 99 ? 'FULL' : ch}`)),
-      box], true);
+      h('p', { id: 'den-call-hint', class: 'den-call-wait' }, glyph('wait', 22),
+        h('span', null, h('strong', null, 'Calls can take several minutes. '),
+          pow.settings.enabled ? 'Keep this tab open. Scout dens in Hunt and check Howl for an estimate.' : 'Turn on Howl and keep this tab open to finish.')),
+      jumps.childElementCount > 1 ? jumps : null, box], true);
+    veil.querySelector('[role="dialog"]')?.setAttribute('aria-describedby', 'den-call-hint');
   }
 
   function feedDialog(p: PlayerState, s: OwnedStruct) {
@@ -500,9 +645,10 @@ export function den(ctx: Ctx): Screen {
   let hatched = false;
   function paint() {
     const p = player();
-    if ((p?.playerId ?? null) !== shownFor) { shownFor = p?.playerId ?? null; sel = null; scene.selected = null; raiders = []; raidCheckAt = 0; }
-    if (p && sel && !p.structs.get(sel)) { sel = null; scene.selected = null; }
+    if ((p?.playerId ?? null) !== shownFor) { shownFor = p?.playerId ?? null; sel = null; scene.selected = null; summary = false; raiders = []; raidCheckAt = 0; }
+    if (p && sel && (!p.structs.has(sel) || p.structs.get(sel)?.destroyed)) { sel = null; scene.selected = null; }
     checkRaiders();
+    if (!p || !intro.hidden) preview();
     sceneView(p);
     // panels keep their buttons between repaints (stable), so every handler reads the chief as they are
     // at the moment of the click, never as they were when the button was drawn
@@ -514,30 +660,68 @@ export function den(ctx: Ctx): Screen {
       if (fresh) setTimeout(() => { scene.word(null, 'WELCOME!', '#FFE53B', '#FF2E88'); audio.howl(0.1); stage.shake(8); }, 900);
     }
   }
-  // the banners' bottom edge, so the zones start below them (a banner once covered the whole star tier)
-  const bannersBottom = () => { const r = omensEl.getBoundingClientRect(), c = canvas.getBoundingClientRect(); return r.height ? Math.max(0, r.bottom - c.top + 6) : 0; };
-  const resize = () => { const n = window.innerWidth < 900; scene.inset = { l: n ? 0 : 300, r: n ? 0 : 372, b: n ? 120 : 110, t: bannersBottom() }; };
-  const omensWatch = new ResizeObserver(() => resize());
-  omensWatch.observe(omensEl);
-  resize();
-  window.addEventListener('resize', resize);
-  const timer = setInterval(() => sceneView(player()), 1000);
+  // Measure the stage's own edges. The shell can reserve different space in portrait and landscape.
+  const resize = () => {
+    const c = canvas.getBoundingClientRect();
+    if (!c.width || !c.height) return;
+    const strip = c.height < 440 && c.width >= 465;
+    const wide = c.width >= 960 && !strip;
+    const stacked = c.width < 700 && !strip;
+    el.classList.toggle('den-wide', wide);
+    el.classList.toggle('den-side', strip);
+    el.classList.toggle('den-stacked', stacked);
+    if (!intro.hidden) {
+      const card = intro.getBoundingClientRect();
+      scene.inset = { l: stacked ? 0 : c.width * .39, r: 0, b: stacked ? Math.max(0, c.bottom - card.top - 24) : 0, t: 0 };
+      return;
+    }
+    const pack = packEl.getBoundingClientRect(), card = cardEl.getBoundingClientRect();
+    const dock = dockEl.getBoundingClientRect(), top = omensEl.getBoundingClientRect();
+    const l = (wide || strip) && pack.width ? pack.right - c.left + 8 : 0;
+    const r = wide && card.width ? c.right - card.left + 8 : strip && dock.width ? c.right - dock.left + 8 : 0;
+    const b = wide ? (dock.height ? c.bottom - dock.top + 4 : 0) : strip || !pack.height ? 0 : c.bottom - pack.top + 5;
+    const t = top.height ? top.bottom - c.top + 3 : !wide && !strip && dock.height ? dock.bottom - c.top + 3 : 0;
+    scene.inset = { l, r, b, t };
+  };
+  const geometry = new ResizeObserver(resize);
+  for (const part of [canvas, intro, packEl, cardEl, dockEl, omensEl]) geometry.observe(part);
+  let refreshedAt = 0;
+  const timer = setInterval(() => {
+    const p = player();
+    if (!p || document.hidden) return;
+    sceneView(p);
+    const eta = cardEl.querySelector('.den-eta');
+    const active = sel ? p.structs.get(sel) : null;
+    if (eta && active) {
+      const text = cardWait(active);
+      if (text !== eta.textContent) eta.textContent = text;
+    }
+    if (Date.now() - refreshedAt >= 10_000 && mine()) {
+      refreshedAt = Date.now();
+      stable(omensEl, (b) => paintOmens(livePlayer, b));
+    }
+  }, 1000);
   // howl progress is measured in time, so it moves every block even while the engine waits to hash
   let beatAt = 0;
   const offBeat = live.onBlock(() => { const now = Date.now(); if (now - beatAt < 1000) return; beatAt = now; sceneView(player()); });
-  const onEsc = (e: KeyboardEvent) => { if (e.key === 'Escape' && sel && !document.querySelector('.veil')) { e.preventDefault(); pick(null); } };
+  const onEsc = (e: KeyboardEvent) => { if (e.key === 'Escape' && (sel || summary) && !document.querySelector('.veil')) { e.preventDefault(); pick(null); } };
   document.addEventListener('keydown', onEsc);
   const offEsc = () => document.removeEventListener('keydown', onEsc);
-  const offAll = [() => omensWatch.disconnect(), offEsc, losses.onChange(paint), empire.onChange(paint), wallet.onChange(paint), pow.onChange(paintDay), txq.onChange(() => sceneView(player())), offBeat, onLanded, offTx];
+  let queued = '';
+  function paintQueue() {
+    const next = txq.active.map((j) => j.id).join();
+    if (next !== queued) { queued = next; paint(); }
+  }
+  const offAll = [() => geometry.disconnect(), offEsc, losses.onChange(paint), empire.onChange(paint), wallet.onChange(paint), enlisting.onChange(paint), live.onState(() => { if (!player()) paint(); }), pow.onChange(paintDay), txq.onChange(paintQueue), offBeat, onLanded, offTx];
   paint();
 
   return {
-    el, title: watching ? 'PEEK' : 'DEN',
+    el, title: watching ? 'PEEK' : 'DEN', enter: resize,
     leave: () => {
-      window.removeEventListener('resize', resize); clearInterval(timer);
+      clearInterval(timer);
       offAll.forEach((f) => f()); offs.forEach((f) => f()); pending.forEach(releaseClaim);
       stage.dispose(); if (watching) empire.unwatch(watching);
-      document.querySelectorAll('.veil').forEach((v) => v.remove());
+      document.querySelectorAll('.den-dialog').forEach((v) => v.remove());
     },
   };
 }

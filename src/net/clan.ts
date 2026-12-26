@@ -12,7 +12,7 @@
  * - Relayed (dev, or a page built with VITE_RELAY_URL): the relay keeps one cookie jar per browser.
  * Without a session, or when the clan's indexer lags the chain, every caller falls back to the chain
  * node (LCD): the link only ever makes things faster, never wrong. */
-import { guildApi, buildLoginRequest, GuildApiError, type GuildApi, type SnapshotMeta, type StructRow, type WorkRow, type Num } from '../guild/api';
+import { guildApi, buildLoginRequest, GuildApiError, type GuildApi, type Envelope, type SnapshotMeta, type StructRow, type WorkRow, type Num } from '../guild/api';
 import { chainId } from '../wallet/tx';
 import { PROTO_REF } from '../wallet/schema.gen';
 import { holdSession } from '../guild/transport';
@@ -20,7 +20,7 @@ import { RELAY_BASE } from '../guild/relay';
 import { wallet } from '../wallet/wallet';
 import { lcd } from '../chain/lcd';
 import { live } from '../chain/live';
-import { safeEach } from '../core/util';
+import { idIndex, safeEach } from '../core/util';
 
 export type LinkState = 'off' | 'signing' | 'on' | 'failed';
 
@@ -170,25 +170,37 @@ const n = (v: Num | null | undefined) => (v == null || v === '' ? 0 : Number(v))
 
 export interface PackRow {
   id: string; typeId: number; locationType: string; locationId: string; ambit: string; slot: number;
-  health: number; status: number; destroyed: boolean; protectedStructId: string | null; defenders: string[];
+  health: number; status: number; destroyed: boolean; protectedStructIndex: number; defenders: string[];
   blockStartBuild: number; blockStartOreMine: number; blockStartOreRefine: number;
 }
 
 /** Every struct of a chief in one call, with the work it owes (build / mine / refine starts), or null. */
-export async function packOf(playerId: string): Promise<PackRow[] | null> {
+export async function packOf(playerId: string, minHeight = 0): Promise<PackRow[] | null> {
   if (!clan.usable) return null;
   if (!(await clan.fresh())) return null;
   return clan.read(async (api) => {
-    const [rows, work] = await Promise.all([api.structsOf(playerId), api.workOf(playerId).catch(() => [] as WorkRow[])]);
-    const start = new Map<string, number>();
-    for (const w of work || []) start.set(`${w.category}:${w.object_id}`, Number(w.block_start) || 0);
-    return (rows || []).map((r: StructRow): PackRow => ({
-      id: r.id, typeId: Number(r.type), locationType: r.location_type, locationId: r.location_id, ambit: r.operating_ambit, slot: Number(r.slot) || 0,
-      health: n(r.health), status: n(r.status), destroyed: !!r.is_destroyed || !!(n(r.status) & 32),
-      protectedStructId: r.protected_struct_id || null, defenders: idList(r.defending_struct_ids),
-      blockStartBuild: start.get(`BUILD:${r.id}`) || 0, blockStartOreMine: start.get(`MINE:${r.id}`) || 0, blockStartOreRefine: start.get(`REFINE:${r.id}`) || 0,
-    }));
+    const [snapshot, work] = await Promise.all([api.structsSnapshot(playerId), api.workOf(playerId).catch(() => [] as WorkRow[])]);
+    return packRows(snapshot, work, minHeight);
   });
+}
+
+/** A cached /block check can pass while the pack still predates a guard change. The pack's own
+ * snapshot must include the latest observed change. Otherwise the caller reads from the node. */
+export async function packRows(snapshot: Envelope<StructRow[]>, work: WorkRow[], minHeight: number): Promise<PackRow[] | null> {
+  const { meta, data: rows } = snapshot;
+  const height = exactHeight(meta?.height);
+  const tip = Math.max(live.height, Number(exactHeight(meta?.observed_tip) ?? 0n));
+  if (minHeight > 0 && (height === null || height < minHeight)) return null;
+  if (height !== null && tip - Number(height) > MAX_LAG) return null;
+  if (await notOurs(meta, tip)) return null;
+  const start = new Map<string, number>();
+  for (const w of work || []) start.set(`${w.category}:${w.object_id}`, Number(w.block_start) || 0);
+  return (rows || []).map((r): PackRow => ({
+    id: r.id, typeId: Number(r.type), locationType: r.location_type, locationId: r.location_id, ambit: r.operating_ambit, slot: Number(r.slot) || 0,
+    health: n(r.health), status: n(r.status), destroyed: !!r.is_destroyed || !!(n(r.status) & 32),
+    protectedStructIndex: idIndex(r.protected_struct_id || ''), defenders: idList(r.defending_struct_ids),
+    blockStartBuild: start.get(`BUILD:${r.id}`) || 0, blockStartOreMine: start.get(`MINE:${r.id}`) || 0, blockStartOreRefine: start.get(`REFINE:${r.id}`) || 0,
+  }));
 }
 
 /** "{5-1,5-2}", '["5-1"]', "5-1,5-2" or an array → ids. */

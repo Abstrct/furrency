@@ -9,11 +9,12 @@ export interface Scene {
   pick?(hit: Hit | null, x: number, y: number): void;
   hover?(hit: Hit | null, x: number, y: number): void;
   drag?(dx: number, dy: number): void;
+  zoomBy?(factor: number, x: number, y: number): void;
   wheel?(dy: number, x: number, y: number): void;
 }
 export interface StageCtl { dispose(): void; shake(amount: number, ms?: number): void; size(): { w: number; h: number }; canvas: HTMLCanvasElement }
 
-const reduced = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const motion = typeof matchMedia === 'undefined' ? null : matchMedia('(prefers-reduced-motion: reduce)');
 
 /* ── Quality: how many canvas pixels per screen pixel ────────────────────────────────────────────
  * Painting cost grows with pixels, and a retina canvas has four times as many: on a machine (or a
@@ -126,20 +127,25 @@ export function mountStage(canvas: HTMLCanvasElement, scene: Scene, place = 'sta
   quality.listeners.add(fit);
   fit();
 
+  let visible = true;
+  const visibility = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; });
+  visibility.observe(canvas);
   let covered = false;
   const frame = (now: number) => {
     if (dead) return;
     raf = requestAnimationFrame(frame);
+    if (document.hidden || !visible) { last = now; return; }
+    const reduced = motion?.matches;
     // a dialog over the stage hides most of it: a few frames a second is plenty, and those slow
     // frames are chosen, so they tell the governor nothing about the machine
     const wasCovered = covered;
     covered = !!document.querySelector('.veil');
-    if (covered && now - last < 100) return;
+    if ((covered && now - last < 100) || (reduced && now - last < 1000 / 30 - 1)) return;
     const gap = (now - last) / 1000;
     const dt = Math.min(0.1, gap);
     last = now;
-    if (!covered && !wasCovered) govern(place, quality, gap, now);
-    const t = now / 1000;
+    if (!covered && !wasCovered && !reduced) govern(place, quality, gap, now);
+    const t = reduced ? 0 : now / 1000;
     setBoil(t, reduced ? 0 : 1);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (shakeUntil > now && !reduced) {
@@ -166,16 +172,33 @@ export function mountStage(canvas: HTMLCanvasElement, scene: Scene, place = 'sta
     }
     return best;
   };
-  let down: { x: number; y: number; moved: boolean; id: number } | null = null;
-  const onDown = (e: PointerEvent) => { const [x, y] = local(e); down = { x, y, moved: false, id: e.pointerId }; };
+  // Keep each finger until it leaves. After a pinch the remaining finger can pan,
+  // but lifting it should never pick the den underneath.
+  const fingers = new Map<number, { x: number; y: number; moved: boolean }>();
+  const onDown = (e: PointerEvent) => {
+    if (e.button !== 0 || fingers.size >= 2) return;
+    const [x, y] = local(e);
+    for (const finger of fingers.values()) finger.moved = true;
+    fingers.set(e.pointerId, { x, y, moved: fingers.size > 0 });
+    try { canvas.setPointerCapture(e.pointerId); } catch { /* the pointer may already be gone */ }
+  };
   const onMove = (e: PointerEvent) => {
     const [x, y] = local(e);
-    if (down && e.pointerId === down.id && (e.buttons & 1 || e.pointerType !== 'mouse')) {
+    const down = fingers.get(e.pointerId);
+    if (down) {
       const dx = x - down.x, dy = y - down.y;
       if (down.moved || Math.hypot(dx, dy) > 6) {
-        if (!down.moved) { try { canvas.setPointerCapture(e.pointerId); } catch { /* fine */ } }
-        down.moved = true; scene.drag?.(dx, dy); down.x = x; down.y = y;
-        canvas.style.cursor = 'grabbing';
+        if (fingers.size === 2) {
+          const other = [...fingers.values()].find((f) => f !== down)!;
+          const before = Math.hypot(other.x - down.x, other.y - down.y);
+          const after = Math.hypot(other.x - x, other.y - y);
+          if (before > 5 && after > 5) {
+            scene.drag?.(dx / 2, dy / 2);
+            scene.zoomBy?.(after / before, (other.x + x) / 2, (other.y + y) / 2);
+          }
+        } else scene.drag?.(dx, dy);
+        down.moved = true; down.x = x; down.y = y;
+        if (scene.drag) canvas.style.cursor = 'grabbing';
         return;
       }
     }
@@ -183,17 +206,20 @@ export function mountStage(canvas: HTMLCanvasElement, scene: Scene, place = 'sta
     canvas.style.cursor = hit ? hit.cursor || 'pointer' : scene.drag ? 'grab' : 'default';
     if ((hit?.id ?? null) !== hovered) { hovered = hit?.id ?? null; scene.hover?.(hit, x, y); }
   };
+  const cancel = (e: PointerEvent) => { fingers.delete(e.pointerId); canvas.style.cursor = 'default'; };
   const onUp = (e: PointerEvent) => {
     const [x, y] = local(e);
-    if (down && !down.moved) scene.pick?.(find(x, y), x, y);
-    down = null;
-    canvas.style.cursor = 'default';
+    const down = fingers.get(e.pointerId);
+    cancel(e);
+    if (down && !down.moved && Math.hypot(x - down.x, y - down.y) <= 8) scene.pick?.(find(x, y), x, y);
   };
   const onLeave = () => { if (hovered) { hovered = null; scene.hover?.(null, -1, -1); } };
   const onWheel = (e: WheelEvent) => { if (!scene.wheel) return; e.preventDefault(); const [x, y] = local(e); scene.wheel(e.deltaY, x, y); };
   canvas.addEventListener('pointerdown', onDown);
   canvas.addEventListener('pointermove', onMove);
   canvas.addEventListener('pointerup', onUp);
+  canvas.addEventListener('pointercancel', cancel);
+  canvas.addEventListener('lostpointercapture', cancel);
   canvas.addEventListener('pointerleave', onLeave);
   canvas.addEventListener('wheel', onWheel, { passive: false });
 
@@ -202,8 +228,9 @@ export function mountStage(canvas: HTMLCanvasElement, scene: Scene, place = 'sta
     size: () => ({ w, h }),
     shake(amount: number, ms = 400) { shakeAmp = Math.max(shakeAmp * (shakeUntil > performance.now() ? 1 : 0), amount); shakeUntil = performance.now() + ms; },
     dispose() {
-      dead = true; cancelAnimationFrame(raf); ro.disconnect(); quality.listeners.delete(fit);
+      dead = true; cancelAnimationFrame(raf); visibility.disconnect(); ro.disconnect(); quality.listeners.delete(fit);
       canvas.removeEventListener('pointerdown', onDown); canvas.removeEventListener('pointermove', onMove);
+      canvas.removeEventListener('pointercancel', cancel); canvas.removeEventListener('lostpointercapture', cancel);
       canvas.removeEventListener('pointerup', onUp); canvas.removeEventListener('pointerleave', onLeave); canvas.removeEventListener('wheel', onWheel);
     },
   };

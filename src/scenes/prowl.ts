@@ -8,7 +8,7 @@ import { headAt } from '../art/beast';
 import { Fx } from '../art/fx';
 import type { Hit, Scene } from '../art/stage';
 import { drawGlyph } from '../ui/glyphs';
-import { REALM_COLOR, REALMS, type Realm } from '../lore';
+import { REALM_COLOR, REALMS, lore, type Realm } from '../lore';
 import { seedOf } from './den';
 
 export interface Fighter { id: string; type: number; zone: Realm | 'totem'; hp: number; maxHp: number; asleep: boolean; hidden: boolean; king: boolean; guard: boolean; reachable?: boolean }
@@ -57,19 +57,24 @@ export class ProwlScene implements Scene {
   draw(ctx: CanvasRenderingContext2D, w: number, h: number, t: number, dt: number, hits: Hit[]) {
     const v = this.view;
     const top = this.inset.top, bot = h - this.inset.bottom;
-    const laneH = Math.max(60, (bot - top) / 4);
-    if (bot - top < 240) { /* a very short screen: lanes overflow downward rather than invert */ }
+    const laneH = Math.max(1, (bot - top) / 4);
     // on a narrow screen the split leans left: their side (a whole den) needs the room
     const narrow = w < 700;
-    const mid = narrow ? w * 0.4 : w * 0.5;
+    const mid = narrow && v.theirs.some((f) => f.zone === 'totem') ? w * .43 : w * .5;
     // the split page
-    ctx.fillStyle = '#22E4FF'; ctx.fillRect(0, 0, w, h);
+    const wash = (a: string, b: string) => {
+      const gradient = ctx.createLinearGradient(0, 0, 0, h);
+      gradient.addColorStop(0, '#131033'); gradient.addColorStop(.22, a);
+      gradient.addColorStop(.7, b); gradient.addColorStop(1, '#15102d');
+      return gradient;
+    };
+    ctx.fillStyle = wash('#1f6b99', '#334089'); ctx.fillRect(0, 0, w, h);
     const crack = (y: number) => mid + Math.sin(y * 0.02) * 14 + (y / h - 0.5) * -60 + ((Math.floor(y / 40) % 2) ? 10 : -10);
     ctx.save();
     ctx.beginPath(); ctx.moveTo(w, 0); ctx.lineTo(crack(0), 0);
     for (let y = 0; y <= h; y += 40) ctx.lineTo(crack(y), y);
-    ctx.lineTo(w, h); ctx.closePath();
-    ctx.fillStyle = v.noFoe ? '#3a2a50' : '#FF2E88'; ctx.fill();
+    ctx.lineTo(crack(h), h); ctx.lineTo(w, h); ctx.closePath();
+    ctx.fillStyle = v.noFoe ? '#3a2a50' : wash('#ab3766', '#642a71'); ctx.fill();
     ctx.restore();
     const pat = halftone(ctx, INK, 12, 2.1, 0.2);
     if (pat) { ctx.fillStyle = pat; ctx.fillRect(0, 0, w, h); }
@@ -77,7 +82,7 @@ export class ProwlScene implements Scene {
     LANES.forEach((z, i) => {
       const y0 = top + i * laneH;
       ctx.save();
-      ctx.globalAlpha = 0.16;
+      ctx.globalAlpha = 0.075;
       ctx.fillStyle = i % 2 ? '#FFFFFF' : INK;
       ctx.fillRect(0, y0, w, laneH);
       ctx.restore();
@@ -88,7 +93,7 @@ export class ProwlScene implements Scene {
       // lane sign in the middle
       const cy = y0 + laneH / 2;
       ctx.save();
-      if (narrow) {
+      if (narrow || laneH < 52) {
         // a phone: just the zone's sign, tucked at the left edge of the lane
         paint(ctx, shape([[4, y0 + 4, true], [30, y0 + 4, true], [30, y0 + 30, true], [4, y0 + 30, true]], true, 0.4, 30 + i), INK, { lw: 2 });
         drawGlyph(ctx, z, 17, y0 + 17, 18, REALM_COLOR[z], 2.6);
@@ -101,10 +106,16 @@ export class ProwlScene implements Scene {
       ctx.restore();
     });
     // names
-    letter(ctx, v.oursName || 'YOU', 22, top - 30, 34, PAPER, { align: 'left', shadow: INK });
-    if (!v.noFoe) letter(ctx, v.theirsName, w - 22, top - 30, 34, PAPER, { align: 'right', shadow: INK });
-    if (v.noFoe) letter(ctx, 'PICK PREY', w * 0.75, h * 0.42, 48, '#FFE53B', { rot: 0.05 });
-    if (!v.ours.length) letter(ctx, 'NO PACK', w * 0.25, h * 0.42, 48, '#FFF8E7', { rot: -0.05 });
+    const name = (text: string, x: number, align: 'left' | 'right') => {
+      ctx.font = '26px ' + FONT_BOOM;
+      const width = ctx.measureText(text).width;
+      const room = (align === 'left' ? mid : w - mid) - 42;
+      letter(ctx, text, x, top - 23, Math.min(26, 26 * room / Math.max(1, width)), PAPER, { align, shadow: INK, outline: 2 });
+    };
+    name(v.oursName || 'YOU', 12, 'left');
+    if (!v.noFoe) name(v.theirsName, w - 12, 'right');
+    if (v.noFoe) letter(ctx, 'PICK PREY', w * 0.75, top + laneH * 1.5, Math.min(38, w * .077), '#FFE53B', { rot: 0.05 });
+    if (!v.ours.length) letter(ctx, 'NO PACK', w * 0.25, top + laneH * 1.5, Math.min(38, w * .077), '#FFF8E7', { rot: -0.05 });
 
     // where everyone stands
     const place = (list: Fighter[], side: 'ours' | 'theirs') => {
@@ -113,21 +124,25 @@ export class ProwlScene implements Scene {
         const row = list.filter((f) => f.zone === z);
         const n = row.length;
         const totemW = side === 'theirs' && totems.length ? (narrow ? 44 : w * 0.1) : 0;
-        const edge = narrow ? 34 : 40;
-        const span = (side === 'ours' ? mid : w - mid) - edge - 30 - totemW;
-        const s = Math.min(laneH * 0.78, 96, span / Math.max(1, n) * 0.95);
+        const edge = narrow ? (side === 'ours' ? 35 : 6) : 40;
+        const span = (side === 'ours' ? mid : w - mid) - edge - (narrow ? 4 : 42) - totemW;
+        const fit = row.some((f) => lore(f.type).look.wings) ? .44 : .65;
+        const s = Math.min(laneH * .61, 96, span / Math.max(1, n) * fit);
         row.forEach((f, i) => {
           const k = (i + 0.5) / Math.max(1, n);
           const x = side === 'ours' ? edge + span * (1 - k) : w - edge - totemW - span * (1 - k);
-          const y = top + LANES.indexOf(z) * laneH + laneH * 0.9;
-          this.target(f.id, x, y, f.king ? s * 1.12 : s, dt);
+          const y = top + LANES.indexOf(z) * laneH + laneH * .86;
+          this.target(f.id, x, y, f.king ? s * 1.06 : s, dt);
         });
       }
       totems.forEach((f, i) => {
         const n = totems.length;
-        const s = Math.max(24, Math.min(laneH * 0.7, narrow ? 44 : 80, (bot - top) / Math.max(1, n) * 0.8));
-        const y = top + (bot - top) * ((i + 1) / (n + 0.4));
-        this.target(f.id, w - (narrow ? 22 : 30) - s * 0.5 - (narrow ? 0 : (i % 2) * s * 0.5), y, s, dt);
+        const columns = !narrow && (bot - top) / n < 45 ? 2 : 1;
+        const step = (bot - top) / Math.ceil(n / columns);
+        const s = Math.max(12, Math.min(laneH * .65, narrow ? 32 : w * .062 / columns, 80, step * .59));
+        const y = top + step * (Math.floor(i / columns) + .83);
+        const x = w - (narrow ? 23 : w * .1 * (i % columns + .5) / columns);
+        this.target(f.id, x, y, s, dt);
       });
     };
     place(v.ours, 'ours');
@@ -177,9 +192,9 @@ export class ProwlScene implements Scene {
         if (enemy && v.atk && f.reachable) drawGlyph(ctx, 'pounce', p.x + p.s * 0.45, p.y - p.s * 1.1, p.s * 0.24, '#FFE53B', 3);
         // fur pips
         // fur as hearts, the same sign as everywhere else
-        const pips = Math.min(f.maxHp, 10), hs = Math.max(7, Math.min(12, p.s * 0.12));
-        for (let k = 0; k < pips; k++) heart(ctx, p.x - (pips - 1) * hs * 0.55 + k * hs * 1.1, p.y + 10, hs, k < f.hp ? '#FF2E88' : '#3a2a50');
-        hits.push({ id: f.id, x: p.x, y: p.y - p.s * 0.6, r: p.s * 0.6 });
+        const pips = Math.min(f.maxHp, 10), hs = Math.min(12, p.s * 1.3 / pips, Math.max(5, p.s * .12));
+        for (let k = 0; k < pips; k++) heart(ctx, p.x - (pips - 1) * hs * 0.55 + k * hs * 1.1, p.y + Math.min(10, laneH * .09), hs, k < f.hp ? '#FF2E88' : '#3a2a50');
+        hits.push({ id: f.id, x: p.x, y: p.y - p.s * 0.6, r: Math.max(21, p.s * .6) });
       }
     };
     drawSide(v.ours, false);
@@ -198,18 +213,18 @@ export class ProwlScene implements Scene {
     }
 
     // the snatch howl, over their den
-    if (v.snatch != null) {
-      const cx = w * 0.75, cy = top + 4;
+    if (v.snatch != null && laneH >= 83) {
+      const cx = w * .74, cy = top + 4, rw = Math.min(150, w * .24);
       ctx.save();
-      paint(ctx, shape([[cx - 150, cy - 2, true], [cx + 150, cy - 2, true], [cx + 150, cy + 26, true], [cx - 150, cy + 26, true]], true, 0.4, 61), INK, { lw: 3 });
-      ctx.fillStyle = '#FFE53B'; ctx.fillRect(cx - 146, cy + 2, 292 * Math.max(0.03, v.snatch), 20);
+      paint(ctx, shape([[cx - rw, cy - 2, true], [cx + rw, cy - 2, true], [cx + rw, cy + 26, true], [cx - rw, cy + 26, true]], true, 0.4, 61), INK, { lw: 3 });
+      ctx.fillStyle = '#FFE53B'; ctx.fillRect(cx - rw + 4, cy + 2, (rw * 2 - 8) * Math.max(0.03, v.snatch), 20);
       ctx.restore();
       letter(ctx, `SNATCH ${Math.round(v.snatch * 100)}%`, cx, cy + 12, 18, PAPER, { shadow: 'none', outline: 3 });
     }
     // VS when the packs are apart
     if (!v.abroad && !v.defending && !v.noFoe) {
-      burst(ctx, mid, top - 26, 40, '#FFE53B', 10, 4, 7, t * 0.4);
-      letter(ctx, 'VS', mid, top - 26, 34, INK, { shadow: 'none', outline: 0.01 });
+      burst(ctx, mid, top - 24, 26, '#FFE53B', 10, 4, 7, t * 0.4);
+      letter(ctx, 'VS', mid, top - 24, 24, INK, { shadow: 'none', outline: 0.01 });
     }
     this.fx.draw(ctx, dt);
   }

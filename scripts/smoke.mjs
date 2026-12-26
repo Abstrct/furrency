@@ -32,13 +32,14 @@ const HOST = 'public.testnet.structs.network';
 const SITE = String(process.env.SITE_URL || process.env.VITE_SITE_URL || '').replace(/\/+$/, '');
 const BASE = (SITE ? new URL(SITE + '/').pathname : '/');
 /** Each place, and what it shows once the chain answers (null: nothing chain-specific to look for).
- * The phone title keeps only the buttons, so its beat card is a desktop check. */
+ * The phone title keeps a status light in place of the full beat counter. */
 const ROUTES = [
-  { hash: '#/', online: /BEAT\s*#[\d,]+/, desktopOnly: true },
+  { hash: '#/', online: /BEAT\s*#[\d,]+/, desktopOnly: true, press: '.gate-play', opens: '.pact-panel .choice' },
+  { hash: '#/rush', online: null, press: '.rush-menu button', opens: '.rush-hud:not([hidden])' },
   { hash: '#/hunt', online: /[\d,]+ DENS/ },
   { hash: '#/den', online: null },
   { hash: '#/prowl', online: null },
-  { hash: '#/glow', online: null },
+  { hash: '#/glow', online: /#\d+\s+FED\b/ },
   { hash: '#/kin', online: /SUN LION/ },
   // the top bar's paw button must open the join panel (a repaint once stripped its click)
   { hash: '#/glyphs', online: null, press: '.paw-btn', opens: '.veil' },
@@ -49,6 +50,7 @@ const CHECKS = process.env.SMOKE_QUICK ? ROUTES.map((route) => ({ route, view: D
   ...ROUTES.map((route) => ({ route, view: DESKTOP, mode: 'online' })),
   ...ROUTES.map((route) => ({ route, view: PHONE, mode: 'online' })),
   ...ROUTES.map((route) => ({ route, view: DESKTOP, mode: 'offline' })),
+  ...ROUTES.map((route) => ({ route, view: PHONE, mode: 'offline' })),
 ];
 const SETTLE = { online: 9000, offline: 9000 };
 const shots = process.env.SMOKE_SHOTS;
@@ -60,7 +62,7 @@ process.on('exit', () => rmSync(outDir, { recursive: true, force: true }));
 await build({ build: { outDir, emptyOutDir: true }, logLevel: 'warn' });
 
 // The files, served the way a static host (GitHub Pages) serves them: under BASE, nothing else.
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain', '.xml': 'application/xml', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.wasm': 'application/wasm' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webp': 'image/webp', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain', '.xml': 'application/xml', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.wasm': 'application/wasm' };
 const outside = [];
 const server = createServer((req, res) => {
   const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
@@ -103,10 +105,16 @@ async function run({ route, view, mode }) {
     const seen = outside.length;
     await page.goto(app + route.hash, { timeout: 30000 });
     await sleep(SETTLE[mode]);
+    // Hunt can show its first page before the last network page arrives.
+    // Require the complete count, allowing extra time only for that bulk read.
+    if (mode === 'online' && route.hash === '#/hunt') {
+      await page.waitFor(`!!document.querySelector('.hunt-count[aria-busy="false"]')?.textContent`,
+        { timeout: 24000, what: 'the complete roster' });
+    }
     const v = await page.eval(`(async () => {
       const slot = document.querySelector('.screen-slot');
       const boot = document.getElementById('boot');
-      const canvas = [...document.querySelectorAll('canvas')].filter((c) => c.width > 40 && c.height > 40).sort((a, b) => b.width * b.height - a.width * a.height)[0];
+      const canvas = [...document.querySelectorAll('canvas')].filter((c) => c.clientWidth && c.clientHeight && c.width > 40 && c.height > 40).sort((a, b) => b.width * b.height - a.width * a.height)[0];
       const png = canvas ? await new Promise((r) => requestAnimationFrame(() => r(canvas.toDataURL('image/png').length))) : -1;
       const W = innerWidth + 1, wide = [];
       for (const el of document.querySelectorAll('body *')) {
@@ -126,7 +134,7 @@ async function run({ route, view, mode }) {
         mounted: !!(slot && slot.children.length),
         booting: !!(boot && boot.isConnected && getComputedStyle(boot).display !== 'none' && getComputedStyle(boot).opacity !== '0'),
         sideways: document.scrollingElement.scrollWidth > W,
-        wide, png, live: document.querySelector('.live span')?.textContent || '',
+        wide, png, live: (document.querySelector('.gate-status') || document.querySelector('.live span'))?.textContent.toUpperCase() || '',
         text: document.body.innerText,
       };
     })()`);
@@ -138,6 +146,7 @@ async function run({ route, view, mode }) {
     for (const c of page.console) if (c.level === 'error' && !theirs(c.text)) problems.push('error: ' + c.text.slice(0, 180));
     if (outside.length > seen) problems.push('asked outside the base path: ' + [...new Set(outside.slice(seen))].join(', '));
     if (!v.mounted) problems.push('no place mounted');
+    if (/structs/i.test(v.text)) problems.push('a network name reached the game copy');
     if (v.booting) problems.push('boot screen never lifted');
     if (v.sideways || v.wide.length) problems.push('runs past the right edge: ' + (v.wide.join(', ') || 'page scrolls sideways'));
     if (v.png >= 0 && v.png < 8000) problems.push(`stage looks blank (${v.png} B png)`);

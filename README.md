@@ -2,15 +2,21 @@
 
 **Be the Alpha.** *DIG · FORGE · POUNCE · HOWL*
 
-A comic-ink skin of Structs, drawn on a 2D canvas: majestic fur beasts with cyber eyes, thick black lines, halftone dots and loud colours. It plays the real Structs network: every chief, den, clan sun, blow and proof is read live from the chain, and every button signs a real transaction. The other players are ordinary Structs players, playing in their own clients.
+Lead a pack of cyber beasts from a floating den. Wake a Dig Mole to earn a shard, guard it until a Forge Badger turns it into Alpha, or take the pack out to snatch a rival’s haul. Your Sun Lion goes with you. Who’s watching the den?
 
-**Alpha** is the coin. Everything else has its own name and its own sign.
+Furrency has its own art, names and rules of thumb. The public ledger decides what happens. Chiefs from other clients share the same dens, production windows, power, combat and loot. A Paw signs live actions locally. Scouting, the guest Den, matchup previews and Shard Rush are safe to try without joining.
+
+- **Play now** creates or restores a Paw through the join panel. Keep the recovery words private.
+- **Explore** opens the live Hunt. Choose a clan sun, zoom into a group or find a chief by name. Peek before you prowl.
+- **Kin guide** compares fighters with the same reach and damage calculations as a live pounce.
+- **How to play** explains the first moves, daily steps, fights, Glow and the game's signs.
+- **Shard Rush** is a 30-second solo arcade game. Tap, drag or use the arrow keys. Its score stays in this browser and has no effect on the shared world.
 
 ## Play
 
 ```bash
 pnpm install
-pnpm dev        # http://localhost:5193 — the public Structs testnet
+pnpm dev        # http://localhost:5193 — the public testnet
 ```
 
 ### A plain static site (the default build)
@@ -44,12 +50,11 @@ SITE_URL=https://furrency.example pnpm build
 
 - `index.html` carries the title, description, Open Graph and Twitter card tags (a 1200×630 `og.png`), icons, a web manifest and a `VideoGame` JSON-LD block. It also holds a visually hidden `<article id="about">` that explains the game in plain text, so crawlers and screen readers get something to read.
 - `site.plugin.mjs` fills in `%SITE_URL%`, then writes `robots.txt` (everything allowed) and `sitemap.xml`. Without `SITE_URL`, canonical and `og:url` are left out and the images use relative paths. Most scrapers want absolute image URLs, so set it for any public deploy.
-- The share card and icons are drawn with the game's own ink. To redraw them into `public/` while `pnpm dev` is running, use `node scripts/brand/render.mjs http://localhost:5193`.
-- Links to [Structs](https://playstructs.com) (the official game) and [structs.ai](https://structs.ai) (technical docs) sit in the rail's **MORE** menu and in the small footer on the title screen.
+- The share card uses the title art. The icons use the playable Sun Lion. To redraw them into `public/` while `pnpm dev` is running, use `node scripts/brand/render.mjs http://localhost:5193`.
 
 ## The words
 
-| Furrency | Structs |
+| Furrency | Ledger concept |
 |---|---|
 | α ALPHA | alpha (ualpha) |
 | ◆ SHARD | ore (stealable until forged) |
@@ -58,7 +63,7 @@ SITE_URL=https://furrency.example pnpm build
 | HOWL | proof of work |
 | DEN | planet |
 | PACK | fleet |
-| KIN | structs (beasts in STAR / SKY / ROOT / TIDE = space / air / land / water; TOTEMS = planet structs) |
+| KIN | units (beasts in STAR / SKY / ROOT / TIDE = space / air / land / water; TOTEMS = den units) |
 | SUN LION · KING | command ship |
 | CALL · WAKE · NAP · HIDE · GUARD · LEAP · RELEASE | build · activate · deactivate · stealth · defend · move · trash |
 | DIG · FORGE | mine · refine, one step a day |
@@ -71,13 +76,14 @@ SITE_URL=https://furrency.example pnpm build
 
 | Place | What |
 |---|---|
-| GATE | title; live ticker of what the whole network is doing |
+| GATE | title, live beat, world news and tips |
+| RUSH | local 30-second score attack |
 | DEN | your island under four zones; tap a kin, tap a ring to CALL |
 | HUNT | every den as a galaxy around its clan's sun; pick prey, PEEK, PROWL |
 | PROWL | your pack vs theirs in four lanes; odds before every POUNCE; AUTO fights on |
 | GLOW | clan suns; FEED alpha for glow |
 | KIN | every beast and totem with its chain numbers |
-| GLYPHS | every sign, and the game in three comic strips |
+| GLYPHS | four illustrated lessons and a searchable glossary |
 
 ## Where the data comes from
 
@@ -93,7 +99,7 @@ Every Guild API data route needs a signed-in clan session (a cookie). The clan l
 - **Direct** (static build): a credentialed request straight to the clan. The live clans answer with the page's origin and `Allow-Credentials`, but the browser keeps their cookie for this page only if it may travel cross-site (`SameSite=None`) or the page is served on the clan's own site. The link proves the session with a members-only read (`/api/block`) before using it.
 - **Relayed** (dev): the relay keeps one cookie jar per browser.
 
-Without a session, or while the clan's indexer trails the chain by more than 4 blocks, reads fall back to the chain node. The top bar shows the links: **GRASS** and **CLAN**. Set `VITE_GUILD_DATA=off` to stay on the chain node alone.
+Without a session, or while the clan's indexer trails the chain by more than 4 blocks, reads fall back to the chain node. The top bar shows the links: **SCENT** and **CLAN**. Set `VITE_GUILD_DATA=off` to stay on the chain node alone.
 
 ## The ledger: structsd v0.24.0
 
@@ -124,6 +130,12 @@ The codec and catalogue are regenerated rather than hand-edited:
 pnpm gen:msgs /path/to/structsd v0.24.0            # src/wallet/schema.gen.ts from tx.proto at that ref; --check to verify
 pnpm gen:types                                     # src/data/structTypes.json numbers from the testnet LCD; --check to verify
 ```
+
+## Art and performance
+
+The title and Glow screens use local WebP backgrounds. Playable kin and totems use procedural canvas art. Active stages adjust resolution to frame time. The title skips the full Hunt roster, which loads when the player scouts or joins. The game bundles its font subsets and licenses under `public/fonts`. See [art sources](docs/ART.md) for the illustrations.
+
+Use `node qa/perf.mjs --app http://127.0.0.1:5193 --gpu` for an isolated desktop timing run. Omit `--gpu` to stress software rendering. For phone emulation add `--mobile --w 390 --h 844 --dpr 2`. These probes measure idle frames. Use `pnpm smoke` for navigation, mobile emulation and connection loss.
 
 ## Under the fur
 

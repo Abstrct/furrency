@@ -10,8 +10,9 @@ import { howlProgress, howlEtaWord } from '../pow/howl';
 import { wallet } from '../wallet/wallet';
 import { txq, type TxJob } from '../wallet/queue';
 import { enlisting } from '../game/enlist';
-import { fmtAlpha, fmtMana, short, tag } from '../lore';
-import { audio, ambience } from '../core/audio';
+import { worldLabel, fmtAlpha, fmtMana, short, tag } from '../lore';
+import { audio } from '../core/audio';
+import { soundControls } from './audio-controls';
 import { grass } from '../grass/grass';
 import { clan } from '../net/clan';
 import { spendableAlpha } from '../game/funds';
@@ -31,12 +32,14 @@ export function mountShell(app: HTMLElement, pact: () => void): Shell {
   const meters = h('div', { class: 'meters', role: 'group', 'aria-label': 'Meters', tabIndex: -1 });
   const liveEl = h('div', { class: 'live connecting', title: 'NET' }, h('i'), h('span', null, 'LIVE'), h('b', { class: 'beat' }, ''));
   const linkDots = h('div', { class: 'links', 'aria-label': 'Links' });
-  const sound = h('button', { type: 'button', class: 'ibtn', 'aria-label': 'Sound', onclick: () => { ambience.toggle(); paintSound(); } });
+  const sound = soundControls();
+  const mobileSound = soundControls();
+  mobileSound.el.classList.add('menu-sound');
   const paw = h('button', { type: 'button', class: 'paw-btn', onclick: pact });
   const top = h('header', { class: 'top' },
-    h('a', { class: 'logo', href: '#/', 'aria-label': 'Furrency' }, h('span', { class: 'logo-coin' }, 'α'), h('span', { class: 'logo-word' }, 'FURRENCY')),
+    h('a', { class: 'logo', href: '#/', 'aria-label': 'Furrency' }, h('img', { src: import.meta.env.BASE_URL + 'furrency.svg', alt: 'Furrency', width: 138, height: 43 })),
     meters,
-    h('div', { class: 'top-r' }, linkDots, liveEl, sound, paw));
+    h('div', { class: 'top-r' }, linkDots, liveEl, sound.el, paw));
   const rail = h('nav', { class: 'rail', 'aria-label': 'Places' });
   const links = new Map<string, HTMLAnchorElement>();
   for (const [key, word, g, c] of PLACES) {
@@ -44,14 +47,13 @@ export function mountShell(app: HTMLElement, pact: () => void): Shell {
     links.set(key, a);
     rail.append(a);
   }
-  // MORE: tucked away at the foot of the rail — the official game, the docs, sound
-  const moreMenu = h('div', { class: 'panel dark more-menu', hidden: true, role: 'menu', 'aria-label': 'More' },
-    h('a', { class: 'more-item', role: 'menuitem', href: 'https://playstructs.com', target: '_blank', rel: 'noopener' }, glyph('star', 22, '#FFE53B'), h('span', null, 'STRUCTS', h('small', null, 'OFFICIAL GAME')), glyph('out', 16, '#FFF8E7')),
-    h('a', { class: 'more-item', role: 'menuitem', href: 'https://structs.ai', target: '_blank', rel: 'noopener' }, glyph('words', 22, '#22E4FF'), h('span', null, 'DOCS', h('small', null, 'STRUCTS.AI')), glyph('out', 16, '#FFF8E7')),
-    h('a', { class: 'more-item', role: 'menuitem', href: '#/glyphs' }, glyph('glyph', 22, '#B89BFF'), h('span', null, 'GLYPHS', h('small', null, 'HOW TO PLAY'))),
-    h('a', { class: 'more-item', role: 'menuitem', href: '#/' }, glyph('home', 22, '#FF2E88'), h('span', null, 'TITLE', h('small', null, 'BE THE ALPHA'))));
-  const moreBtn = h('button', { type: 'button', class: 'rail-more', 'aria-label': 'More', 'aria-haspopup': 'menu', 'aria-expanded': 'false', onclick: (e: Event) => { e.stopPropagation(); setMore(!!moreMenu.hidden); } }, glyph('more', 30, 'currentColor', 4), 'MORE');
-  const setMore = (open: boolean) => { moreMenu.hidden = !open; moreBtn.setAttribute('aria-expanded', String(open)); if (open) (moreMenu.querySelector('a') as HTMLElement | null)?.focus(); };
+  const moreMenu = h('div', { class: 'panel dark more-menu', hidden: true, 'aria-label': 'More' },
+    h('a', { class: 'more-item', href: '#/rush' }, glyph('arcade', 24, 'var(--cyan)'), h('span', null, 'SHARD RUSH', h('small', null, 'SOLO ARCADE'))),
+    h('a', { class: 'more-item', href: '#/glyphs' }, glyph('glyph', 22, '#B89BFF'), h('span', null, 'GLYPHS', h('small', null, 'HOW TO PLAY'))),
+    h('a', { class: 'more-item', href: '#/' }, glyph('home', 22, '#FF2E88'), h('span', null, 'TITLE', h('small', null, 'BE THE ALPHA'))));
+  moreMenu.append(mobileSound.el);
+  const moreBtn = h('button', { type: 'button', class: 'rail-more', 'aria-label': 'More', 'aria-expanded': 'false', onclick: (e: Event) => { e.stopPropagation(); setMore(!!moreMenu.hidden); } }, glyph('more', 30, 'currentColor', 4), 'MORE');
+  const setMore = (open: boolean) => { moreMenu.hidden = !open; moreBtn.setAttribute('aria-expanded', String(open)); if (open) { mobileSound.refresh(); (moreMenu.querySelector('a') as HTMLElement | null)?.focus(); } else sound.refresh(); };
   document.addEventListener('click', (e) => { if (!moreMenu.hidden && !moreMenu.contains(e.target as Node)) setMore(false); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !moreMenu.hidden) { setMore(false); moreBtn.focus(); } });
   moreMenu.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('a')) setMore(false); });
@@ -66,7 +68,7 @@ export function mountShell(app: HTMLElement, pact: () => void): Shell {
   const last = new Map<string, number>();
   const meter = (key: string, g: GlyphName, value: string, word: string, color: string, raw: number, o: { low?: boolean; title?: string; onclick?: () => void; opt?: boolean; fill?: number } = {}) => {
     const el = h(o.onclick ? 'button' : 'div', { type: o.onclick ? 'button' : null, class: 'meter' + (o.low ? ' low' : '') + (o.opt ? ' opt' : ''), style: { '--c': color }, title: o.title || word, onclick: o.onclick || null, 'aria-label': `${word} ${value}` },
-      glyph(g, 22, '#0A0612', 2.8), h('b', null, value), h('small', null, word),
+      glyph(g, 21, 'var(--c)', 2.6), h('b', null, value), h('small', null, word),
       o.fill != null ? h('i', { class: 'bar', style: { width: `${Math.max(0, Math.min(100, o.fill * 100))}%` } }) : null);
     const was = last.get(key);
     if (was != null && raw > was) { el.classList.add('bump'); if (key === 'alpha') audio.coin(); }
@@ -77,8 +79,10 @@ export function mountShell(app: HTMLElement, pact: () => void): Shell {
   function fillMeters(meters: HTMLElement) {
     clear(meters);
     const p = empire.commander;
+    meters.classList.toggle('guest', !p);
     if (!p) {
-      meters.append(meter('alpha', 'alpha', '—', 'ALPHA', 'var(--yellow)', 0), meter('shard', 'shard', '—', 'SHARD', 'var(--pink)', 0), meter('glow', 'glow', '—', 'GLOW', 'var(--cyan)', 0, { opt: true }));
+      meters.append(h('a', { class: 'guest-help', href: '#/glyphs' }, glyph('book', 19, 'var(--cyan)'), 'HOW TO PLAY'));
+      return;
     } else {
       const cap = p.capacity + p.connectionCapacity, load = p.load + p.structsLoad, spare = cap - load;
       const ch = empire.charge(p);
@@ -111,15 +115,14 @@ export function mountShell(app: HTMLElement, pact: () => void): Shell {
   };
   grass.onState(paintLinks); clan.onChange(paintLinks); setInterval(paintLinks, 5000);
 
-  const paintSound = () => { clear(sound); sound.append(glyph(ambience.on ? 'sound' : 'mute', 24, '#0A0612')); sound.classList.toggle('on', ambience.on); };
-
   const paintPaw = () => stable(paw, fillPaw);
   const fillPaw = (paw: HTMLElement) => {
     const a = wallet.active;
     const sworn = !!a?.playerId;
+    paw.setAttribute('aria-label', wallet.state === 'locked' ? 'Unlock paw' : sworn ? 'My paw' : 'Join');
     paw.className = 'paw-btn' + (sworn ? '' : ' new');
     if (wallet.state === 'locked') paw.append(glyph('lock', 22, '#0A0612'), h('span', null, 'UNLOCK'));
-    else if (sworn) paw.append(glyph('paw', 22, '#0A0612'), h('span', null, (a?.label || 'CHIEF').toUpperCase()));
+    else if (sworn) paw.append(glyph('paw', 22, '#0A0612'), h('span', null, (worldLabel(a?.label) || 'CHIEF').toUpperCase()));
     else if (enlisting.running) paw.append(glyph('wait', 22, '#FFF8E7'), h('span', null, 'JOINING'));
     else paw.append(glyph('paw', 22, '#FFF8E7'), h('span', null, 'JOIN'));
   };
@@ -135,8 +138,8 @@ export function mountShell(app: HTMLElement, pact: () => void): Shell {
     // patched in place: a deed already showing never slides in again
     stable(deeds, (deeds) => { for (const j of show) {
       const st = j.status === 'success' ? glyph('done', 18, '#7CFF6B') : j.status === 'failed' ? glyph('warn', 18, '#FF2E88') : j.status === 'pending' || j.status === 'signing' ? glyph('howl', 18, '#22E4FF') : glyph('wait', 18, '#FFE53B');
-      deeds.append(h('div', { class: `deed ${j.status === 'signing' ? 'pending' : j.status}`, title: j.error || j.waitReason || j.label },
-        h('span', { class: 'st' }, st), h('span', { class: 'lbl' }, j.label), j.status === 'failed' ? h('span', { class: 'refusal', style: { fontSize: '15px', padding: '0 6px' } }, tag(j.error)) : j.status === 'waiting' && j.waitReason ? h('small', { class: 'tag', style: { color: '#FFE53B' } }, tag(j.waitReason)) : null));
+      deeds.append(h('div', { class: `deed ${j.status === 'signing' ? 'pending' : j.status}`, title: j.error || j.waitReason ? tag(j.error || j.waitReason) : worldLabel(j.label) },
+        h('span', { class: 'st' }, st), h('span', { class: 'lbl' }, worldLabel(j.label)), j.status === 'failed' ? h('span', { class: 'refusal', style: { fontSize: '15px', padding: '0 6px' } }, tag(j.error)) : j.status === 'waiting' && j.waitReason ? h('small', { class: 'tag', style: { color: '#FFE53B' } }, tag(j.waitReason)) : null));
     } });
   };
   setInterval(() => paintDeeds(txq.jobs), 1500);
@@ -152,6 +155,7 @@ export function mountShell(app: HTMLElement, pact: () => void): Shell {
     const s = pow.settings;
     howl.append(
       h('div', { class: 'dlg-head' }, h('h2', { style: { color: 'var(--violet)' } }, 'HOWL'), h('button', { type: 'button', class: 'x', 'aria-label': 'Close', onclick: () => toggleHowl(false) }, glyph('close', 20, '#FFF8E7'))),
+      h('p', null, 'More voices use more of this device’s power.'),
       h('div', { class: 'row', style: { marginBottom: '8px' } },
         pow.rate > 0 ? h('span', { class: 'chip', style: { color: 'var(--violet)' } }, 'AWOOO') : null,
         h('span', { class: 'chip', style: { color: 'var(--cyan)' } }, `${s.threads} ${s.threads === 1 ? 'VOICE' : 'VOICES'}`),
@@ -160,7 +164,7 @@ export function mountShell(app: HTMLElement, pact: () => void): Shell {
         h('button', { type: 'button', class: 'cbtn small ' + (s.enabled ? 'violet' : 'paper'), onclick: () => { pow.save({ enabled: !s.enabled }); paintHowl(); } }, glyph(s.enabled ? 'howl' : 'nap', 18, '#0A0612'), s.enabled ? 'ON' : 'OFF'),
         h('button', { type: 'button', class: 'cbtn small', 'aria-label': 'Fewer paws', onclick: () => { pow.save({ threads: Math.max(1, s.threads - 1) }); paintHowl(); } }, '−'),
         h('button', { type: 'button', class: 'cbtn small', 'aria-label': 'More paws', onclick: () => { pow.save({ threads: Math.min(16, s.threads + 1) }); paintHowl(); } }, '+')),
-      tasks.length ? '' : h('p', { class: 'boomtxt', style: { fontSize: '24px', margin: '6px 0', color: 'var(--paper)' } }, 'QUIET'),
+      tasks.length ? '' : h('p', null, s.enabled ? 'All quiet. Your device howls when you call kin, dig, forge or snatch.' : 'Howling is off. Turn it on to finish calls, digs, forges and snatches.'),
       ...tasks.map(taskRow));
   }
   function taskRow(t: PowTask) {
@@ -184,13 +188,15 @@ export function mountShell(app: HTMLElement, pact: () => void): Shell {
   pow.onChange(() => { paintHowl(); });
   setInterval(paintMeters, 4000);
   txq.onChange(paintDeeds);
-  ambience.onChange?.(paintSound);
-  paintMeters(); paintLive(); paintSound(); paintPaw();
+  paintMeters(); paintLive(); paintPaw();
 
   return {
     slot,
     toggleHowl,
     setRoute(name: string) {
+      setMore(false);
+      toggleHowl(false);
+      sound.refresh();
       for (const [k, a] of links) { a.classList.toggle('on', k === name); if (k === name) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
     },
   };

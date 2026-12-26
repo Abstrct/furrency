@@ -146,7 +146,7 @@ function tray(): HTMLElement {
 const signs = new Map<string, { el: HTMLElement; n: number; timer: ReturnType<typeof setTimeout> }>();
 let tilt = 0;
 
-/** A comic sign that pops up and away. Long text becomes a short sign; the long words wait in its title. */
+/** A comic sign that pops up and away. Use the short sign on hover too. */
 export function toast(text: string, kind: Kind = '', ms = 3600, action?: { label: string; run: () => void }) {
   const said = speak(text);
   const key = kind + '|' + said, same = signs.get(key);
@@ -159,7 +159,7 @@ export function toast(text: string, kind: Kind = '', ms = 3600, action?: { label
     return;
   }
   tilt = (tilt + 1) % 3;
-  const el = h('div', { class: `sign ${kind} t${tilt}`, title: said !== text ? text : null },
+  const el = h('div', { class: `sign ${kind} t${tilt}`, title: said },
     h('span', { class: 'sign-t' }, said),
     action ? h('button', { type: 'button', class: 'sign-b', onclick: () => { action.run(); el.remove(); signs.delete(key); } }, speak(action.label)) : null);
   const t = tray(); t.append(el);
@@ -172,7 +172,14 @@ export function toast(text: string, kind: Kind = '', ms = 3600, action?: { label
  * the bright one. With `ok` null the panel only tells. Escape always answers safe. */
 export function confirmBox(title: string, text: string | string[], ok: string | null = 'YES', tone: 'player' | 'enemy' = 'enemy', o: { stay?: string; safeFirst?: boolean } = {}): Promise<boolean> {
   return new Promise((resolve) => {
-    const done = (v: boolean) => { veil.remove(); document.removeEventListener('keydown', esc); opener?.focus?.({ preventScroll: true }); resolve(v); };
+    const cancel = () => done(false);
+    const done = (v: boolean) => {
+      veil.remove();
+      window.removeEventListener('hashchange', cancel);
+      document.removeEventListener('keydown', esc);
+      opener?.focus?.({ preventScroll: true });
+      resolve(v);
+    };
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') done(false); };
     const opener = document.activeElement as HTMLElement | null;
     const bright = !!o.safeFirst || ok == null;
@@ -184,8 +191,11 @@ export function confirmBox(title: string, text: string | string[], ok: string | 
         h('ul', { class: 'ask-l' }, ...(Array.isArray(text) ? text : [text]).map((t) => h('li', null, speak(t)))),
         h('div', { class: 'row end' }, ...(bright ? [go, stay] : [stay, go]))));
     document.body.append(veil);
+    // Going back or following a deep link cancels any outstanding question.
+    window.addEventListener('hashchange', cancel);
     document.addEventListener('keydown', esc);
-    (bright ? stay : (go || stay)).focus({ preventScroll: true });
+    modal(veil, () => stay);
+    stay.focus({ preventScroll: true });
   });
 }
 
@@ -194,7 +204,13 @@ export function confirmBox(title: string, text: string | string[], ok: string | 
 export function modal(veil: HTMLElement, first?: () => HTMLElement | null) {
   const opener = document.activeElement as HTMLElement | null;
   const focusables = () => [...veil.querySelectorAll<HTMLElement>('button:not(:disabled), a[href], input:not(:disabled), textarea, select, summary, [tabindex]:not([tabindex="-1"])')].filter((e) => e.offsetParent !== null);
-  const into = () => { const f = (first && first()) || focusables().find((e) => !e.classList.contains('x')) || focusables()[0]; f?.focus({ preventScroll: true }); };
+  const into = () => {
+    // A repaint in the underlying panel must not steal focus from a confirmation.
+    const dialogs = document.querySelectorAll('.veil');
+    if (dialogs[dialogs.length - 1] !== veil) return;
+    const f = (first && first()) || focusables().find((e) => !e.classList.contains('x')) || focusables()[0];
+    f?.focus({ preventScroll: true });
+  };
   setTimeout(into, 40);
   veil.addEventListener('keydown', (e) => {
     if (e.key !== 'Tab') return;
@@ -204,16 +220,18 @@ export function modal(veil: HTMLElement, first?: () => HTMLElement | null) {
     else if (!e.shiftKey && (i === list.length - 1 || i < 0)) { e.preventDefault(); list[0].focus(); }
   });
   // a dialog that repaints its insides keeps the focus inside it
-  new MutationObserver(() => { if (veil.isConnected && !veil.contains(document.activeElement)) into(); }).observe(veil, { childList: true, subtree: true });
+  const changes = new MutationObserver(() => { if (veil.isConnected && !veil.contains(document.activeElement)) into(); });
+  changes.observe(veil, { childList: true, subtree: true });
   const gone = new MutationObserver(() => {
     if (veil.isConnected) return;
+    changes.disconnect();
     gone.disconnect();
     if (opener && opener.isConnected && (!document.activeElement || document.activeElement === document.body)) opener.focus({ preventScroll: true });
   });
   gone.observe(veil.parentElement || document.body, { childList: true });
 }
 
-/** A refusal as its short sign, with the long words kept for a hover. */
+/** A refusal as its short sign. */
 export function refusal(err: string | null | undefined): HTMLElement {
-  return h('span', { class: 'refusal', title: err || '' }, tag(err));
+  return h('span', { class: 'refusal', title: tag(err) }, tag(err));
 }

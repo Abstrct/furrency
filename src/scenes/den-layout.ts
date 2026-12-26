@@ -20,19 +20,17 @@ export interface Zone {
 /** `s` is the zone's kin size: the king draws at 1.2×, an open ring at 0.8×. `room` is the distance to the nearest kin in its line (room for a name tag). */
 export interface Place { x: number; y: number; s: number; row: number; room: number; pad: number }
 
-/** The den's frame on a w×h canvas: the panels' insets leave [l, r]; on a phone the zones start below
- * the banners (top0) and everything stands above the dock (H). */
+/** Use the actual panel edges. A phone in landscape can have panels on the sides too.
+ * Scenery and kin use the same origin so the island stays under the pack as banners change. */
 export function denFrame(w: number, h: number, inset: { l: number; r: number; b: number; t?: number }) {
   const narrow = w < 900;
-  const l = narrow ? 0 : inset.l, r = narrow ? w : w - inset.r;
-  const cx = (l + r) / 2, span = Math.max(260, r - l);
-  // the den sits above the dock: zones are placed in the height the dock leaves free
-  const H = narrow ? h - inset.b : h - inset.b * 0.55;
-  // on a phone the banners and the deed buttons sit at the top: the zones start below them
-  // …and wherever the banners reach (inset.t, measured by the den): a banner never sits on a kin
-  const top0 = Math.max(narrow ? Math.min(150, h * 0.18) : 0, Math.min(h * 0.3, inset.t ?? 0));
-  const size = Math.max(54, Math.min(112, H * 0.12, span / 6.2));
-  return { narrow, l, r, cx, span, H, top0, size };
+  const l = inset.l, r = w - inset.r;
+  const cx = (l + r) / 2, span = Math.max(120, r - l);
+  const H = Math.max(100, h - inset.b);
+  const top0 = Math.min(H - 100, Math.max(0, inset.t ?? (narrow ? h * 0.18 : 0)));
+  const size = Math.max(44, Math.min(112, H * 0.13, span / 5.5));
+  const field = H - top0;
+  return { narrow, l, r, cx, span, H, top0, field, size, land: top0 + ZONE_Y.root * field, sea: top0 + ZONE_Y.tide * field };
 }
 export type DenFrame = ReturnType<typeof denFrame>;
 
@@ -41,8 +39,8 @@ export function zoneOf(f: DenFrame, z: Realm): Zone {
   const zi = ZONE_ORDER.indexOf(z);
   return {
     cx: f.cx + 23, avail: f.span - 62, size: f.size,
-    y: f.top0 + ZONE_Y[z] * (f.H - f.top0),
-    band: (ZONE_Y[z] - (zi ? ZONE_Y[ZONE_ORDER[zi - 1]] : 0.04)) * (f.H - f.top0),
+    y: f.top0 + ZONE_Y[z] * f.field,
+    band: (ZONE_Y[z] - (zi ? ZONE_Y[ZONE_ORDER[zi - 1]] : 0.04)) * f.field,
   };
 }
 

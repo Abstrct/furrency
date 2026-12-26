@@ -11,14 +11,14 @@ import { wallet } from '../wallet/wallet';
 import { roster } from '../net/roster';
 import { txq } from '../wallet/queue';
 import { audio } from '../core/audio';
-import { beastName, fmtAlpha, shards } from '../lore';
+import { worldLabel, beastName, fmtAlpha, shards } from '../lore';
 import { spendableAlpha } from '../game/funds';
 
 const nameOf = (pid: string) => {
   const p = empire.players.get(pid);
   const n = (p?.name && p.name !== p.playerId ? p.name : roster.get(pid)?.name) || '';
   // never an anonymous "A CHIEF": the chain always says who, so name them by number when no name is known
-  return n ? n.toUpperCase() : `CHIEF ${pid.split('-')[1] || pid}`;
+  return n ? worldLabel(n).toUpperCase() : `CHIEF ${pid.split('-')[1] || pid}`;
 };
 const detail = (data: unknown, key: string) => (data && typeof data === 'object' && key in data ? (data as Record<string, unknown>)[key] : data) as Record<string, unknown> | null;
 

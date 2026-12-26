@@ -21,28 +21,28 @@ const APP = opt('--app', 'http://127.0.0.1:5196');
 const SECS = Number(opt('--secs', 6));
 const CPU = Number(opt('--cpu', 1));
 const DPR = Number(opt('--dpr', 1));
-const ROUTES = String(opt('--routes', '#/,#/den,#/hunt,#/prowl,#/glow,#/kin,#/glyphs')).split(',');
+const ROUTES = String(opt('--routes', '#/,#/den,#/hunt,#/prowl,#/glow,#/kin,#/glyphs,#/rush')).split(',');
 const W = Number(opt('--w', 1440)), H = Number(opt('--h', 900));
 
 // --cpu-canvas paints 2D canvases on the CPU inside the page (as Firefox does when its canvas acceleration is off)
 const b = await launchChrome({ width: W, height: H, gpu: args.includes('--gpu') || args.includes('--cpu-canvas'), headed: args.includes('--headed'), extraArgs: args.includes('--cpu-canvas') ? ['--disable-accelerated-2d-canvas'] : [] });
 const p = await b.newPage({ width: W, height: H, isolated: true });
-await p.setViewport(W, H, { scale: DPR });
+await p.setViewport(W, H, { scale: DPR, mobile: args.includes('--mobile') });
 await p.send('Performance.enable', { timeDomain: 'threadTicks' });
 // --inject 'js' runs before the page's own code: switch a feature off to see what it costs
 if (opt('--inject', null)) await p.send('Page.addScriptToEvaluateOnNewDocument', { source: opt('--inject') });
 
+await p.goto(APP + '/#/');
 if (args.includes('--join')) {
-  await p.goto(APP + '/#/');
   await sleep(2500);
-  // the first visible match: the top bar's own JOIN hides on the title screen
+  // the first visible match: the top bar hides on the title screen
   const click = async (sel, text) => {
     const find = `[...document.querySelectorAll(${JSON.stringify(sel)})].find((e) => e.textContent.includes(${JSON.stringify(text)}) && e.getBoundingClientRect().width > 0 && getComputedStyle(e).visibility !== 'hidden')`;
     await p.waitFor(`!!${find}`, { timeout: 20000, what: text });
     const box = await p.eval(`(() => { const r = ${find}.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
     await p.click(box.x, box.y); await sleep(700);
   };
-  await click('button', 'JOIN');
+  await click('button', 'Play now');
   await click('button', 'NEW PAW');
   await p.eval(`document.querySelector('.veil input[type=checkbox]')?.click()`); await sleep(300);
   await click('button', 'NEXT');

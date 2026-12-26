@@ -1,197 +1,137 @@
-/* The Gate: the title. A Sun Lion roars in the middle of a speed-line burst while kin orbit and
- * alpha coins rain; every deed anyone does on the network right now pops up as a comic word, and
- * the ticker names it. */
-import { h, clear, stable } from '../core/dom';
+/* The Gate. No continuous canvas and no full roster download on the title screen. */
+import { worldLabel } from '../lore';
+import { h, svg, stable } from '../core/dom';
 import type { Ctx, Screen } from './types';
-import { layer, mountStage, type Scene } from '../art/stage';
-import { Fx } from '../art/fx';
-import { INK, burst, halftone, letter, speedLines, FONT_TITLE, FONT_BOOM } from '../art/ink';
-import { drawKin } from '../art/totem';
 import { glyph, type GlyphName } from '../ui/glyphs';
 import { live } from '../chain/live';
 import { wallet } from '../wallet/wallet';
-import { empire } from '../game/empire';
-import { wardens, wardenName, type Warden } from '../realm';
 import { audio } from '../core/audio';
 import { grass } from '../grass/grass';
 import { roster } from '../net/roster';
-import { beastName } from '../lore';
+import { soundControls } from '../ui/audio-controls';
+import { enlisting } from '../game/enlist';
+import './gate.css';
 
-const ORBIT = [3, 7, 11, 9, 4, 13, 2, 6];
-const EVENT_WORD: Record<string, [string, string, GlyphName]> = {
-  EventAttack: ['POUNCE', '#FF2E88', 'pounce'],
-  EventOreMine: ['DIG', '#FF7A1A', 'dig'],
-  EventAlphaRefine: ['FORGE', '#FFE53B', 'forge'],
-  EventOreTheft: ['SNATCH', '#FF2E88', 'snatch'],
-  EventRaid: ['PROWL', '#22E4FF', 'prowl'],
-  EventHashSuccess: ['HOWL', '#B89BFF', 'howl'],
-  EventPlanet: ['ROAM', '#7CFF6B', 'roam'],
-  EventPlayer: ['CHIEF', '#FFE53B', 'paw'],
+const NEWS: Record<string, [GlyphName, string]> = {
+  EventAttack: ['pounce', 'pounced on a rival!'], EventOreMine: ['dig', 'dug up a shard!'],
+  EventAlphaRefine: ['forge', 'forged Alpha!'], EventOreTheft: ['snatch', 'snatched shards!'],
+  EventRaid: ['prowl', 'went on the prowl.'], EventHashSuccess: ['howl', 'let out a howl!'],
+  EventPlanet: ['den', 'found a den!'], EventPlayer: ['paw', 'joined the fray!'],
+  struct_attack: ['pounce', 'pounced on a rival!'], raid_status: ['prowl', 'finished a prowl!'],
+  fleet_arrive: ['prowl', 'arrived at a den.'], mined: ['dig', 'dug up a shard!'],
+  refined: ['forge', 'forged Alpha!'], seized: ['snatch', 'snatched shards!'],
+  infused: ['feed', 'fed a clan sun.'], struct_block_build_start: ['call', 'called new kin!'],
+  player_consensus: ['paw', 'joined the fray!'],
 };
+const tips = [
+  'Wake your Dig Mole three days in a row to unearth a shard.',
+  'Shards can be stolen. Forge them into Alpha to keep them safe.',
+  'Your Sun Lion leads the pack. Going on the prowl leaves your den exposed.',
+  'Feed Alpha to a clan sun for more Glow to power your kin.',
+  'Scout a rival den in Hunt before sending your pack.',
+];
 
 export function gate(ctx: Ctx): Screen {
-  const canvas = h('canvas', { class: 'stage' }) as HTMLCanvasElement;
-  const run = h('div', { class: 'run' });
-  const ticker = h('div', { class: 'ticker', 'aria-label': 'Live' }, run);
-  const ui = h('div', { class: 'gate-ui' });
-  const stats = h('div', { class: 'gate-stats' });
-  const foot = h('nav', { class: 'gate-foot', 'aria-label': 'Structs' },
-    h('a', { href: 'https://playstructs.com', target: '_blank', rel: 'noopener' }, 'STRUCTS ↗'),
-    h('a', { href: 'https://structs.ai', target: '_blank', rel: 'noopener' }, 'DOCS ↗'));
-  const el = h('div', { class: 'screen' }, canvas, ticker, ui, stats, foot);
-
-  const fx = new Fx();
-  let roar = 0;
-  const layers = new Map<string, HTMLCanvasElement>();
-  const scene: Scene = {
-    draw(c, w, h2, t, dt) {
-      // the sky: a gradient and a dot screen, the same every frame
-      layer(c, layers, 'sky', w, h2, (l) => {
-        const g = l.createRadialGradient(w * 0.66, h2 * 0.55, 10, w * 0.66, h2 * 0.55, Math.max(w, h2) * 0.8);
-        g.addColorStop(0, '#FF2E88'); g.addColorStop(0.35, '#7A3CFF'); g.addColorStop(1, '#140C2B');
-        l.fillStyle = g; l.fillRect(0, 0, w, h2);
-        const pat = halftone(l, INK, 11, 2.2, 0.28);
-        if (pat) { l.fillStyle = pat; l.fillRect(0, 0, w, h2); }
-      });
-      const cx = w > 900 ? w * 0.69 : w * 0.5, cy = h2 * (w > 900 ? 0.6 : 0.56);
-      const R = Math.min(w, h2) * 0.5;
-      c.save(); c.translate(cx, cy); c.rotate(t * 0.04); c.translate(-cx, -cy);
-      speedLines(c, cx, cy, R * 0.55, Math.max(w, h2), 54, 'rgba(255,229,59,0.32)', 4, 1.6);
-      c.restore();
-      // orbiting kin
-      const size = Math.max(60, R * 0.28);
-      const back: [number, number, number, number][] = [], front: [number, number, number, number][] = [];
-      ORBIT.forEach((type, i) => {
-        const a = t * 0.22 + (i / ORBIT.length) * Math.PI * 2;
-        const x = cx + Math.cos(a) * R * 1.05, y = cy - R * 0.1 + Math.sin(a) * R * 0.36;
-        (Math.sin(a) < 0 ? back : front).push([type, x, y + size * 0.5, 0.7 + 0.3 * (Math.sin(a) + 1) / 2]);
-      });
-      const kin = ([type, x, y, k]: [number, number, number, number]) => drawKin(c, type, x, y, size * k, { t, seed: type * 11 });
-      back.sort((a, b) => a[2] - b[2]).forEach(kin);
-      // the Sun Lion
-      roar = Math.max(0, roar - dt * 1.5);
-      const ls = R * (w > 900 ? 0.82 : 0.7) * (1 + roar * 0.08);
-      burst(c, cx, cy - ls * 0.62, ls * 0.62, '#FFE53B', 16, 6, 4, t * 0.1);
-      drawKin(c, 1, cx, cy + ls * 0.38, ls, { t, seed: 1, crown: true, lunge: roar });
-      front.sort((a, b) => a[2] - b[2]).forEach(kin);
-      // coins falling
-      for (let i = 0; i < 14; i++) {
-        const x = ((i * 0.137 + Math.sin(i * 7.1) * 0.05) % 1) * w, y = ((t * (0.05 + (i % 5) * 0.012) + i * 0.173) % 1.2 - 0.1) * h2;
-        c.save(); c.translate(x, y); c.scale(Math.abs(Math.cos(t * 2 + i)), 1);
-        c.fillStyle = '#FFE53B'; c.strokeStyle = INK; c.lineWidth = 4;
-        c.beginPath(); c.arc(0, 0, 13, 0, Math.PI * 2); c.fill(); c.stroke();
-        c.fillStyle = INK; c.font = `16px ${FONT_TITLE}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('α', 0, 1);
-        c.restore();
-      }
-      // the title, the four words and the tagline: still, so painted once per size (fonts may land late)
-      layer(c, layers, 'title', w, h2, (l) => {
-        const ts = Math.min(w * (w > 900 ? 0.11 : 0.17), 168);
-        l.save();
-        l.translate(w > 900 ? w * 0.05 : w * 0.06, h2 * (w > 900 ? 0.2 : 0.16));
-        l.rotate(-0.06);
-        letter(l, 'FUR', 0, 0, ts, '#FFE53B', { font: FONT_TITLE, align: 'left', shadow: '#FF2E88', outline: ts * 0.05 });
-        letter(l, 'RENCY', 0, ts * 0.92, ts, '#FFE53B', { font: FONT_TITLE, align: 'left', shadow: '#FF2E88', outline: ts * 0.05 });
-        l.restore();
-        const words: [string, string][] = [['DIG', '#22E4FF'], ['FORGE', '#FF7A1A'], ['POUNCE', '#FF2E88'], ['HOWL', '#FFF8E7']];
-        let x = w > 900 ? w * 0.055 : w * 0.06;
-        const wy = h2 * (w > 900 ? 0.2 : 0.16) + ts * 1.75;
-        l.font = `${Math.min(40, ts * 0.27)}px ${FONT_BOOM}`;
-        for (const [word, col] of words) {
-          const ww = l.measureText(word).width + 26, hh = Math.min(52, ts * 0.36);
-          l.save(); l.translate(x, wy); l.rotate(-0.06);
-          l.fillStyle = INK; l.fillRect(5, 5, ww, hh);
-          l.fillStyle = col; l.fillRect(0, 0, ww, hh); l.strokeStyle = INK; l.lineWidth = 4; l.strokeRect(0, 0, ww, hh);
-          l.fillStyle = INK; l.textBaseline = 'middle'; l.textAlign = 'center'; l.fillText(word, ww / 2, hh / 2 + 2);
-          l.restore();
-          x += ww + 12;
-        }
-        l.save();
-        l.translate(w > 900 ? w * 0.055 : w * 0.06, wy + Math.min(52, ts * 0.36) + Math.min(46, ts * 0.32));
-        l.rotate(-0.06);
-        letter(l, 'BE THE ALPHA', 0, 0, Math.min(44, ts * 0.3), '#FFF8E7', { font: FONT_TITLE, align: 'left', shadow: '#0A0612', outline: 3 });
-        l.restore();
-      }, document.fonts?.status || '');
-      fx.draw(c, dt);
-    },
-    pick() { roar = 1; fx.word('ROAR!', canvas.clientWidth * 0.66, canvas.clientHeight * 0.3, '#FFE53B', 70, '#FF2E88'); audio.howl(0.12); },
-  };
-  const stage = mountStage(canvas, scene, 'gate');
-
-  function paintUi() {
-    clear(ui);
-    const sworn = !!wallet.active?.playerId;
-    if (sworn) ui.append(h('div', { class: 'row' },
-      h('a', { class: 'cbtn big yellow', href: '#/den' }, glyph('den', 34, '#0A0612'), 'ENTER DEN'),
-      h('a', { class: 'cbtn big cyan', href: '#/hunt' }, glyph('hunt', 34, '#0A0612'), 'HUNT')));
-    else ui.append(h('div', { class: 'row' },
-      h('button', { type: 'button', class: 'cbtn big pink', onclick: () => ctx.pact() }, glyph('paw', 34, '#FFF8E7'), 'JOIN'),
-      h('a', { class: 'cbtn big', href: '#/hunt' }, glyph('eye', 34, '#0A0612'), 'PEEK')));
-    ui.append(h('div', { class: 'row' },
-      h('a', { class: 'cbtn small violet', href: '#/glyphs' }, glyph('glyph', 18, '#0A0612'), 'GLYPHS'),
-      h('a', { class: 'cbtn small orange', href: '#/kin' }, glyph('kin', 18, '#0A0612'), 'KIN')));
+  const status = h('span', { class: 'gate-status' });
+  const height = h('b');
+  const beat = h('span', { class: 'gate-beat', hidden: true }, glyph('pulse', 20), 'BEAT ', height);
+  const info = h('div', { class: 'gate-info' }, status, beat);
+  const fullscreen = h('button', { class: 'ibtn', type: 'button', onclick: async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await document.documentElement.requestFullscreen();
+    } catch { fullscreen.hidden = true; }
+  } });
+  function fit() {
+    const active = !!document.fullscreenElement;
+    fullscreen.title = active ? 'Exit full screen' : 'Full screen';
+    fullscreen.setAttribute('aria-label', fullscreen.title);
+    fullscreen.replaceChildren(glyph(active ? 'shrink' : 'expand', 20));
   }
-
-  let chiefs: Warden[] = [];
-  const names = new Map<string, string>();
-  function paintStats() { stable(stats, fillStats); }
-  function fillStats(stats: HTMLElement) {
-    const card = (g: GlyphName, v: string, word: string, c: string) => h('div', { class: 'card', style: { '--c': c } }, h('div', { class: 'row', style: { gap: '6px' } }, glyph(g, 22, '#0A0612'), h('small', null, word)), h('b', null, v));
-    const nChiefs = roster.roster?.chiefs.length || chiefs.length;
-    stats.append(card('paw', nChiefs ? (nChiefs >= 400 && !roster.roster ? '400+' : nChiefs.toLocaleString('en-US')) : '…', 'CHIEFS', 'var(--yellow)'),
-      card('live', live.height ? `#${live.height.toLocaleString('en-US')}` : '…', 'BEAT', 'var(--cyan)'));
-    const me = empire.commander;
-    if (me) stats.append(card('alpha', (Number(me.alpha) / 1e6).toLocaleString('en-US', { maximumFractionDigits: 2 }), 'YOUR ALPHA', 'var(--pink)'));
+  document.addEventListener('fullscreenchange', fit);
+  fit();
+  const tools = h('nav', { class: 'gate-tools', 'aria-label': 'Game options' },
+    soundControls().el, document.fullscreenEnabled ? fullscreen : null);
+  const hero = h('div', { class: 'gate-art', 'aria-hidden': 'true' },
+    h('img', { alt: '', src: import.meta.env.BASE_URL + 'sun-pack.webp', draggable: false, fetchPriority: 'high' }));
+  const glints = h('div', { class: 'gate-glints', 'aria-hidden': 'true' },
+    ...[[6, 17], [35, 15], [27, 85], [57, 10], [74, 21], [88, 59], [67, 81], [5, 71], [47, 52]].map(([x, y], i) =>
+      h('i', { style: { left: x+'%', top: y+'%', animationDelay: -i*.67+'s' } })));
+  const roar = h('button', { class: 'lion-roar', type: 'button', 'aria-label': 'Make the Sun Lion roar', onclick: () => {
+    audio.howl(.09);
+    const word = h('span', null, 'RAWR!');
+    roar.replaceChildren(word);
+    window.setTimeout(() => word.remove(), 850);
+  } });
+  const menu = h('div', { class: 'gate-menu' });
+  function paintMenu() {
+    stable(menu, (box) => {
+      const sworn = !!wallet.active?.playerId && wallet.unlocked;
+      const text = sworn ? 'Enter den' : wallet.state === 'locked' ? 'Unlock paw' : enlisting.running ? 'Joining…' : wallet.unlocked ? 'Continue' : 'Play now';
+      const play = svg('<svg viewBox="0 0 34 36" aria-hidden="true"><path fill="#fff9de" stroke="#160e29" stroke-linejoin="round" stroke-width="4" d="M5 4Q5 1 9 3L30 16Q33 18 30 20L9 33Q5 35 5 31Z"/></svg>');
+      box.append(
+        h('button', { type: 'button', class: 'gate-play', onclick: () => { audio.pop(); if (sworn) ctx.go('#/den'); else ctx.pact(); } }, play, text),
+        h('div', { class: 'gate-links' },
+          h('a', { href: '#/hunt' }, glyph('roam', 26, 'var(--cyan)'), sworn ? 'Hunt' : 'Explore'),
+          h('a', { href: '#/kin' }, glyph('kin', 26, 'var(--yellow)'), 'Kin guide')));
+    });
   }
-  wardens().then((w) => { chiefs = w; for (const x of w) names.set(x.id, wardenName(x)); paintStats(); }).catch(() => { /* quiet */ });
+  const branding = h('div', { class: 'gate-brand' },
+    h('h1', null, h('img', { alt: 'Furrency', src: import.meta.env.BASE_URL + 'furrency.svg', draggable: false, width: 900, height: 279 })),
+    h('p', null, 'Be the Alpha'));
+  const activity = h('div', { class: 'gate-news' });
+  const foot = h('footer', { class: 'gate-foot' }, activity,
+    h('a', { href: '#/glyphs', class: 'gate-help', 'aria-label': 'How to play' }, glyph('book', 23), h('span', null, 'How to play')),
+    h('a', { href: '#/rush', class: 'gate-rush' }, glyph('arcade', 26, 'var(--yellow)'), 'Shard Rush', glyph('go', 16)));
+  const el = h('div', { class: 'screen gate' }, hero, glints, h('header', null, info, tools),
+    h('div', { class: 'gate-main' }, branding, menu), roar, foot);
 
-  /* the ticker: what the whole network is doing */
-  const said: HTMLElement[] = [];
-  const say = (g: GlyphName, color: string, word: string, who: string) => {
-    const s = h('span', null, glyph(g, 20, color), h('b', { style: { color } }, word), who ? h('span', { style: { color: '#FFF8E7' } }, who) : '');
-    said.push(s);
-    run.append(s);
-    while (said.length > 24) said.shift()?.remove();
+  const paintLink = () => {
+    const state = live.state;
+    if (status.dataset.link !== state) {
+      status.dataset.link = state;
+      status.replaceChildren(h('i'), state === 'live' ? 'Live' : state === 'down' ? 'Offline' : 'Linking');
+    }
+    beat.hidden = !live.height || state !== 'live';
+    if (!beat.hidden) height.textContent = '#' + live.height.toLocaleString('en-US');
   };
-  say('live', '#7CFF6B', 'LIVE', '');
-  // GRASS, when it is live, tells the network's story better (who raided whom, who mined, who forged)
-  const GRASS_WORD: Record<string, [string, string, GlyphName]> = {
-    struct_attack: ['POUNCE', '#FF2E88', 'pounce'], raid_status: ['PROWL', '#22E4FF', 'prowl'], fleet_arrive: ['PROWL', '#22E4FF', 'prowl'],
-    mined: ['DIG', '#FF7A1A', 'dig'], refined: ['FORGE', '#FFE53B', 'forge'], seized: ['SNATCH', '#FF2E88', 'snatch'], infused: ['FEED', '#7CFF6B', 'feed'],
-    struct_block_build_start: ['CALL', '#22E4FF', 'call'], player_consensus: ['CHIEF', '#FFE53B', 'paw'],
-  };
+  // Show new deeds at a readable pace, with a pack tip while the realm is quiet.
+  let tip = 0;
+  const recent: { symbol: GlyphName; message: string }[] = [];
+  function showNews() {
+    const event = recent.shift();
+    activity.replaceChildren(
+      h('b', null, glyph(event?.symbol || 'glow', 19), event ? 'World' : 'Tip'),
+      h('span', null, event?.message || tips[tip++ % tips.length]));
+  }
+  function say(key: string, id: string) {
+    if (!NEWS[key]) return;
+    const [symbol, action] = NEWS[key];
+    const name = worldLabel(roster.get(id)?.name) || (/^1-\d+$/.test(id) ? 'Chief ' + id.slice(2) : 'A chief');
+    recent.push({ symbol, message: name + ' ' + action });
+    if (recent.length > 5) recent.shift();
+  }
   const offGrass = grass.on({ kind: ['planet', 'inventory', 'player'] }, (e) => {
     const key = e.kind === 'inventory' ? String(e.data.action || e.category) : e.category;
-    const m = GRASS_WORD[key];
-    if (!m) return;
     if (key === 'raid_status' && e.detail.status !== 'raidSuccessful') return;
-    const pid = String(e.detail.attackerPlayerId || e.playerId || '');
-    const who = roster.get(pid)?.name?.toUpperCase() || names.get(pid) || '';
-    say(m[2], m[1], m[0], who);
-    const w = canvas.clientWidth, hh = canvas.clientHeight;
-    if (fx.bits.length < 8) fx.word(m[0] + '!', w * (0.45 + Math.random() * 0.5), hh * (0.25 + Math.random() * 0.55), '#FFF8E7', 40 + Math.random() * 16, m[1]);
+    say(key, String(e.detail.attackerPlayerId || e.playerId || ''));
   });
-  void roster.load().catch(() => { /* names fall back */ });
   const offTx = live.onTx((tx) => {
     if (grass.state === 'live') return;
-    let shown = 0;
     for (const e of tx.events) {
-      const m = EVENT_WORD[e.type];
-      if (!m || shown > 1) continue;
-      shown++;
+      if (!NEWS[e.type]) continue;
       const d = (e.data && typeof e.data === 'object' ? Object.values(e.data)[0] : null) as Record<string, unknown> | null;
-      const pid = String(d?.attackerPlayerId || d?.playerId || d?.thiefPlayerId || d?.owner || '');
-      const who = names.get(pid) || '';
-      const tid = Number((d as { attackerStructTypeId?: unknown })?.attackerStructTypeId || 0);
-      say(m[2], m[1], m[0], who + (tid ? ` · ${beastName(tid)}` : ''));
-      const w = canvas.clientWidth, hh = canvas.clientHeight;
-      if (fx.bits.length < 8) fx.word(m[0] + '!', w * (0.45 + Math.random() * 0.5), hh * (0.25 + Math.random() * 0.55), '#FFF8E7', 40 + Math.random() * 16, m[1]);
+      say(e.type, String(d?.attackerPlayerId || d?.playerId || d?.thiefPlayerId || d?.owner || ''));
+      break;
     }
   });
-  const offBlock = live.onBlock(() => paintStats());
-  const offW = wallet.onChange(paintUi);
-  const offE = empire.onChange(paintStats);
-  const offR = roster.onChange(() => paintStats());
-  paintUi(); paintStats();
-
-  return { el, title: '', leave: () => { stage.dispose(); offTx(); offGrass(); offR(); offBlock(); offW(); offE(); } };
+  const offState = live.onState(paintLink), offBlock = live.onBlock(paintLink);
+  const offW = wallet.onChange(paintMenu), offJoin = enlisting.onChange(paintMenu);
+  const timer = window.setInterval(showNews, 6800);
+  paintMenu(); paintLink(); showNews();
+  return { el, title: '', leave() {
+    clearInterval(timer);
+    document.removeEventListener('fullscreenchange', fit);
+    offTx(); offGrass(); offBlock(); offState(); offW(); offJoin();
+  } };
 }

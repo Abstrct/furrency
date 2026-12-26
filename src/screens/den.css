@@ -1,0 +1,262 @@
+/* The den is laid out against its own stage, after the navigation and safe areas. */
+.den-view {
+  --edge: clamp(10px, 1.4vw, 22px);
+  --pack-width: clamp(225px, 19vw, 284px);
+  --card-width: clamp(305px, 25vw, 364px);
+  --glass: linear-gradient(145deg, #242450fa, #0d0e29f7);
+  --line: 1px solid #aebffa47;
+  container-type: size;
+  isolation: isolate;
+}
+.den-view .stage { background: #11102e; }
+.den-preview {
+  position: absolute; z-index: 2; top: 50%; transform: translateY(-50%); left: 6%;
+  width: 40%; max-height: 100%; display: flex; flex-direction: column; align-items: flex-start;
+  gap: clamp(14px, 4cqh, 38px); color: var(--paper);
+}
+.den-eyebrow, .den-star p {
+  display: flex; align-items: center; gap: 9px; font: 900 clamp(11px, 1cqw, 15px) var(--ui);
+  letter-spacing: .16em; color: var(--cyan); white-space: nowrap;
+}
+.den-eyebrow::after { content: ''; width: 50px; height: 2px; background: currentColor; opacity: .7; }
+.den-star h1 {
+  margin: 0; font: clamp(42px, min(7.3cqw, 15cqh), 118px)/.91 var(--boom);
+  color: var(--yellow); letter-spacing: -.018em; white-space: nowrap;
+  -webkit-text-stroke: .076em var(--ink); paint-order: stroke fill;
+  text-shadow: .032em .052em 0 #e76831, .067em .096em 0 var(--ink);
+}
+.den-star p { color: var(--paper); margin: clamp(12px, 2.8cqh, 25px) 0 0; letter-spacing: .045em; }
+.den-star p svg { color: var(--yellow); flex: none; }
+.den-switch, .den-join { display: flex; align-items: stretch; gap: clamp(8px, 1.2cqw, 20px); }
+.den-switch button {
+  display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 9px;
+  border: 2px solid #afb8ff54; color: var(--paper); background: var(--glass);
+  border-radius: 12px; box-shadow: 0 5px 0 #050617a3;
+  transition: transform .18s, border-color .18s; font: 18px var(--boom); letter-spacing: .04em;
+}
+.den-switch button:hover { transform: translateY(-4px); border-color: var(--paper); }
+.den-switch button[aria-pressed=true] {
+  border-color: #ffed88; color: var(--ink); background: linear-gradient(#ffed82, #ffba25);
+  transform: rotate(-3deg) translateY(-4px); box-shadow: 0 4px 0 #dc6b22, 0 9px 0 #050617a3;
+}
+.den-switch canvas { width: clamp(48px, min(6.6cqw, 12cqh), 88px) !important; height: auto !important; }
+.den-join .cbtn { font-size: clamp(20px, 2cqw, 32px); padding: .26em 1.05em; min-height: 50px; border-radius: 9px; }
+.den-stacked .den-preview {
+  transform: none; inset: auto 0 max(16px, 3cqh); width: 100%; align-items: center;
+  gap: clamp(10px, 2.8cqh, 24px); text-align: center;
+}
+.den-stacked .den-star h1 { font-size: clamp(40px, min(15cqw, 10cqh), 80px); }
+.den-stacked .den-star p { justify-content: center; margin-top: 11px; font-size: clamp(11px, 3.3cqw, 15px); }
+.den-stacked .den-eyebrow { font-size: 11px; }
+.den-stacked .den-eyebrow::after { display: none; }
+.den-stacked .den-switch canvas { width: clamp(42px, min(17cqw, 9cqh), 78px) !important; }
+.den-stacked .den-switch, .den-stacked .den-join { gap: 13px; }
+.den-stacked .den-join .cbtn { font-size: 23px; padding-inline: 23px; }
+@container (height < 560px) {
+  .den-view .den-eyebrow { display: none; }
+  .den-preview { gap: 15px; }
+  .den-switch button { padding: 3px 9px; font-size: 15px; }
+  .den-join .cbtn { min-height: 43px; padding: 4px 13px; }
+}
+@container (height < 340px) {
+  .den-preview { gap: 9px; }
+  .den-star h1 { font-size: 34px; }
+  .den-star p { margin-top: 6px; font-size: 10px; }
+  .den-switch canvas { width: 35px !important; }
+}
+
+/* Pack and the selected kin. */
+.den-view .den-pack, .den-view .den-card {
+  color: var(--paper); border-radius: 14px; border: var(--line); background: var(--glass);
+  box-shadow: 0 4px 0 #060619a8, 0 10px 28px #0807284d;
+  overflow-wrap: anywhere; scrollbar-width: thin; overscroll-behavior: contain;
+}
+.den-view.den-wide .den-pack {
+  inset: var(--edge) auto auto var(--edge); width: var(--pack-width); max-height: calc(100% - 138px);
+  padding: 12px;
+}
+.den-view .den-pack > .row { flex-wrap: nowrap; gap: 7px; padding: 4px 4px 8px; }
+.den-view .den-pack h2, .den-view .den-name {
+  flex: 1; font: 27px/1 var(--boom); letter-spacing: .02em;
+  white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis;
+}
+.den-view .den-pack .tag { color: var(--cyan); letter-spacing: .05em; }
+.den-view .kinrow, .den-job {
+  color: var(--paper); background: #ffffff0d; border: 1px solid #b9bef029; border-radius: 9px;
+  gap: 8px; padding: 7px; box-shadow: none; transition: background .15s, border-color .15s;
+}
+.den-view .kinrow:hover, .den-job:hover { background: #ffffff20; border-color: #b9bef078; }
+.den-view .kinrow.on { border-color: var(--yellow); background: #ffda3e22; color: var(--yellow); transform: none; }
+.den-view .kinrow .nm { font-size: 19px; letter-spacing: .02em; }
+.den-view .kinrow .sub { color: var(--state); letter-spacing: .03em; font-size: 10px; }
+.den-view .hearts { flex-wrap: wrap; max-width: 100%; }
+.den-view .hearts i.off { background: #ffffff3d; }
+.den-vitality { display: flex; align-items: center; gap: 3px; font: 16px var(--title); white-space: nowrap; }
+.den-vitality svg { fill: #ff6593; }
+.den-wide .den-summary, .den-wide .den-card .den-close-summary { display: none; }
+.den-view .den-close-summary { position: absolute; right: 6px; top: 6px; }
+.den-view .den-card {
+  inset: var(--edge) var(--edge) auto auto; width: var(--card-width); max-height: calc(100% - 130px);
+  overflow-y: auto; padding: 14px; z-index: 14;
+}
+.den-view .den-card .x { background: #080822; border: var(--line); border-radius: 10px; }
+.den-view .den-card .x:hover { background: var(--pink); }
+.den-view .den-card .chip { padding: 3px 5px; letter-spacing: .05em; font-size: 10px; border-radius: 5px; border-width: 1px; }
+.den-portrait {
+  flex: none; background: radial-gradient(circle, #555896, #1b183b); border: var(--line);
+  border-radius: 10px; display: grid; place-content: center; overflow: hidden;
+}
+.den-portrait canvas { width: min(9cqw, 100px) !important; min-width: 74px; height: auto !important; }
+.den-view .facts > div { border: var(--line); border-radius: 7px; background: #ffffff08; }
+.den-view .facts dt { color: #bbccff; opacity: 1; }
+.den-view .facts dd { font-size: 19px; letter-spacing: .02em; }
+.den-view .den-card .acts { gap: 8px; }
+.den-view .den-card .acts .cbtn { min-height: 44px; font-size: 18px; padding: 5px 4px; gap: 5px; letter-spacing: .02em; border-radius: 8px; }
+.den-view .cost { display: inline-flex; align-items: center; gap: 2px; padding: 2px 4px; letter-spacing: 0; border-radius: 4px; }
+.den-view .zones button { border: var(--line); border-radius: 7px; font-size: 15px; }
+.den-view .zones button:hover { border-color: var(--c); }
+
+/* Idle overview and the daily dig/forge runs. */
+.den-name svg { margin-right: 10px; color: var(--yellow); vertical-align: bottom; }
+.den-reserves { display: flex; justify-content: space-between; padding: 15px 0 10px; gap: 5px; }
+.den-reserves span { display: flex; align-items: center; gap: 3px; font-size: 10px; color: #c3d2ff; }
+.den-reserves b { color: var(--paper); font: 20px var(--title); }
+.den-day, .den-streak, .den-eta, .den-tips { font: 900 11px var(--ui); letter-spacing: .1em; }
+.den-day { display: flex; justify-content: space-between; padding: 13px 0 8px; margin: 5px 0; color: var(--cyan); border-top: var(--line); }
+.den-day small { font-size: 10px; color: #bdc5e5; }
+.den-job {
+  display: flex; align-items: center; gap: 9px; text-align: left; width: 100%; min-height: 67px;
+  padding: 10px; margin-bottom: 7px; font: 20px/1 var(--boom);
+}
+.den-job > span { flex: 1; }
+.den-job small { display: block; margin-top: 4px; color: var(--yellow); font: 900 10px var(--ui); letter-spacing: .1em; }
+.den-job:disabled { cursor: wait; opacity: .8; }
+.den-streak { display: flex; justify-content: space-between; gap: 5px; flex-wrap: wrap; font-size: 10px; color: var(--yellow); }
+.daily-run { display: flex; height: 6px; gap: 3px; width: 100%; margin-top: 6px; }
+.daily-run i { flex: 1; border-radius: 2px; background: #ffffff2a; }
+.daily-run .done { background: var(--yellow); }
+.daily-run .working { background: repeating-linear-gradient(-45deg, #3d84b4 0 3px, var(--cyan) 3px 6px); }
+.den-eta:not(:empty) { color: var(--cyan); padding: 6px 0 0; }
+.den-call-wait {
+  display: flex; align-items: center; gap: 9px; margin: 0 0 10px;
+  color: var(--cyan); font: 700 13px/1.35 var(--ui);
+}
+.den-call-wait > svg { flex: none; }
+.den-call-wait .den-eta { padding: 0; font: inherit; letter-spacing: normal; }
+.den-dialog .den-call-wait { padding: 8px 10px; background: #181c42; border-radius: 9px; }
+.den-dialog .den-call-wait span { color: var(--paper); }
+.den-dialog .den-call-wait strong { color: var(--cyan); }
+.den-dialog .den-call-pace {
+  display: inline-flex; gap: 4px; align-items: center; margin-left: 4px;
+  letter-spacing: .06em; white-space: nowrap;
+}
+.den-tips { display: flex; gap: 8px; align-items: center; justify-content: center; color: var(--cyan); text-decoration: none; min-height: 44px; }
+.den-tips:hover { color: var(--yellow); }
+
+/* Measured notification stack with enough width for long chief names and loss logs. */
+.den-view .omens { top: var(--edge); width: min(600px, calc(100% - 24px)); max-width: none; gap: 6px; max-height: 35%; overflow: auto; scrollbar-width: thin; padding: 0 2px 4px; }
+.den-view .omens:empty, .den-view .dock:empty { display: none; }
+.den-wide .omens {
+  width: auto; left: calc(var(--edge) + var(--pack-width) + 10px); right: calc(var(--edge) + var(--card-width) + 10px);
+  transform: none;
+}
+.den-view .path {
+  flex: none; display: flex; align-items: center; gap: 10px; width: min(100%, 460px);
+  border: 2px solid #080821; border-radius: 9px; padding-right: 9px; min-height: 46px;
+  background: #181c42; color: var(--paper); box-shadow: 0 3px 0 #0c0b25; text-decoration: none;
+}
+.den-view .path b {
+  display: flex; align-items: center; gap: 6px; align-self: stretch; white-space: nowrap;
+  padding: 5px 16px 5px 10px; border-radius: 7px 0 0 7px; font: 19px/1 var(--boom);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 9px) 100%, 0 100%);
+  background: var(--yellow); color: var(--ink);
+}
+.den-view .path span { flex: 1; font: 700 14px/1.2 var(--ui); }
+.den-view .path > svg { flex: none; color: var(--yellow); }
+.den-view .path:hover { background: #303561; }
+.den-view .omen {
+  flex-wrap: nowrap; width: min(100%, 460px); gap: 8px; padding: 3px 4px 3px 10px;
+  border-radius: 9px; font: 19px/1.08 var(--boom); letter-spacing: .015em;
+  border: 2px solid #080821; box-shadow: 0 3px 0 #0c0b25;
+}
+.den-view .omen > span { white-space: normal; overflow-wrap: anywhere; flex: 1; }
+.den-view .omen > svg { flex: none; }
+.den-view .omen .cbtn { padding: 3px 9px; border-radius: 6px; border: none; font-size: 17px; min-height: 38px; box-shadow: none; }
+.den-view .dock { gap: 10px; }
+.den-view .dock .cbtn { min-height: 50px; border-radius: 10px; font-size: 22px; rotate: none; min-width: 89px; }
+
+/* Narrow stages put the pack under the island, with a sheet for selected kin. */
+.den-view:not(.den-wide) .den-pack {
+  inset: auto 7px 7px; width: auto; padding: 5px; max-height: none;
+}
+.den-view:not(.den-wide) .den-pack > .row { display: none; }
+.den-view:not(.den-wide) .den-pack ul { flex-direction: row; overflow-x: auto; overflow-y: hidden; margin: 0; gap: 5px; scrollbar-width: thin; }
+.den-view:not(.den-wide) .den-pack li { flex: 1 0 72px; }
+.den-view:not(.den-wide) .kinrow { width: 100%; flex-direction: column; justify-content: center; align-items: center; min-height: 64px; gap: 1px; padding: 2px; }
+.den-view:not(.den-wide) .kinrow canvas { width: 39px !important; height: auto !important; }
+.den-view:not(.den-wide) .kinrow .nm { font-size: 12px; text-align: center; white-space: nowrap; overflow: hidden; max-width: 66px; text-overflow: ellipsis; }
+.den-view:not(.den-wide) .kinrow .sub, .den-view:not(.den-wide) .kinrow .den-vitality { display: none; }
+.den-view:not(.den-wide) .kinrow .daily-run { height: 3px; margin-top: 3px; }
+.den-view:not(.den-wide) .den-card { inset: auto 7px 95px; width: min(420px, calc(100% - 14px)); max-height: calc(100% - 110px); }
+.den-view:not(.den-wide) .den-card.idle:not(.expanded) { display: none; }
+.den-view:not(.den-wide) .den-card.idle.expanded { display: block; }
+.den-view:not(.den-wide) .den-name { padding-right: 40px; }
+.den-view:not(.den-wide) .dock { top: 8px; bottom: auto; width: min(458px, calc(100% - 12px)); gap: 5px; }
+.den-view:not(.den-wide) .dock .cbtn { flex: 1; min-width: 0; padding: 3px; font-size: clamp(14px, 4.8cqw, 17px); letter-spacing: .02em; }
+.den-view:not(.den-wide) .dock .cbtn small { display: none; }
+.den-view:not(.den-wide) .dock svg { width: 22px; height: 22px; }
+.den-view:not(.den-wide) .omens { top: 68px; max-height: min(34%, 164px); gap: 4px; }
+.den-view:not(.den-wide) .omen { font-size: 17px; }
+@container (width < 440px) {
+  .den-view .path { gap: 5px; padding-right: 5px; }
+  .den-view .path b { font-size: 16px; gap: 4px; padding-inline: 7px 14px; }
+  .den-view .path span { font-size: 12px; }
+  .den-view .den-card .acts .cbtn { font-size: 16px; }
+}
+@container (height < 570px) {
+  .den-view .path { order: 1; min-height: 42px; }
+  .den-view .den-card { padding: 9px 12px; }
+  .den-view .den-card .facts { margin: 6px 0; gap: 4px; }
+  .den-view .den-card .facts > div { padding-block: 2px; }
+  .den-view .den-card .facts dd { font-size: 16px; }
+  .den-view .den-card .acts { margin-top: 6px; }
+  .den-view .den-card .zones { margin-top: 4px; }
+  .den-view .den-card .tag { margin-top: 6px !important; }
+}
+
+/* Short landscape phones have room for two vertical tool strips. */
+.den-view.den-side .den-pack { inset: 6px auto 6px 6px; width: 84px; }
+.den-view.den-side .den-pack ul { flex-direction: column; overflow: hidden auto; }
+.den-view.den-side .den-pack li { flex: 0 0 auto; }
+.den-view.den-side .dock { inset: 5px 6px 5px auto; transform: none; width: 74px; flex-direction: column; overflow-y: auto; padding: 2px 5px 6px; }
+.den-view.den-side .dock .cbtn { min-height: 39px; padding: 1px; font-size: 14px; }
+.den-view.den-side .dock svg { width: 17px; height: 17px; }
+.den-view.den-side .omens { inset: 5px auto auto 50%; max-width: calc(100% - 214px); max-height: min(36%, 105px); }
+.den-view.den-side .den-card { inset: 5px 86px 5px auto; width: min(420px, calc(100% - 185px)); height: auto; max-height: none; }
+.den-dialog .callcard { border-radius: 12px; gap: 6px; }
+.den-dialog .callcard .chip { font-size: 11px; letter-spacing: .04em; border-radius: 4px; padding: 3px; border-width: 1px; }
+.den-dialog .callcard .first, .den-dialog .callcard .why { border-radius: 6px; }
+.den-dialog .callcard .first { top: -6px; right: 0; }
+@media (max-width: 550px) {
+  .den-dialog .callgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+  .den-dialog .callcard { padding: 6px 3px; border-width: 2px; }
+  .den-dialog .callcard .nm { font-size: 18px; letter-spacing: 0; }
+  .den-dialog .callcard .tag { font-size: 10px; letter-spacing: .02em; }
+  .den-dialog .callcard .chip { font-size: 10px; letter-spacing: 0; }
+  .den-dialog .callcard .why { font-size: 14px; padding-inline: 3px; }
+  .den-dialog .callcard canvas { width: 76px !important; height: auto !important; }
+}
+
+.den-dialog .call-jumps { display:flex; gap:5px; margin:10px 0 16px; }
+.den-dialog .call-jumps button {
+  display:flex; align-items:center; justify-content:center; gap:5px; flex:1;
+  background:var(--cyan); color:var(--ink); min-height:42px; padding:3px;
+  border:2px solid var(--ink); border-radius:9px; box-shadow:0 3px var(--ink);
+  font:19px/1 var(--boom); letter-spacing:.04em;
+}
+.den-dialog .call-jumps button:last-child { background:var(--yellow); }
+.den-dialog .call-jumps button:active { transform:translateY(2px); box-shadow:0 1px var(--ink); }
+.den-dialog .grouph { scroll-margin-top:50px; margin:20px 0 9px; }
+@media(max-width:540px) {
+  .den-dialog .call-jumps button { flex-direction:column; gap:3px; font-size:15px; letter-spacing:.02em; }
+}

@@ -58,6 +58,16 @@ export function resumeEnlist() {
   void run(p);
 }
 
+/** Only reset when the clan declined or had no signup endpoint. An
+ * unanswered request could still land, so leave its identity intact. */
+export function canEditEnlistment() {
+  return current?.status === 'failed' && /refused you|hall can.t be reached/i.test(current.error || '');
+}
+export function editEnlistment() {
+  if (!canEditEnlistment()) return;
+  clear(); current = null; emit();
+}
+
 export function retryEnlist() {
   const c = current;
   if (c?.status === 'failed') void run({ index: c.index, name: c.name, guildId: c.guildId, guildName: c.guildName });

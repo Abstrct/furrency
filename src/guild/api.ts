@@ -58,7 +58,7 @@ export interface ActivityRow { time: string; seq: number; planet_id: string; blo
 export interface StatBucket { bucket: string; category: string; count: number; role?: string }
 export interface StructRow {
   id: string; index: number; type: number; creator: string; owner: string; location_type: string; location_id: string; operating_ambit: string; slot: number;
-  is_destroyed: boolean; destroyed_block: number | null; created_at: string; updated_at: string; health: number; status: number; protected_struct_id: string | null; defending_struct_ids: string; fuel: Num;
+  is_destroyed: boolean; destroyed_block: number | null; created_at: string; updated_at: string; health: Num; status: Num; protected_struct_id: string | null; defending_struct_ids: string | string[]; fuel: Num;
 }
 export interface StructStatusCounts { materialized: number; built: number; online: number; stored: number; hidden: number; destroyed: number; locked: number; total: number }
 export interface FleetRow { id: string; owner: string; map: string; location_type: string; location_id: string; status: string; location_list_forward: string; location_list_backward: string; command_struct: string }
@@ -226,7 +226,8 @@ export class GuildApi {
   /* ── Structs and fleets ──────────────────────────────────────────────── */
 
   struct(id: string) { return this.get<StructRow>(`struct/${enc(id)}`); }
-  structsOf(playerId: string) { return this.get<StructRow[]>(`struct/player/${enc(playerId)}`); }
+  structsSnapshot(playerId: string) { return this.call<StructRow[]>(`struct/player/${enc(playerId)}`, { cache: 'no-store' }); }
+  async structsOf(playerId: string) { return (await this.structsSnapshot(playerId)).data; }
   structTypes() { return this.cachedGet<Record<string, unknown>[]>('struct/type', 86_400_000); }
   structStatusCounts() { return this.cachedGet<StructStatusCounts>('struct/status/counts', 120_000); }
   structCount(destroyed?: boolean) { return this.get<{ count: number }>('struct/count', { is_destroyed: destroyed }); }

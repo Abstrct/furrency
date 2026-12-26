@@ -1,225 +1,345 @@
-/* The hunt map: every chief's den as a little world circling their clan's sun. Dens holding shards
- * glow pink (prey); napping chiefs float with a Z; yours wears a crown. Drag to pan, wheel to zoom. */
-import { INK, PAPER, burst, halftone, letter, paint, shape, ell, spikes, FONT_BOOM } from '../art/ink';
+/* A chart of the clans. A sun opens its dens, a numbered world opens a smaller orbit.
+ * Only the visible level is painted, even when a single sun has thousands of dens. */
+import { INK, PAPER, FONT_BOOM, FONT_UI, ctx2d, halftone, shade, tint, spikes, shape } from '../art/ink';
 import { Fx } from '../art/fx';
-import type { Hit, Scene } from '../art/stage';
+import { layer, type Hit, type Scene } from '../art/stage';
 import { drawGlyph } from '../ui/glyphs';
+import { short } from '../lore';
 
-export interface HuntDen { id: string; name: string; clan: string; ore: number; nap: number; mine: boolean; away?: boolean; x: number; y: number; r: number }
-export interface HuntClan { id: string; name: string; color: string; x: number; y: number; n: number }
+export interface HuntDen { id: string; name: string; clan: string; ore: number; nap: number; mine: boolean }
+export interface HuntClan { id: string; name: string; color: string }
+type C = CanvasRenderingContext2D;
+type Point = { x: number; y: number };
+type World = Point & {
+  id: string; r: number; color: string; n: number; treasure: number;
+  sun?: HuntClan; den?: HuntDen; children?: World[];
+};
+const TAU = Math.PI * 2;
+const GOLD = '#FFCD41', CORAL = '#FF5977', ICE = '#65E8FD';
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const circle = (c: C, x: number, y: number, r: number) => { c.beginPath(); c.arc(x, y, r, 0, TAU); };
+function glow(c: C, x: number, y: number, r: number, color: string) {
+  const g = c.createRadialGradient(x, y, 0, x, y, r);
+  g.addColorStop(0, color + 'A0'); g.addColorStop(0.44, color + '30'); g.addColorStop(1, color + '00');
+  c.fillStyle = g; c.fillRect(x - r, y - r, 2 * r, 2 * r);
+}
+
+/** Printed sky, drawn once per size. Small white stars sit behind every interactive object. */
+function space(c: C, w: number, h: number) {
+  const g = c.createLinearGradient(0, 0, w * 0.72, h);
+  g.addColorStop(0, '#122960'); g.addColorStop(0.5, '#080F2D'); g.addColorStop(1, '#20154A');
+  c.fillStyle = g; c.fillRect(0, 0, w, h);
+  const s = Math.min(w, h);
+  glow(c, w * .86, h * .12, s * .72, '#14599F');
+  glow(c, w * .21, h * .78, s * .8, '#521F8D');
+  const dots = halftone(c, INK, 5, 1.2, .29);
+  if (dots) { c.fillStyle = dots; c.fillRect(0, 0, w, h); }
+  let seed = 571;
+  const rand = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  c.save();
+  for (let i = 0; i < 210 + Math.min(1300, w * h / 840); i++) {
+    const x = rand() * w, y = rand() * h, r = rand();
+    c.globalAlpha = .09 + r * .47; c.fillStyle = i % 4 ? '#D2E7FF' : ICE;
+    if (i % 36 === 0) c.fill(shape(spikes(x, y, 1, 2 + 5 * r, 4), true, 0));
+    else c.fillRect(x, y, .5 + r, .5 + r);
+  }
+  c.restore();
+  // The edge of a ringed moon, well outside the chart.
+  const radius = s * .41;
+  c.save(); c.translate(-radius * .28, h + radius * .71);
+  glow(c, 0, 0, radius * 1.6, '#B350FC');
+  circle(c, 0, 0, radius); c.fillStyle = '#0B1536'; c.fill(); c.clip();
+  c.strokeStyle = '#964CDB'; c.lineWidth = radius * .1; c.stroke();
+  c.lineWidth = radius * .02; c.strokeStyle = '#FFAECA'; c.stroke();
+  c.strokeStyle = '#392472'; c.lineWidth = radius * .085;
+  for (let i = 0; i < 4; i++) {
+    c.beginPath(); c.ellipse(0, -radius * (.58 - .12 * i), radius, radius * .08, .35, 0, TAU); c.stroke();
+  }
+  c.restore();
+  for (let i = 0; i < 3; i++) {
+    c.beginPath(); c.ellipse(-radius * .28, h + radius * .71, radius * (1.86 + i * .08), radius * .19, -.51, Math.PI, TAU);
+    c.strokeStyle = i === 1 ? '#7E6BDD' : '#BE90FF'; c.lineWidth = radius * [.009, .023, .005][i]; c.stroke();
+  }
+  // Curved survey grid and streaks on the far side of the sky.
+  c.strokeStyle = '#7AA7FF1E'; c.lineWidth = 1;
+  for (let i = 1; i <= 6; i++) {
+    c.beginPath(); c.ellipse(w / 2, h / 2, w * i / 9, h * i / 9, 0, 0, TAU); c.stroke();
+  }
+  for (let i = 0; i < 6; i++) {
+    const x = w * (.66 + .36 * rand()), y = h * (.04 + .47 * rand());
+    const trail = c.createLinearGradient(x, y, x + s * .31, y - s * .13);
+    trail.addColorStop(0, '#79DBFF96'); trail.addColorStop(1, '#497AFF00');
+    c.fillStyle = trail; c.beginPath(); c.moveTo(x, y); c.lineTo(x + s * .31, y - s * .13); c.lineTo(x + 3, y); c.fill();
+  }
+}
+
+/** Cache the expensive corona, etched surface and ring art once per palette. */
+function sprite(color: string, sun: boolean, ring: boolean) {
+  const image = document.createElement('canvas');
+  image.width = image.height = sun ? 384 : 192;
+  const c = ctx2d(image);
+  c.scale(image.width / 240, image.height / 240); c.translate(120, 120);
+  glow(c, 0, 0, 120, color);
+  if (sun) {
+    c.lineJoin = 'round';
+    const rays = 7 + parseInt(color.slice(3, 5), 16) % 7;
+    for (const [r, a, col] of [[89, .25, shade(color)], [77, 0, color]] as const) {
+      const flame = shape(spikes(0, 0, 49, r, rays, a), true, 0);
+      c.fillStyle = col; c.fill(flame); c.strokeStyle = INK; c.lineWidth = 3; c.stroke(flame);
+    }
+  }
+  circle(c, 0, 0, 50); c.fillStyle = shade(color, .52); c.fill(); c.strokeStyle = INK; c.lineWidth = 7; c.stroke();
+  c.save(); c.clip();
+  c.fillStyle = halftone(c, INK, 4, 1.6, .42) || INK; c.fillRect(-52, -52, 104, 104);
+  circle(c, -11, -13, 53); c.fillStyle = color; c.fill();
+  if (sun) {
+    circle(c, -5, -5, 42); c.fillStyle = tint(color, .68); c.fill();
+    drawGlyph(c, 'sun', -3, -4, 58, INK, 3);
+  } else {
+    c.save(); c.rotate(-.33); c.lineCap = 'round';
+    for (let i = 0; i < 4; i++) {
+      const x = i % 2 ? 7 : -43;
+      c.strokeStyle = i % 2 ? shade(color, .22) : tint(color, .42);
+      c.lineWidth = 6 + i * 2; c.beginPath(); c.moveTo(x, -28 + i * 16); c.lineTo(x + 40, -28 + i * 16); c.stroke();
+    }
+    c.restore();
+  }
+  c.beginPath(); c.arc(0, 0, 44, 3.53, 4.32); c.strokeStyle = PAPER; c.lineWidth = 5; c.lineCap = 'round'; c.stroke(); c.restore();
+  if (ring) {
+    c.beginPath(); c.ellipse(0, 0, 82, 16, -.41, -.76, Math.PI + .77);
+    c.strokeStyle = INK; c.lineWidth = 13; c.stroke(); c.strokeStyle = tint(color, .55); c.lineWidth = 6; c.stroke();
+  }
+  return image;
+}
+
+// At most two orbital bands at a time. A numbered moon represents a contiguous group
+// of real dens. Splitting again at closer zoom keeps both drawing and picking bounded.
+function orbit(i: number, n: number) {
+  const first = n > 8 ? Math.ceil(n / 3) : 0;
+  const inner = i < first;
+  const count = inner ? first : n - first, j = inner ? i : i - first;
+  const a = (j + .17) / count * TAU + (inner ? .15 : -.92);
+  const r = !first ? .68 : inner ? .447 : .84;
+  return { x: Math.cos(a) * r, y: Math.sin(a) * r };
+}
 
 export class HuntScene implements Scene {
-  dens: HuntDen[] = [];
-  clans: HuntClan[] = [];
+  onPick: (id: string | null) => void = () => {};
+  onClan: (id: string) => void = () => {};
   selected: string | null = null;
   hovered: string | null = null;
-  filter: (d: HuntDen) => boolean = () => true;
-  onPick: (id: string | null) => void = () => {};
   fx = new Fx();
-  cam = { x: 0, y: 0, z: 0.35 };
-  private goal = { x: 0, y: 0, z: 0.55 };
-  private w = 0; private h = 0;
-  inset = { l: 350, r: 370 };
+  private layers = new Map<string, HTMLCanvasElement>();
+  private sprites = new Map<string, HTMLCanvasElement>();
+  private nodes = new Map<string, World>();
+  private roots: World[] = [];
+  private cam = { x: 0, y: 0, z: 1 };
+  private goal = { ...this.cam };
+  private width = 0;
+  private middle = 0;
+  private scale = 1;
+  private aspect = 1;
+  private maxZoom = 4;
+  private focusId: string | null = null;
+  private home: World | undefined;
+  private field = '';
+  private sunColor = GOLD;
 
-  /** Lay the clans on a ring and their dens on a sunflower spiral around each. */
-  set(dens: Omit<HuntDen, 'x' | 'y' | 'r'>[], clans: { id: string; name: string; color: string }[]) {
-    const groups = new Map<string, Omit<HuntDen, 'x' | 'y' | 'r'>[]>();
-    for (const d of dens) { const g = groups.get(d.clan) || []; g.push(d); groups.set(d.clan, g); }
-    const order = [...groups.keys()].sort((a, b) => (groups.get(b)!.length - groups.get(a)!.length));
-    // each clan is a little galaxy: its radius grows with the square root of its chiefs
-    const STEP = 11;
-    const radius = (n: number) => 60 + Math.sqrt(n) * STEP;
-    const out: HuntDen[] = [];
-    this.clans = [];
-    let ringR = 0, angle = 0;
-    order.forEach((id, i) => {
-      const list = groups.get(id)!.sort((a, b) => b.ore - a.ore);
-      const rad = radius(list.length);
-      let x = 0, y = 0;
-      if (i > 0) {
-        // walk around the biggest galaxy, leaving room for each one
-        if (!ringR) ringR = radius(groups.get(order[0])!.length) + rad + 120;
-        angle += (rad + 60) / ringR;
-        x = Math.cos(angle) * ringR; y = Math.sin(angle) * ringR;
-        angle += (rad + 60) / ringR;
-        if (angle > Math.PI * 2 - 0.3) { angle = 0; ringR += rad * 2 + 160; }
-      }
-      const c = clans.find((k) => k.id === id);
-      this.clans.push({ id, name: c?.name || id, color: c?.color || '#FFE53B', x, y, n: list.length });
-      list.forEach((d, k) => {
-        const a = k * 2.39996, rr = 46 + Math.sqrt(k) * STEP;
-        out.push({ ...d, x: x + Math.cos(a) * rr, y: y + Math.sin(a) * rr, r: 3.2 + Math.min(7, Math.sqrt(d.ore) * 0.5) });
+  set(dens: HuntDen[], clans: Map<string, HuntClan>, scope: string | null) {
+    const systems = new Map<string, HuntDen[]>();
+    for (const d of dens) {
+      if (!systems.has(d.clan)) systems.set(d.clan, []);
+      systems.get(d.clan)!.push(d);
+    }
+    this.nodes.clear(); this.roots = []; this.home = undefined; this.maxZoom = 4;
+    const local = scope || (systems.size === 1 ? dens[0].clan : '');
+    this.sunColor = clans.get(local)?.color || GOLD;
+    // Two charts don't share a coordinate system. Start the new one in frame even
+    // if the old one was hundreds of times closer, or hidden under the roster.
+    if (this.field !== local) { this.frame(); this.cam = { ...this.goal }; this.field = local; }
+    const add = (node: World) => { this.nodes.set(node.id, node); return node; };
+    // A close-up travels with the same chief as the readings change.
+    const moons = (list: HuntDen[], x: number, y: number, r: number): World[] => {
+      const n = Math.min(18, list.length);
+      return Array.from({ length: n }, (_, i) => {
+        const p = orbit(i, n), xx = x + r * p.x, yy = y + r * p.y;
+        const rr = r * (n > 8 ? .154 : .25);
+        const from = Math.floor(i * list.length / n), to = Math.floor((i + 1) * list.length / n);
+        if (to === from + 1) {
+          const d = list[from];
+          this.maxZoom = Math.max(this.maxZoom, .48 / rr);
+          const item = add({ id: d.id, den: d, x: xx, y: yy, r: rr, n: 1, color: d.mine ? GOLD : d.ore ? CORAL : ICE, treasure: +!!d.ore });
+          if (d.mine) this.home = item;
+          return item;
+        }
+        const children = moons(list.slice(from, to), xx, yy, rr);
+        const treasure = children.reduce((s, item) => s + item.treasure, 0);
+        return add({ id: 'group:' + rr + ':' + list[from].id, x: xx, y: yy, r: rr, n: to - from, color: treasure ? CORAL : ICE, treasure, children });
       });
-    });
-    const had = this.dens.length;
-    this.dens = out;
-    if (!had && out.length) this.frame();
+    };
+    if (local && systems.has(local)) {
+      this.roots = moons(systems.get(local)!, 0, 0, 1);
+    } else {
+      const groups = [...systems].sort(([a], [b]) => Number(a.slice(2)) - Number(b.slice(2)));
+      this.roots = groups.map(([id, list], i) => {
+        const sun = clans.get(id)!;
+        const pos = groups.length > 2 ? orbit(i, groups.length) : { x: i ? .47 : -.47, y: 0 };
+        return add({ id: 'sun:' + id, sun, color: sun.color, ...pos, r: groups.length <= 8 ? .25 : Math.min(.19, 3 / groups.length), n: list.length, treasure: list.filter((d) => d.ore).length });
+      });
+    }
+    if (this.focusId && this.nodes.has(this.focusId)) this.focus(this.focusId);
+    else if (this.focusId) this.frame();
   }
 
-  /** Fit every galaxy in the open part of the screen (between the side panels). */
-  frame() {
-    const xs = this.dens.map((d) => d.x), ys = this.dens.map((d) => d.y);
-    if (!xs.length) return;
-    const x0 = Math.min(...xs) - 60, x1 = Math.max(...xs) + 60, y0 = Math.min(...ys) - 80, y1 = Math.max(...ys) + 60;
-    const vw = Math.max(200, (this.w || 900) - (this.w < 900 ? 0 : this.inset.l + this.inset.r)), vh = Math.max(200, (this.h || 700) * (this.w < 900 ? 0.5 : 0.9));
-    this.goal.x = (x0 + x1) / 2; this.goal.y = (y0 + y1) / 2;
-    this.goal.z = Math.min(2.4, Math.max(0.08, Math.min(vw / (x1 - x0), vh / (y1 - y0))));
-  }
-
+  frame() { this.focusId = null; this.goal = { x: 0, y: 0, z: 1 }; }
   focus(id: string) {
-    const d = this.dens.find((x) => x.id === id);
+    const d = this.nodes.get(id);
     if (!d) return;
-    this.goal.x = d.x; this.goal.y = d.y; this.goal.z = Math.max(this.goal.z, 1.6);
+    this.focusId = id;
+    this.goal = { x: d.x, y: d.y, z: Math.max(1, (d.den ? .31 : 1) / d.r) };
   }
 
-  /** New side panels (the prey card opening or closing) without moving the map: the camera shifts by
-   * exactly what the view's centre moved, so the den under the pointer stays under it. */
-  setInset(next: { l: number; r: number }) {
-    if (next.l === this.inset.l && next.r === this.inset.r) return;
-    if (this.w >= 900) {
-      const shift = ((next.l - next.r) - (this.inset.l - this.inset.r)) / 2;   // the centre's move, in px
-      this.cam.x += shift / this.cam.z; this.goal.x += shift / this.goal.z;
-    }
-    this.inset = next;
+  private icon(c: C, x: number, y: number, radius: number, color: string, sun: boolean, ring: boolean) {
+    const key = color + +sun + +ring;
+    let image = this.sprites.get(key);
+    if (!image) { image = sprite(color, sun, ring); this.sprites.set(key, image); }
+    const size = radius * 2.4;
+    c.drawImage(image, x - size, y - size, 2 * size, 2 * size);
   }
 
-  private toScreen(x: number, y: number) {
-    const narrow = this.w < 900;
-    const cx = narrow ? this.w / 2 : (this.inset.l + this.w - this.inset.r) / 2;
-    return { x: cx + (x - this.cam.x) * this.cam.z, y: this.h / 2 + (y - this.cam.y) * this.cam.z };
-  }
-
-  draw(ctx: CanvasRenderingContext2D, w: number, h: number, t: number, dt: number, hits: Hit[]) {
-    this.w = w; this.h = h;
-    const k = 1 - Math.exp(-dt * 4);
-    this.cam.x += (this.goal.x - this.cam.x) * k; this.cam.y += (this.goal.y - this.cam.y) * k; this.cam.z += (this.goal.z - this.cam.z) * k;
-    // deep space
-    const g = ctx.createRadialGradient(w / 2, h / 2, 10, w / 2, h / 2, Math.max(w, h) * 0.8);
-    g.addColorStop(0, '#2A1660'); g.addColorStop(1, '#0B0620');
-    ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
-    const pat = halftone(ctx, '#22E4FF', 14, 1.5, 0.16);
-    if (pat) { ctx.save(); ctx.translate(-this.cam.x * this.cam.z * 0.2 % 28, -this.cam.y * this.cam.z * 0.2 % 28); ctx.fillStyle = pat; ctx.fillRect(-30, -30, w + 60, h + 60); ctx.restore(); }
-    for (let i = 0; i < 70; i++) {
-      const x = ((Math.sin(i * 12.9898) * 43758.5453) % 1 + 1) % 1 * w, y = ((Math.sin(i * 78.233) * 12543.21) % 1 + 1) % 1 * h;
-      ctx.globalAlpha = 0.4 + 0.6 * Math.abs(Math.sin(t * 0.8 + i));
-      ctx.fillStyle = i % 7 ? PAPER : '#FFE53B';
-      ctx.fillRect(x, y, i % 9 ? 2 : 3, i % 9 ? 2 : 3);
+  draw(c: C, w: number, h: number, t: number, dt: number, hits: Hit[]) {
+    // The map bar and legend float over the sky. Fit all interactive orbits between them.
+    const top = h > 545 ? 56 : 48, bottom = h > 545 ? 60 : h > 320 ? 39 : 12;
+    this.width = w; this.middle = (h + top - bottom) / 2;
+    const size = Math.max(60, Math.min(w, h - top - bottom));
+    this.scale = size * .47;
+    this.aspect = Math.min(w / size, 2.35);
+    const k = reduced.matches ? 1 : 1 - Math.exp(-dt * 10);
+    // Keep the subject in view as a flight zooms several orbits deep.
+    const zoom = this.cam.z * Math.pow(this.goal.z / this.cam.z, k);
+    const drift = Math.min(1, this.cam.z / zoom) * (1 - k);
+    this.cam.x = this.goal.x + (this.cam.x - this.goal.x) * drift;
+    this.cam.y = this.goal.y + (this.cam.y - this.goal.y) * drift;
+    this.cam.z = zoom;
+    if (reduced.matches) t = 0;
+    layer(c, this.layers, 'sky', w, h, (bg) => space(bg, w, h));
+    for (let i = 0; i < 11; i++) {
+      c.globalAlpha = .43 + .33 * Math.sin(i + t * 1.73);
+      drawGlyph(c, 'star', (i * .382 + .07) % 1 * w, (i * .586 + .09) % 1 * h, 6 + i % 7, PAPER, 1.6);
     }
-    ctx.globalAlpha = 1;
-    const z = this.cam.z;
-    // a nebula behind each clan's galaxy, in its colour
-    for (const c of this.clans) {
-      const p = this.toScreen(c.x, c.y), rr = (90 + Math.sqrt(c.n) * 14) * z;
-      if (p.x < -rr || p.y < -rr || p.x > w + rr || p.y > h + rr) continue;
-      const ng = ctx.createRadialGradient(p.x, p.y, rr * 0.1, p.x, p.y, rr * 1.35);
-      ng.addColorStop(0, c.color + '55'); ng.addColorStop(0.6, c.color + '18'); ng.addColorStop(1, c.color + '00');
-      ctx.fillStyle = ng; ctx.beginPath(); ctx.arc(p.x, p.y, rr * 1.35, 0, Math.PI * 2); ctx.fill();
-    }
-    // clan suns
-    for (const c of this.clans) {
-      const p = this.toScreen(c.x, c.y);
-      ctx.save();
-      ctx.globalAlpha = 0.1;
-      ctx.fillStyle = c.color;
-      ctx.beginPath(); ctx.arc(p.x, p.y, (60 + Math.sqrt(c.n) * 11) * z, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
-      ctx.save(); ctx.shadowColor = c.color; ctx.shadowBlur = 30;
-      burst(ctx, p.x, p.y, Math.max(16, 34 * z), c.color, 10, 3.5, c.n, t * 0.3);
-      ctx.restore();
-      drawGlyph(ctx, 'sun', p.x, p.y, Math.max(12, 22 * z), INK, 3);
-    }
-    // the path from my den to the chosen one
-    const me = this.dens.find((d) => d.mine), sel = this.dens.find((d) => d.id === this.selected);
-    if (me && sel && me !== sel) {
-      const a = this.toScreen(me.x, me.y), b = this.toScreen(sel.x, sel.y);
-      ctx.save();
-      ctx.strokeStyle = INK; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
-      ctx.strokeStyle = '#FF2E88'; ctx.lineWidth = 4; ctx.setLineDash([14, 10]); ctx.lineDashOffset = -t * 50; ctx.stroke();
-      ctx.restore();
-      // a paw print walking the path
-      const f = (t * 0.4) % 1;
-      drawGlyph(ctx, 'prowl', a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f, 22, '#FFE53B', 3);
-    }
-    // dens: thousands of them, so plain dots unless chosen, hovered or yours
-    const rich: HuntDen[] = [];
-    const special: HuntDen[] = [];
-    ctx.lineWidth = Math.max(1.2, 2 * Math.min(1, z));
-    ctx.strokeStyle = INK;
-    for (const d of this.dens) {
-      const p = this.toScreen(d.x, d.y);
-      if (p.x < -30 || p.y < -30 || p.x > w + 30 || p.y > h + 30) continue;
-      const on = this.filter(d);
-      const r = Math.max(2.2, Math.min(d.r * z * 1.2, 11 * z * 0.42));
-      if (on) hits.push({ id: d.id, x: p.x, y: p.y, r: Math.max(8, r + 4) });
-      if (d.mine || d.id === this.selected || d.id === this.hovered) { special.push(d); continue; }
-      const clan = this.clans.find((c) => c.id === d.clan);
-      ctx.globalAlpha = on ? 1 : 0.15;
-      ctx.fillStyle = d.ore > 0 && on ? '#FF2E88' : clan?.color || '#B89BFF';
-      ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.fill();
-      if (r > 3.5) ctx.stroke();
-      // close up, each den is a little world: a lit edge and a paw in the middle
-      if (r > 7 && on) {
-        ctx.save(); ctx.globalAlpha *= 0.7; ctx.strokeStyle = PAPER; ctx.lineWidth = Math.max(1.5, r * 0.12);
-        ctx.beginPath(); ctx.arc(p.x, p.y, r * 0.72, Math.PI * 1.05, Math.PI * 1.55); ctx.stroke(); ctx.restore();
-        if (r > 11) drawGlyph(ctx, 'prowl', p.x, p.y + r * 0.1, r * 0.9, INK, 2.4);
+    c.globalAlpha = 1;
+    const scale = this.cam.z * this.scale, aspect = this.aspect;
+    const screen = (p: Point) => ({ x: w / 2 + (p.x - this.cam.x) * scale * aspect, y: this.middle + (p.y - this.cam.y) * scale });
+    const showPath = () => {
+      const mark = this.selected && this.nodes.get(this.selected);
+      if (!this.home || !mark || this.home === mark) return;
+      const a = screen(this.home), b = screen(mark);
+      c.save(); c.strokeStyle = GOLD; c.lineWidth = 2; c.setLineDash([6, 7]); c.lineDashOffset = -t * 22;
+      c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.stroke(); c.restore();
+    };
+    const orbitLines = (x: number, y: number, r: number, n: number) => {
+      if (r > 3 * Math.max(w, h) || n <= 2) return;
+      c.strokeStyle = '#9FCEFF52'; c.lineWidth = 1.25;
+      for (const f of n > 8 ? [.447, .84] : [.68]) {
+        c.beginPath(); c.ellipse(x, y, r * f * aspect, r * f, 0, 0, TAU); c.stroke();
       }
-      if (on && d.ore > 0 && r > 5) rich.push(d);
+    };
+    const center = screen({ x: 0, y: 0 });
+    orbitLines(center.x, center.y, scale, this.roots.length);
+    if (this.field && this.roots.length) {
+      this.icon(c, center.x, center.y, Math.min(58, scale * .13), this.sunColor, true, false);
     }
-    ctx.globalAlpha = 1;
-    // the richest prey twinkle, when there is room to see them
-    rich.sort((a, b) => b.ore - a.ore);
-    for (const d of rich.slice(0, z > 2 ? 80 : 30)) {
-      const p = this.toScreen(d.x, d.y), r = Math.max(2.2, Math.min(d.r * z * 1.2, 11 * z * 0.42));
-      ctx.save(); ctx.globalAlpha = 0.5 + 0.5 * Math.sin(t * 3 + d.r * 9);
-      ctx.strokeStyle = '#FFE53B'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(p.x, p.y, r + 4, 0, Math.PI * 2); ctx.stroke();
-      ctx.restore();
-      if (z > 1.3) { ctx.font = `${z > 2.6 ? 13 : 11}px ${FONT_BOOM}`; ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.textAlign = 'center'; ctx.strokeText(d.name, p.x, p.y + r + 13); ctx.fillStyle = '#FF9EC4'; ctx.fillText(d.name, p.x, p.y + r + 13); }
-    }
-    for (const d of special) {
-      const p = this.toScreen(d.x, d.y);
-      const r = Math.max(9, Math.min(d.r * z * 1.3, 11 * z * 0.5) + 4);
-      const clan = this.clans.find((c) => c.id === d.clan);
-      const sel2 = this.selected === d.id;
-      ctx.save();
-      if (d.ore > 0) { ctx.shadowColor = '#FF2E88'; ctx.shadowBlur = 18; }
-      paint(ctx, shape(ell(p.x, p.y, r, r, 10), true, 0.4, 5), d.mine ? '#FFE53B' : d.ore > 0 ? '#FF2E88' : clan?.color || '#B89BFF', { lw: 3.5, shadow: r * 0.3 });
-      ctx.restore();
-      if (d.mine) paint(ctx, shape(spikes(p.x, p.y - r - 9, 4, 10, 3, -Math.PI / 2), true, 0, 9), '#FFE53B', { lw: 2.5 });
-      if (d.nap > 600) letter(ctx, 'z', p.x + r, p.y - r - 4 - Math.sin(t * 2) * 3, 16, '#B89BFF', { shadow: 'none', outline: 2.5 });
-      ctx.save();
-      ctx.strokeStyle = sel2 ? '#FFE53B' : PAPER; ctx.lineWidth = 4; ctx.setLineDash([8, 6]); ctx.lineDashOffset = -t * 30;
-      ctx.beginPath(); ctx.arc(p.x, p.y, r + 9, 0, Math.PI * 2); ctx.stroke();
-      ctx.restore();
-      ctx.save();
-      ctx.font = `${sel2 ? 20 : 17}px ${FONT_BOOM}`;
-      const label = d.mine ? 'YOU' : d.name;
-      const tw = ctx.measureText(label).width + 12;
-      ctx.fillStyle = INK; ctx.fillRect(p.x - tw / 2, p.y + r + 12, tw, sel2 ? 23 : 20);
-      ctx.fillStyle = d.mine ? '#FFE53B' : d.ore > 0 ? '#FF9EC4' : PAPER;
-      ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-      ctx.fillText(label, p.x, p.y + r + 14);
-      ctx.restore();
-    }
-    // clan names last, on ink, so their own crowd of dens never buries them
-    for (const c of this.clans) {
-      const p = this.toScreen(c.x, c.y), y = p.y + Math.max(26, 50 * z), size = Math.max(15, Math.min(30, 26 * z));
-      if (p.x < -200 || p.y < -100 || p.x > w + 200 || y > h + 60) continue;
-      ctx.save();
-      ctx.font = `${size}px ${FONT_BOOM}`;
-      const tw = ctx.measureText(c.name).width + size * 0.9;
-      ctx.translate(p.x, y); ctx.rotate(-0.03);
-      ctx.fillStyle = INK; ctx.fillRect(-tw / 2, -size * 0.72, tw, size * 1.44);
-      ctx.strokeStyle = c.color; ctx.lineWidth = 2.5; ctx.strokeRect(-tw / 2 + 3, -size * 0.72 + 3, tw - 6, size * 1.44 - 6);
-      ctx.restore();
-      letter(ctx, c.name, p.x, y, size, c.color, { shadow: 'none', outline: 3 });
-    }
-    this.fx.draw(ctx, dt);
+    showPath();
+    c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
+    const draw = (node: World) => {
+      const { x, y } = screen(node), r = scale * node.r;
+      if (x < -r * aspect - 60 || x > w + r * aspect + 60 || y < -r - 60 || y > h + r + 60) return;
+      if (node.children && (r > Math.min(126, this.scale * .84) || (this.focusId && r > this.scale * .73))) {
+        orbitLines(x, y, r, node.children.length);
+        for (const child of node.children) draw(child);
+        return;
+      }
+      const { sun, den, color, id } = node;
+      const active = this.selected === id || this.hovered === id;
+      const radius = Math.max(8, Math.min(sun ? 46 : 34, r * (sun ? .43 : .57))) * (active ? 1.12 : 1);
+      const cy = y - (den || sun ? radius * .35 : 0);
+      this.icon(c, x, cy, radius, color, !!sun, !den && !sun);
+      if (x >= 0 && x <= w && cy >= 0 && cy <= h) hits.push({ id, x, y: cy, r: Math.max(22, radius * (sun ? 1.92 : 1.35)), cursor: den ? 'pointer' : 'zoom-in' });
+      if (active) {
+        c.save(); c.translate(x, cy); c.rotate(t * .64);
+        c.strokeStyle = PAPER; c.lineWidth = 3; c.lineCap = 'round';
+        for (let i = 0; i < 4; i++) {
+          c.rotate(Math.PI / 2); c.beginPath(); c.arc(0, 0, radius * (sun ? 1.95 : 1.34), 0, .6); c.stroke();
+        }
+        c.restore();
+      }
+      if (den) {
+        const icon = den.mine ? 'home' : den.ore ? 'shard' : den.nap > 600 ? 'wait' : 'den';
+        drawGlyph(c, icon, x - 1, cy - 1, radius * 1.15, INK, 2.8);
+      } else if (!sun) {
+        c.font = `${Math.max(12, Math.round(radius * .89))}px ${FONT_BOOM}`;
+        const number = short(node.n);
+        c.lineWidth = 3; c.strokeStyle = color; c.strokeText(number, x, cy - 1);
+        c.fillStyle = INK; c.fillText(number, x, cy - 1);
+      }
+      if (node.treasure) {
+        c.globalAlpha = .71 + Math.sin(t * 2.5 + node.x * 45) * .27;
+        drawGlyph(c, 'star', x + radius * .84, cy - radius * .85, Math.min(19, radius * .81), PAPER, 2.7); c.globalAlpha = 1;
+      }
+      if (!sun && !den) return;
+      const title = sun ? sun.name : den!.mine ? 'YOU' : den!.name;
+      if (!active && !den?.mine && (r < (sun ? 19 : 38) || x < 0 || x > w)) return;
+      const font = Math.max(12, Math.min(20, r * .35));
+      c.font = `${font}px ${FONT_BOOM}`;
+      const limit = active ? Math.min(w * .7, 230) : Math.min(188, r * 1.9 * aspect);
+      let label = title;
+      if (c.measureText(label).width > limit) {
+        let length = Math.floor(title.length * limit / c.measureText(title).width);
+        while (length > 1 && c.measureText(title.slice(0, length) + '…').width > limit) length--;
+        label = title.slice(0, length) + '…';
+      }
+      const tw = c.measureText(label).width + 10;
+      const tx = Math.max(tw / 2 + 2, Math.min(w - tw / 2 - 2, x));
+      const ty = cy + radius * (sun ? 1.5 : 1.2) + font * .62;
+      if (ty > h - bottom || ty < top - 4) return;
+      c.fillStyle = active ? PAPER : '#060C21EA'; c.fillRect(tx - tw / 2, ty - font * .6, tw, font * 1.24);
+      c.fillStyle = active ? INK : den?.mine ? GOLD : PAPER; c.fillText(label, tx, ty);
+      if (sun && r > 22) {
+        const size = Math.max(10, font * .68);
+        c.font = `800 ${size}px ${FONT_UI}`; c.strokeStyle = '#080F2D'; c.lineWidth = 3;
+        const n = short(node.n) + (font < 15 ? '' : node.n === 1 ? ' DEN' : ' DENS');
+        c.strokeText(n, tx, ty + font); c.fillStyle = '#B8DAFF'; c.fillText(n, tx, ty + font);
+      }
+    };
+    this.roots.forEach(draw);
+    this.fx.draw(c, dt);
   }
 
-  pick(hit: Hit | null) { this.onPick(hit ? hit.id : null); }
+  pick(hit: Hit | null) {
+    const node = hit && this.nodes.get(hit.id);
+    if (node?.sun) this.onClan(node.sun.id);
+    else if (node?.children) this.focus(node.id);
+    else this.onPick(node?.den?.id ?? null);
+  }
   hover(hit: Hit | null) { this.hovered = hit?.id ?? null; }
-  drag(dx: number, dy: number) { this.goal.x -= dx / this.cam.z; this.goal.y -= dy / this.cam.z; this.cam.x = this.goal.x; this.cam.y = this.goal.y; }
-  wheel(dy: number) { this.goal.z = Math.max(0.1, Math.min(6, this.goal.z * Math.exp(-dy * 0.0015))); }
-  zoomBy(f: number) { this.goal.z = Math.max(0.1, Math.min(6, this.goal.z * f)); }
+  drag(dx: number, dy: number) {
+    this.focusId = null;
+    this.goal = { x: this.cam.x - dx / (this.scale * this.cam.z * this.aspect), y: this.cam.y - dy / (this.scale * this.cam.z), z: this.cam.z };
+    this.cam = { ...this.goal };
+  }
+  wheel(dy: number, x: number, y: number) { this.zoom(Math.exp(-dy * .0017), x, y); }
+  zoomBy(f: number, x?: number, y?: number) {
+    this.zoom(f, x ?? this.width / 2, y ?? this.middle);
+    // A pinch is continuous. Consume the whole move before the next finger event.
+    if (x != null) this.cam = { ...this.goal };
+  }
+  private zoom(f: number, x: number, y: number) {
+    this.focusId = null;
+    const z = Math.max(1, Math.min(this.maxZoom, this.goal.z * f));
+    if (z === 1) { this.frame(); return; }
+    const k = (1 / this.goal.z - 1 / z) / this.scale;
+    this.goal.x += (x - this.width / 2) * k / this.aspect;
+    this.goal.y += (y - this.middle) * k;
+    this.goal.z = z;
+  }
 }

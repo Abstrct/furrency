@@ -22,10 +22,17 @@ const mixes: [string, Spot[]][] = [
 ];
 // the den's canvas at 1280×800 (beside the nav rail, under the top bar) and at 390×844, with the den screen's insets
 const DESK = { w: 1188, h: 736, inset: { l: 300, r: 372, b: 110 } }, PHONE = { w: 390, h: 714, inset: { l: 0, r: 0, b: 120 } };
-const views: [string, typeof DESK][] = [['desktop', DESK], ['phone', PHONE]];
+const views: [string, {w: number; h: number; inset: {l: number; r: number; b: number; t?: number}}][] = [
+  ['desktop', DESK], ['phone', PHONE],
+  ['small phone with alerts', { w: 320, h: 438, inset: { l: 0, r: 0, b: 87, t: 190 } }],
+  ['landscape', { w: 628, h: 309, inset: { l: 98, r: 93, b: 0, t: 94 } }],
+];
 
 for (const [vn, { w, h, inset }] of views) {
   const frame = denFrame(w, h, inset);
+  ok(frame.top0 >= (inset.t ?? 0), `${vn}: clear of alerts`);
+  ok(frame.l >= inset.l && frame.r <= w - inset.r && frame.H <= h - inset.b, `${vn}: clear of panels`);
+  ok(frame.land === zoneOf(frame, 'root').y && frame.sea === zoneOf(frame, 'tide').y, `${vn}: anchored to land and sea`);
   for (const z of ZONE_ORDER) {
     const zone = zoneOf(frame, z);
     for (const [mn, spots] of mixes) {
@@ -35,6 +42,7 @@ for (const [vn, { w, h, inset }] of views) {
         return { x0: at[i].x - hw, x1: at[i].x + hw, y0: at[i].y - ht, y1: at[i].y };
       });
       const what = `${vn} ${z} · ${mn}`;
+      ok(at.every((p) => p.s > 0 && Number.isFinite(p.x) && Number.isFinite(p.y)), `${what}: visible footprints`);
       let clash = '';
       for (let i = 0; i < box.length; i++) for (let j = i + 1; j < box.length; j++) {
         const a = box[i], b = box[j];

@@ -62,6 +62,7 @@ class Empire {
   private listeners = new Set<Fn>();
   private dirty = new Set<string>();
   private reading = new Set<string>();
+  private changedAt = new Map<string, number>();
   private lastFull = 0;
   /** Object ids (isles, warbands, beasts) → owning warden of ours, for event routing. */
   private owner = new Map<string, string>();
@@ -86,12 +87,17 @@ class Empire {
         const ids = touchedIds(e.type, e.data);
         for (const id of ids) {
           const who = mine.has(id) ? id : this.owner.get(id);   // ours and watched alike
-          if (who) this.dirty.add(who);
+          if (who) this.changed(who, tx.height);
         }
       }
       if (this.dirty.size) void this.flush();
     });
-    txq.onSettled((j) => { if (j.playerId && this.players.has(j.playerId)) { this.dirty.add(j.playerId); void this.flush(); } });
+    txq.onSettled((j) => {
+      if (j.playerId && this.players.has(j.playerId)) {
+        this.changed(j.playerId, j.status === 'success' ? j.height : 0);
+        void this.flush();
+      }
+    });
     // Neither feed replays what it missed while down: back up, everything we follow is read again.
     live.onReconnect(() => { void this.refresh(); });
     let grassWas = grass.state;
@@ -103,6 +109,12 @@ class Empire {
 
   onChange(f: Fn) { this.listeners.add(f); f(); return () => this.listeners.delete(f); }
   private emit() { safeEach(this.listeners, (f) => f()); }
+
+  /** Remember what the next read has to include, even when the event arrives mid-refresh. */
+  private changed(playerId: string, height = 0) {
+    this.dirty.add(playerId);
+    if (height > (this.changedAt.get(playerId) ?? 0)) this.changedAt.set(playerId, height);
+  }
 
   /** Alpha on the chief's own addresses, read beside the main refresh; news only when it changed. */
   private async readRetained(st: PlayerState) {
@@ -127,7 +139,7 @@ class Empire {
   sync() {
     const want = new Map(wallet.accounts.filter((a) => a.playerId).map((a) => [a.playerId!, a]));
     let changed = false;
-    for (const id of [...this.players.keys()]) if (!want.has(id) && !this.watched.has(id)) { this.players.delete(id); changed = true; }
+    for (const id of [...this.players.keys()]) if (!want.has(id) && !this.watched.has(id)) { this.players.delete(id); this.changedAt.delete(id); changed = true; }
     for (const id of want.keys()) if (!this.players.has(id)) this.dirty.add(id);
     if (changed) this.emit();
     void this.flush();
@@ -145,6 +157,7 @@ class Empire {
     if (n > 1) { this.watched.set(playerId, n - 1); return; }
     if (!this.watched.delete(playerId) || wallet.byPlayer(playerId)) return;
     this.players.delete(playerId);
+    this.changedAt.delete(playerId);
     for (const [k, v] of this.owner) if (v === playerId) this.owner.delete(k);
     this.emit();
   }
@@ -193,7 +206,8 @@ class Empire {
       if (fleet) { add(fleet.space); add(fleet.air); add(fleet.land); add(fleet.water); if (fleet.commandStruct) ids.add(fleet.commandStruct); }
       const structs = new Map<string, OwnedStruct>();
       // The clan's indexer first: the whole pack in one call (when it is signed in and keeping up).
-      const pack = await packOf(playerId).catch(() => null);
+      const minHeight = Math.max(num(g.lastAction), this.changedAt.get(playerId) ?? 0);
+      const pack = await packOf(playerId, minHeight).catch(() => null);
       if (pack) {
         for (const r of pack) if (ids.has(r.id)) { const o = fromPack(r); if (o.typeId) structs.set(o.id, o); }
         this.source = 'clan';
@@ -281,7 +295,7 @@ function fromPack(r: PackRow): OwnedStruct {
     health: r.health, status: st,
     materialized: !!(st & 1), built: !!(st & 2), online: !!(st & 4), hidden: !!(st & 16), destroyed: r.destroyed || !!(st & 256), locked: !!(st & 64),
     blockStartBuild: r.blockStartBuild, blockStartOreMine: r.blockStartOreMine, blockStartOreRefine: r.blockStartOreRefine,
-    defenders: r.defenders, protectedStructIndex: r.protectedStructId ? 1 : 0, ore: 0,
+    defenders: r.defenders, protectedStructIndex: r.protectedStructIndex, ore: 0,
   };
 }
 

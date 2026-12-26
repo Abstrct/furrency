@@ -25,5 +25,7 @@ for (const site of ['https://furrency.example', 'https://example.github.io/furre
   ok(out.includes('<meta property="og:image" content="og.png">'), 'no SITE_URL: images stay relative');
 }
 for (const tag of ['og:title', 'og:description', 'og:image:width', 'twitter:card', 'twitter:image']) ok(html.includes(tag), `index.html has ${tag}`);
-ok(/href="https:\/\/playstructs\.com"/.test(html) && /href="https:\/\/structs\.ai"/.test(html), 'links to Structs and its docs');
+const manifest = readFileSync(new URL('../public/manifest.webmanifest', import.meta.url), 'utf8');
+ok(!/structs/i.test(html + manifest), 'only Furrency branding in the page, search, sharing and install metadata');
+ok(JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)![1]).name === 'Furrency', 'structured game data parses');
 done('site');

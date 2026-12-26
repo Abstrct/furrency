@@ -1,13 +1,13 @@
 /* The den, drawn: a floating island under four zones — STAR at the top, SKY in the clouds, ROOT on
  * the island, TIDE in the water below. Every kin stands in its zone; free slots wait as dashed rings.
  * A ward dome rises over the island with the den's shield; prowlers hang red-eyed in the sky. */
-import { INK, PAPER, ell, halftone, letter, mix, paint, shape, spikes, stroke, wob, zig, FONT_BOOM, FONT_UI, type P } from '../art/ink';
+import { INK, PAPER, letter, mix, paint, shape, spikes, zig, FONT_BOOM, FONT_UI, type P } from '../art/ink';
 import { drawKin } from '../art/totem';
 import { Fx } from '../art/fx';
-import type { Hit, Scene } from '../art/stage';
+import { layer, type Hit, type Scene } from '../art/stage';
 import { drawGlyph } from '../ui/glyphs';
-import { REALM_COLOR, REALMS, beastName, type Realm } from '../lore';
-import { KING, RING, ZONE_ORDER, ZONE_Y, denFrame, placeZone, zoneOf, type Spot } from './den-layout';
+import { REALM_COLOR, beastName, type Realm } from '../lore';
+import { KING, RING, ZONE_ORDER, denFrame, placeZone, zoneOf, type Spot, type Place, type DenFrame } from './den-layout';
 
 export interface DenUnit {
   id: string; type: number; zone: Realm; slot: number; totem: boolean;
@@ -44,7 +44,10 @@ export class DenScene implements Scene {
   private born = performance.now() / 1000;
   private w = 0; private h = 0;
 
-  set(v: DenView) { this.view = v; }
+  set(v: DenView) {
+    this.view = v;
+    this.occupants = [...v.units.map((u) => u.id + u.zone), ...v.free.map((f) => f.zone + f.totem)].join('|');
+  }
 
   /** A unit's head, in canvas px (for effects and bubbles). */
   headOf(id: string): { x: number; y: number; s: number } | null {
@@ -66,114 +69,149 @@ export class DenScene implements Scene {
   }
   private mid() { return (this.inset.l + (this.w - this.inset.r)) / 2; }
 
+  /** Only used in the guest showcase. Preview taps never dispatch deeds. */
+  preview: number | null = null;
+  private guestPos = { x: 0, y: 0, s: 0 };
+  private jump = 0;
+  private layers = new Map<string, HTMLCanvasElement>();
+  private horizon = new Image();
+  private occupants = '';
+  private layoutKey = '';
+  private places = new Map<Realm, Place[]>();
+  private still = matchMedia('(prefers-reduced-motion: reduce)');
+
+  constructor() {
+    this.horizon.src = import.meta.env.BASE_URL + 'sky-isles.webp';
+  }
+
+  greet() {
+    if (this.jump > 0.5) return;
+    const { x, y, s } = this.guestPos;
+    if (!s) return;
+    this.jump = 1;
+    if (this.still.matches) return;
+    this.fx.sparks(x, y - s * 0.4, 14, '#ffdb47', Math.min(400, s * 1.5));
+    const sound = this.preview === 1 ? 'ROAR!' : this.preview === 14 ? 'DIG!' : 'CLANG!';
+    this.fx.word(sound, x + s * 0.52, Math.max(48, y - s * 1.31), PAPER, Math.max(26, s * 0.19), '#ff4960');
+  }
+
   draw(ctx: CanvasRenderingContext2D, w: number, h: number, t: number, dt: number, hits: Hit[]) {
     this.w = w; this.h = h;
     const v = this.view;
+    const guest = v.ghost && this.preview != null;
     const frame = denFrame(w, h, this.inset);
-    const { l, r, cx, span, H, top0, size } = frame;
-    const age = t - this.born;
-
-    sky(ctx, w, h, t, v.enemy);
-    // the zone labels are drawn last (on top of the kin), as ink pills at the left of the den
-    const zoneLabels = () => {
-      for (const z of ZONE_ORDER) {
-        const y = top0 + ZONE_Y[z] * (H - top0);
-        ctx.save();
-        ctx.fillStyle = 'rgba(10,6,18,0.82)';
-        ctx.beginPath(); ctx.roundRect(l + 6, y - 44, 44, 54, 8); ctx.fill();
-        drawGlyph(ctx, z === 'star' ? 'star' : z === 'sky' ? 'sky' : z === 'root' ? 'root' : 'tide', l + 28, y - 24, 24, REALM_COLOR[z], 3);
-        ctx.font = `14px ${FONT_BOOM}`; ctx.fillStyle = REALM_COLOR[z]; ctx.textAlign = 'center';
-        ctx.fillText(z.toUpperCase(), l + 28, y + 4);
-        ctx.restore();
+    const { l, r, cx, span, field, land, sea, top0 } = frame;
+    const still = this.still.matches;
+    const age = still ? 1 : t - this.born;
+    if (still) t = 0;
+    // The mountain ridges, crystal grotto and hundreds of little ink marks cost one copy per frame.
+    const version = [l, r, land, sea, v.enemy, v.ground > 0, v.ward > 0, guest, this.horizon.naturalWidth].join('|');
+    layer(ctx, this.layers, 'den', w, h, (c) => {
+      landscape(c, w, h, frame, v.enemy, this.horizon);
+      island(c, frame, v.enemy, guest || v.ground > 0);
+      if (v.ward > 0) dome(c, frame);
+      if (guest) {
+        // Bake the shade behind the menu into the scenery. A separate
+        // translucent layer over the live canvas is costly on software renderers.
+        water(c, w, h, sea, 0);
+        const shade = l ? c.createLinearGradient(0, 0, w, 0) : c.createLinearGradient(0, h, 0, 0);
+        shade.addColorStop(l ? 0 : .05, l ? '#0c0c30f5' : '#0b0b26');
+        shade.addColorStop(l ? .24 : .32, l ? '#100f36cc' : '#10102fea');
+        shade.addColorStop(l ? .58 : .57, '#11092900');
+        c.fillStyle = shade;
+        c.fillRect(0, 0, w, h);
       }
-    };
-    clouds(ctx, l, r, h * 0.37, t);
-    fireflies(ctx, l, r, h, t);
+    }, version);
+    nightLights(ctx, guest ? span : w, land, t, guest ? l : 0);
+    fireflies(ctx, l, r, land, t);
+    if (v.ward > 0) shimmer(ctx, frame, t);
+    if (v.howl) howlWaves(ctx, cx, land + field * 0.05, t, span);
 
-    // where everything stands: each zone in its own footprints (see den-layout), lines stack when crowded
-    const byZone = new Map<Realm, (DenUnit | FreeSlot & { free: true })[]>();
-    for (const z of REALMS) byZone.set(z, []);
-    for (const u of v.units) byZone.get(u.zone)!.push(u);
-    for (const f of v.free) byZone.get(f.zone)!.push({ ...f, free: true });
-    const targets = new Map<string, { x: number; y: number; s: number; tag: boolean }>();
-    const freeAt: { f: FreeSlot; x: number; y: number; s: number }[] = [];
-    for (const z of REALMS) {
-      const list = byZone.get(z)!;
-      if (!list.length) continue;
-      const spots: Spot[] = list.map((u) => 'free' in u
-        ? { king: false, totem: u.totem, free: true }
-        : { king: u.king, totem: u.totem, free: false, type: u.type });
-      const at = placeZone(spots, zoneOf(frame, z));
-      list.forEach((u, i) => {
-        const p = at[i];
-        // clouds drift a little, never into a neighbour
-        const x = p.x + (z === 'sky' ? Math.sin(i * 2.3) * Math.min(8, (p.pad - 2) / 2) : 0);
-        const y = p.y + (z === 'star' || z === 'sky' ? Math.sin(t * 1.2 + i * 1.7 + p.row) * 5 : 0);
-        if ('free' in u) freeAt.push({ f: u, x, y, s: p.s * RING });
-        else targets.set(u.id, { x, y, s: u.king ? p.s * KING : p.s, tag: p.room >= 120 && p.row === 0 });
-      });
+    if (v.ghost) {
+      if (guest) {
+        const s = Math.min(320, field * 0.365, span * 0.59);
+        this.guestPos = { x: cx, y: land, s };
+        this.jump = Math.max(0, this.jump - dt * 2.3);
+        const spring = still ? 0 : Math.sin(this.jump * Math.PI);
+        const k = 1 - (1 - Math.min(1, age * 2.4)) ** 3;
+        ctx.save();
+        ctx.fillStyle = '#041c41a3';
+        ctx.beginPath(); ctx.ellipse(cx, land, s * (0.48 - spring * 0.08), s * 0.045, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = k;
+        drawKin(ctx, this.preview!, cx, land - s * (spring * 0.096 + (1 - k) * 0.35), s, { t, seed: this.preview! * 11, crown: this.preview === 1 });
+        ctx.restore();
+        hits.push({ id: 'preview', x: cx, y: land - s * 0.62, r: s * 0.69 });
+      }
+      if (!guest) water(ctx, w, h, sea, t);
+      this.fx.draw(ctx, dt);
+      return;
     }
-    for (const [id, tg] of targets) {
-      const p = this.pos.get(id);
-      if (!p) this.pos.set(id, { x: tg.x, y: tg.y, s: tg.s });
-      else { const k = 1 - Math.exp(-dt * 6); p.x += (tg.x - p.x) * k; p.y += (tg.y - p.y) * k; p.s += (tg.s - p.s) * k; }
-    }
-    for (const id of [...this.pos.keys()]) if (!targets.has(id)) this.pos.delete(id);
 
-    const drawUnits = (z: Realm) => {
-      const order = v.units.filter((u) => u.zone === z && this.pos.has(u.id)).sort((a, b) => this.pos.get(a.id)!.y - this.pos.get(b.id)!.y);
-      for (const u of order) {
-        const p = this.pos.get(u.id)!;
+    // Cache the footprint search: health, animation and work progress don't move a slot.
+    const key = [l, r, top0, field, this.occupants].join('|');
+    if (this.layoutKey !== key) {
+      this.layoutKey = key;
+      for (const z of ZONE_ORDER) {
+        const spots: Spot[] = v.units.filter((u) => u.zone === z).map((u) => ({ king: u.king, totem: u.totem, free: false, type: u.type }));
+        for (const slot of v.free) if (slot.zone === z) spots.push({ king: false, totem: slot.totem, free: true });
+        this.places.set(z, placeZone(spots, zoneOf(frame, z)));
+      }
+      for (const id of this.pos.keys()) if (!v.units.some((u) => u.id === id)) {
+        this.pos.delete(id); this.flash.delete(id); this.lunge.delete(id);
+      }
+    }
+
+    for (const z of ZONE_ORDER) {
+      const layout = this.places.get(z)!;
+      let i = 0;
+      for (const u of v.units) {
+        if (u.zone !== z) continue;
+        const slot = layout[i++];
+        const x = slot.x, s = u.king ? slot.s * KING : slot.s;
+        const y = slot.y + (!still && (z === 'star' || z === 'sky') ? Math.sin(t * 1.2 + i * 1.7 + slot.row) * 3 : 0);
+        let p = this.pos.get(u.id);
+        if (!p) { p = { x, y, s }; this.pos.set(u.id, p); }
+        else {
+          const k = still ? 1 : 1 - Math.exp(-dt * 9);
+          p.x += (x - p.x) * k; p.y += (y - p.y) * k; p.s += (s - p.s) * k;
+        }
         const sel = this.selected === u.id, hov = this.hovered === u.id;
-        if (sel || hov) ring(ctx, p.x, p.y, p.s, t, sel ? '#FFE53B' : '#FFF8E7', sel);
+        if (sel || hov) ring(ctx, p.x, p.y, p.s, t, sel ? '#ffda51' : PAPER, sel);
         const fl = this.flash.get(u.id) || 0;
         if (fl > 0) this.flash.set(u.id, Math.max(0, fl - dt * 3));
         const lg = this.lunge.get(u.id) || 0;
         if (lg > 0) this.lunge.set(u.id, Math.max(0, lg - dt * 2.5));
-        const intro = Math.min(1, Math.max(0, (age - 0.15 - (p.x / w) * 0.4) / 0.45));
+        const intro = Math.min(1, Math.max(0, (age - (p.x / w) * 0.25) / 0.33));
         if (intro <= 0) continue;
         ctx.save();
         if (intro < 1) { const k = 1 - Math.pow(1 - intro, 3); ctx.translate(p.x, p.y); ctx.scale(k, 0.6 + 0.4 * k); ctx.translate(-p.x, -p.y); }
-        if (z === 'tide') { ctx.beginPath(); ctx.rect(p.x - p.s, p.y - p.s * 2, p.s * 2, p.s * 2 - p.s * 0.12); ctx.clip(); }
-        drawKin(ctx, u.type, p.x, p.y, p.s, { t, seed: seedOf(u.id), asleep: u.asleep, hidden: u.hidden, building: u.building, flash: fl, enemy: v.enemy, crown: u.king, hp: u.maxHp ? u.hp / u.maxHp : 1, lunge: Math.sin(lg * Math.PI) });
+        drawKin(ctx, u.type, p.x, p.y, p.s, { t, seed: seedOf(u.id), asleep: u.asleep, hidden: u.hidden, building: u.building, flash: fl, enemy: v.enemy, crown: u.king, hp: u.maxHp ? u.hp / u.maxHp : 1, lunge: still ? 0 : Math.sin(lg * Math.PI) });
         ctx.restore();
-        if (u.work != null && !u.asleep && u.building == null) workRing(ctx, p.x, p.y - p.s * 1.38, p.s * 0.2, u.work, u.workKind === 'dig' ? '#FF7A1A' : '#FFE53B', t, `${u.workKind === 'dig' ? 'DIG' : 'FORGE'} ${u.eta || ''}`.trim());
-        // a call in progress always shows how far along it is, even when the zone is too crowded for name tags
-        else if (u.building != null) workRing(ctx, p.x, p.y - p.s * 1.38, p.s * 0.2, u.building, '#22E4FF', t, `CALL ${u.eta || `${Math.round(u.building * 100)}%`}`);
-        if (u.guarding && !u.building) drawGlyph(ctx, 'guard', p.x - p.s * 0.48, p.y - p.s * 0.2, p.s * 0.26, '#FFF8E7', 3);
-        hits.push({ id: u.id, x: p.x, y: p.y - p.s * 0.6, r: p.s * 0.62 });
-        if (sel || hov || targets.get(u.id)?.tag) tagUnder(ctx, u, p.x, p.y, p.s, sel || hov);
+        const progress = u.building ?? (u.asleep ? null : u.work);
+        if (progress != null) {
+          const word = u.building != null ? 'CALL' : u.workKind === 'dig' ? 'DIG' : 'FORGE';
+          const label = slot.room > 98 && p.s > 44 ? word + ' ' + (u.eta || Math.round(progress * 100) + '%') : '';
+          workRing(ctx, p.x - p.s * 0.42, p.y - p.s * 1.02, Math.max(8, p.s * 0.17), progress, word === 'CALL' ? '#46fff2' : '#ffda51', t, label);
+        }
+        if (u.guarding && !u.building) drawGlyph(ctx, 'guard', p.x - p.s * 0.48, p.y - p.s * 0.2, p.s * 0.26, PAPER, 3);
+        hits.push({ id: u.id, x: p.x, y: p.y - p.s * 0.6, r: Math.max(21, p.s * 0.62) });
+        if (sel || hov || (slot.room >= 120 && slot.row === 0 && field > 420)) {
+          tagUnder(ctx, u, p.x, p.y, sel || hov);
+        }
       }
-      for (const f of freeAt) {
-        if (f.f.zone !== z || v.ghost || v.enemy) continue;
-        const hov = this.hovered === `free:${f.f.zone}:${f.f.totem ? 'p' : 'f'}:${f.f.slot}`;
-        freeRing(ctx, f.x, f.y, f.s, t, f.f.totem, hov);
-        hits.push({ id: `free:${f.f.zone}:${f.f.totem ? 'p' : 'f'}:${f.f.slot}`, x: f.x, y: f.y - f.s * 0.45, r: f.s * 0.5 });
+      for (const f of v.free) {
+        if (f.zone !== z || v.enemy) continue;
+        const slot = layout[i++], s = Math.min(60, slot.s * RING);
+        const id = `free:${z}:${f.totem ? 'p' : 'f'}:${f.slot}`;
+        freeRing(ctx, slot.x, slot.y, s, t, f.totem, this.hovered === id);
+        hits.push({ id, x: slot.x, y: slot.y - s * 0.45, r: Math.max(21, s * 0.5) });
       }
-    };
-
-    drawUnits('star');
-    drawUnits('sky');
-    island(ctx, cx, span, H, t, v);
-    if (v.ward > 0) dome(ctx, cx, span, H, t, v.ward);
-    drawUnits('root');
-    water(ctx, w, h, H, t, false);
-    drawUnits('tide');
-    water(ctx, w, h, H, t, true);
-
-    if (v.howl) howlWaves(ctx, cx, H * 0.7, t);
-    if (v.raiders > 0) raidersOverhead(ctx, r - 70, h * 0.12, v.raiders, t);
-    if (v.away && !v.enemy) awaySign(ctx, cx, h * 0.33, t);
-
-    if (v.ghost) {
-      ctx.save(); ctx.globalAlpha = 0.85;
-      drawKin(ctx, 1, cx, H * 0.655, size * 1.4, { t, seed: 7, building: 0.001 });
-      ctx.restore();
+      zoneLabel(ctx, frame, z);
+      if (z === 'root') water(ctx, w, h, sea, t);
     }
-    zoneLabels();
+    if (v.raiders > 0) raidersOverhead(ctx, r - 34, top0, v.raiders, t);
     this.fx.draw(ctx, dt);
   }
-
   pick(hit: Hit | null) {
     if (hit?.id.startsWith('free:')) {
       const [, zone, kind, slot] = hit.id.split(':');
@@ -189,145 +227,159 @@ export function seedOf(id: string) { let s = 7; for (const ch of id) s = (s * 31
 
 /* ── painting helpers ─────────────────────────────────────────────── */
 
-function sky(ctx: CanvasRenderingContext2D, w: number, h: number, t: number, enemy: boolean) {
-  const g = ctx.createLinearGradient(0, 0, 0, h);
-  if (enemy) { g.addColorStop(0, '#2A0A26'); g.addColorStop(0.5, '#4A1240'); g.addColorStop(1, '#1A0A30'); }
-  else { g.addColorStop(0, '#120A2E'); g.addColorStop(0.3, '#2A1660'); g.addColorStop(0.55, '#1E4F86'); g.addColorStop(1, '#0B2440'); }
-  ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
-  const pat = halftone(ctx, enemy ? '#FF2E88' : '#B89BFF', 13, 1.7, 0.22);
-  if (pat) { ctx.fillStyle = pat; ctx.fillRect(0, 0, w, h * 0.7); }
-  // twinkling stars
-  for (let i = 0; i < 46; i++) {
-    const x = (Math.sin(i * 91.7) * 0.5 + 0.5) * w, y = (Math.sin(i * 47.3) * 0.5 + 0.5) * h * 0.42;
-    const tw = 0.5 + 0.5 * Math.sin(t * (1 + (i % 5) * 0.4) + i);
-    const s = 2 + (i % 4) * 1.5 + tw * 2;
-    ctx.save();
-    ctx.globalAlpha = 0.35 + tw * 0.65;
-    if (i % 6 === 0) paint(ctx, shape(spikes(x, y, s * 0.35, s * 1.6, 4, 0), true, 0, i), '#FFE53B', { lw: 2 });
-    else { ctx.fillStyle = '#FFF8E7'; ctx.beginPath(); ctx.arc(x, y, s * 0.4, 0, Math.PI * 2); ctx.fill(); }
-    ctx.restore();
-  }
-  // a big ringed moon, far off
-  ctx.save();
-  ctx.globalAlpha = 0.9;
-  const mx = w * 0.86, my = h * 0.13, mr = Math.min(w, h) * 0.07;
-  paint(ctx, shape(ell(mx, my, mr, mr, 16), true, 0.8, 3), enemy ? '#FF9EC4' : '#FFE9A8', { lw: 4, shadow: mr * 0.35 });
-  ctx.restore();
-}
-
-function fireflies(ctx: CanvasRenderingContext2D, l: number, r: number, h: number, t: number) {
-  // little glowing motes drifting over the den
-  ctx.save();
-  for (let i = 0; i < 18; i++) {
-    const k = (t * (0.02 + (i % 5) * 0.006) + i * 0.137) % 1;
-    const x = l + ((Math.sin(i * 12.9) * 0.5 + 0.5) * (r - l)) + Math.sin(t * 0.9 + i) * 30;
-    const y = h * (0.85 - k * 0.8);
-    const a = Math.sin(k * Math.PI) * (0.5 + 0.5 * Math.sin(t * 4 + i * 2));
-    ctx.globalAlpha = a;
-    ctx.fillStyle = i % 3 ? '#FFE53B' : '#22E4FF';
-    ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 12;
-    ctx.beginPath(); ctx.arc(x, y, 2.5 + (i % 3), 0, Math.PI * 2); ctx.fill();
-  }
-  ctx.restore();
-}
-
-function clouds(ctx: CanvasRenderingContext2D, l: number, r: number, y: number, t: number) {
-  const span = r - l;
-  for (let i = 0; i < 4; i++) {
-    const x = l + ((i * 0.29 + t * 0.008 * (1 + i * 0.3)) % 1.2 - 0.1) * span;
-    const cy = y + (i % 2 ? 26 : -18);
-    const s = 34 + i * 6;
-    const pts: P[] = [[x - s * 1.8, cy + s * 0.5], ...ell(x - s, cy, s * 0.7, s * 0.6, 5, 0, Math.PI, Math.PI * 1.9), ...ell(x + s * 0.2, cy - s * 0.3, s * 0.9, s * 0.8, 6, 0, Math.PI * 1.05, Math.PI * 1.95), ...ell(x + s * 1.3, cy + s * 0.05, s * 0.6, s * 0.5, 5, 0, Math.PI * 1.1, Math.PI * 2), [x + s * 1.9, cy + s * 0.5]];
-    ctx.save(); ctx.globalAlpha = 0.85;
-    paint(ctx, shape(pts, true, 1.2, 50 + i), '#E8F4FF', { lw: 4, shadow: 7, shadowColor: '#9FC4E8', dots: false });
-    ctx.restore();
-  }
-}
-
-function island(ctx: CanvasRenderingContext2D, cx: number, span: number, h: number, t: number, v: DenView) {
-  const top = h * 0.66, half = Math.min(span * 0.48, 620);
-  const rock: P[] = [
-    [cx - half, top, true], [cx - half * 0.92, top + h * 0.06], [cx - half * 0.7, top + h * 0.13], [cx - half * 0.35, top + h * 0.2],
-    [cx, top + h * 0.26, true], [cx + half * 0.35, top + h * 0.2], [cx + half * 0.7, top + h * 0.13], [cx + half * 0.92, top + h * 0.06], [cx + half, top, true],
-  ];
-  const base = v.enemy ? '#7A3A5A' : '#B0683A';
-  paint(ctx, shape(rock, true, 1.4, 70), base, { lw: 6, shadow: 22, shadowColor: mix(base, '#1a0a2a', 0.45) });
-  // strata lines
-  for (let i = 1; i < 4; i++) {
-    const y = top + h * 0.04 * i;
-    stroke(ctx, shape([[cx - half * (0.9 - i * 0.12), y], [cx - half * 0.3, y + 6], [cx + half * 0.2, y - 3], [cx + half * (0.88 - i * 0.12), y + 4]], false, 1.2, 71 + i), 3, mix(base, INK, 0.5));
-  }
-  // the grass lid with a zig-zag fringe
-  const grass: P[] = [[cx - half - 8, top - 4, true], ...zig(cx - half - 8, top + 10, cx + half + 8, top + 10, Math.round(half / 22), -12).map(([x, y, s]) => [x, y + 6, s] as P), [cx + half + 8, top - 4, true], [cx + half * 0.6, top - 16], [cx, top - 20], [cx - half * 0.6, top - 16]];
-  paint(ctx, shape(grass, true, 1, 75), v.enemy ? '#FF7AC4' : '#7CFF6B', { lw: 5, shadow: 6 });
-  // the den door, eyes glowing inside
-  const dw = Math.min(70, half * 0.16), dy = top + h * 0.05;
-  paint(ctx, shape([[cx - dw, dy + dw * 0.9, true], ...ell(cx, dy + dw * 0.9, dw, dw * 1.15, 9, 0, Math.PI, Math.PI * 2), [cx + dw, dy + dw * 0.9, true]], true, 0.8, 76), INK, { lw: 5 });
-  const blink = (t * 0.6) % 4 < 0.12 ? 0.15 : 1;
-  ctx.save(); ctx.shadowColor = '#FFE53B'; ctx.shadowBlur = 14; ctx.fillStyle = '#FFE53B';
-  for (const s of [-1, 1]) { ctx.beginPath(); ctx.ellipse(cx + s * dw * 0.32, dy + dw * 0.35, dw * 0.13, dw * 0.09 * blink, s * 0.3, 0, Math.PI * 2); ctx.fill(); }
-  ctx.restore();
-  // the den's name on a banner
-  if (v.name) {
-    const bw = Math.min(half * 1.1, 40 + v.name.length * 17);
-    paint(ctx, shape([[cx - bw / 2 - 16, top + h * 0.17, true], [cx - bw / 2, top + h * 0.15, true], [cx + bw / 2, top + h * 0.15, true], [cx + bw / 2 + 16, top + h * 0.17, true], [cx + bw / 2, top + h * 0.19, true], [cx - bw / 2, top + h * 0.19, true]], true, 0.5, 77), PAPER, { lw: 4 });
-    letter(ctx, v.name, cx, top + h * 0.17, 22, INK, { shadow: 'none', outline: 0.01 });
-  }
-  // shards still in the ground: little crystals sticking out of the rock
-  if (v.ground > 0) for (let i = 0; i < 5; i++) {
-    const x = cx + (i - 2) * half * 0.28 + wob(80, i, 0) * 10, y = top + h * (0.09 + (i % 2) * 0.05);
-    paint(ctx, shape([[x, y - 14, true], [x + 7, y, true], [x, y + 8, true], [x - 7, y, true]], true, 0.4, 81 + i), '#FF2E88', { lw: 3, glow: '#FF2E88' });
-  }
-}
-
-function dome(ctx: CanvasRenderingContext2D, cx: number, span: number, h: number, t: number, ward: number) {
-  const top = h * 0.66, rx = Math.min(span * 0.5, 650), ry = h * 0.5;
-  ctx.save();
-  ctx.globalAlpha = Math.min(0.55, 0.18 + ward * 0.0025) * (0.85 + 0.15 * Math.sin(t * 2));
-  ctx.beginPath(); ctx.ellipse(cx, top, rx, ry, 0, Math.PI, Math.PI * 2); ctx.closePath();
-  ctx.clip();
-  // hexes
-  ctx.strokeStyle = '#B89BFF'; ctx.lineWidth = 2.5;
-  const s = 26;
-  for (let y = top - ry; y < top; y += s * 1.5) for (let x = cx - rx; x < cx + rx; x += s * 1.73) {
-    const ox = (Math.round((y - top) / (s * 1.5)) % 2) * s * 0.866;
-    ctx.beginPath();
-    for (let k = 0; k < 6; k++) { const a = Math.PI / 3 * k + Math.PI / 6; ctx.lineTo(x + ox + Math.cos(a) * s * 0.9, y + Math.sin(a) * s * 0.9); }
-    ctx.closePath(); ctx.stroke();
-  }
-  ctx.restore();
-  ctx.save();
-  ctx.strokeStyle = '#B89BFF'; ctx.lineWidth = 4; ctx.shadowColor = '#B89BFF'; ctx.shadowBlur = 16; ctx.globalAlpha = 0.7;
-  ctx.beginPath(); ctx.ellipse(cx, top, rx, ry, 0, Math.PI, Math.PI * 2); ctx.stroke();
-  ctx.restore();
-}
-
-function water(ctx: CanvasRenderingContext2D, w: number, h: number, H: number, t: number, front: boolean) {
-  const y0 = H * (front ? 0.875 : 0.79);
-  ctx.save();
-  if (!front) {
-    const g = ctx.createLinearGradient(0, y0, 0, h);
-    g.addColorStop(0, '#1C6FB8'); g.addColorStop(1, '#0A2A55');
-    ctx.fillStyle = g;
-    ctx.beginPath(); ctx.moveTo(0, y0);
-    for (let x = 0; x <= w + 40; x += 40) ctx.quadraticCurveTo(x + 20, y0 + Math.sin(t * 1.4 + x * 0.02) * 6 - 6, x + 40, y0);
-    ctx.lineTo(w, h); ctx.lineTo(0, h); ctx.closePath(); ctx.fill();
-    const pat = halftone(ctx, '#22E4FF', 10, 1.6, 0.25);
-    if (pat) { ctx.fillStyle = pat; ctx.fill(); }
-    ctx.lineWidth = 5; ctx.strokeStyle = INK; ctx.stroke();
+/** Cover the sky without stretching the distant islands. At phone widths keep the
+ * sun in view on the right. One cached copy, swapped in when the art is ready. */
+function landscape(c: CanvasRenderingContext2D, w: number, h: number, f: DenFrame, enemy: boolean, horizon: HTMLImageElement) {
+  const { land, sea } = f;
+  const waterline = land + (sea - land) * .59;
+  if (horizon.naturalWidth > 0) {
+    const ratio = Math.max(w / horizon.naturalWidth, waterline / horizon.naturalHeight);
+    const iw = horizon.naturalWidth * ratio, ih = horizon.naturalHeight * ratio;
+    c.drawImage(horizon, (w - iw) * .72, (waterline - ih) * .45, iw, ih);
   } else {
-    ctx.globalAlpha = 0.92;
-    ctx.fillStyle = '#145A9C';
-    ctx.beginPath(); ctx.moveTo(0, y0);
-    for (let x = 0; x <= w + 50; x += 50) ctx.quadraticCurveTo(x + 25, y0 + Math.sin(t * 2 + x * 0.03) * 7 + 8, x + 50, y0);
-    ctx.lineTo(w, h); ctx.lineTo(0, h); ctx.closePath(); ctx.fill();
-    ctx.globalAlpha = 1;
-    ctx.lineWidth = 4; ctx.strokeStyle = '#22E4FF'; ctx.shadowColor = '#22E4FF'; ctx.shadowBlur = 10;
-    ctx.beginPath(); ctx.moveTo(0, y0);
-    for (let x = 0; x <= w + 50; x += 50) ctx.quadraticCurveTo(x + 25, y0 + Math.sin(t * 2 + x * 0.03) * 7 + 8, x + 50, y0);
-    ctx.stroke();
+    const sky = c.createLinearGradient(0, 0, 0, land);
+    sky.addColorStop(0, '#111038'); sky.addColorStop(.6, '#613882'); sky.addColorStop(1, '#ffad85');
+    c.fillStyle = sky; c.fillRect(0, 0, w, waterline + 1);
   }
-  ctx.restore();
+  const veil = c.createLinearGradient(0, 0, 0, waterline);
+  veil.addColorStop(0, '#06072d63'); veil.addColorStop(.6, '#06072d00'); veil.addColorStop(1, '#12133099');
+  c.fillStyle = enemy ? '#74053977' : veil; c.fillRect(0, 0, w, waterline);
+  const ocean = c.createLinearGradient(0, waterline, 0, h);
+  ocean.addColorStop(0, enemy ? '#ec6779' : '#ffc7b1'); ocean.addColorStop(.08, '#4b539a'); ocean.addColorStop(.5, '#143663'); ocean.addColorStop(1, '#07152f');
+  c.fillStyle = ocean; c.fillRect(0, waterline, w, h - waterline);
+  for (let i = 0; i < w / 8; i++) {
+    c.fillStyle = i % 2 ? '#d2fffa52' : '#061d4f44';
+    c.fillRect(w * ((i * .3772) % 1), waterline + (h - waterline) * Math.cos(i * .33) ** 4, 16 + (i % 7) * 6, 2);
+  }
+}
+
+function island(c: CanvasRenderingContext2D, f: DenFrame, enemy: boolean, crystals: boolean) {
+  const { cx, span, land, sea } = f;
+  const half = Math.min(span * .46, 650);
+  const depth = sea - land;
+  c.save(); c.translate(cx, land);
+  c.lineJoin = 'round'; c.lineCap = 'round';
+  // Irregular basalt columns, lit from one side.
+  const rock = enemy ? '#653349' : '#543a79';
+  const x = (i: number) => (i / 6 - 1) * half;
+  const y = (i: number) => depth * (.32 + .5 * Math.sin(Math.PI * i / 12) + Math.sin(i * 7.9) * .11);
+  for (let i = 0; i < 12; i++) {
+    const a = x(i), b = x(i + 1), d = x(i) * .81, e = x(i + 1) * .81;
+    const p = shape([[a, 0, true], [b, 0, true], [e, y(i + 1), true], [d, y(i), true]], true, 0);
+    paint(c, p, mix(rock, '#110d22', (i % 3) * .16), { lw: 3 });
+    c.fillStyle = '#ff9d703b'; c.beginPath(); c.moveTo(a, 0); c.lineTo(d, y(i)); c.lineTo((a + b) / 2, 0); c.fill();
+  }
+  const dw = Math.min(half * .135, depth * .36);
+  c.save(); c.translate(0, depth * .63); c.scale(dw, dw);
+  c.fillStyle = '#8d7081'; c.fill(new Path2D('M-1 0 L-.86 -.88 L-.59 -1.36 L.31 -1.42 L.86 -.88 L1 0 Z'));
+  c.fillStyle = INK; c.fill(new Path2D('M-.83 .11 L-.69 -.7 L-.39 -1.13 L.32 -1.2 L.63 -.86 L.8 .12 Z'));
+  c.fillStyle = '#ffda51';
+  for (const side of [-1, 1]) {
+    c.scale(-1, 1); c.beginPath(); c.ellipse(.29, -.59, .15, .073, -.24, 0, Math.PI * 2); c.fill();
+    if (!crystals) continue;
+    c.save(); c.translate(half / dw * .58, -.27); c.rotate(.26 * side);
+    for (let i = 0; i < 3; i++) {
+      c.rotate((i - 1) * .33);
+      const p = new Path2D('M-.2 0 L-.2 -.7 L0 -1.2 L.2 -.7 L.15 -.09 L0 0 Z');
+      c.fillStyle = i === 2 ? '#ff4d72' : '#b14476'; c.fill(p);
+      c.lineWidth = .08; c.strokeStyle = INK; c.stroke(p);
+      c.fillStyle = '#ffbeda'; c.fill(new Path2D('M0 -1.2 L.2 -.7 L.15 -.09 L0 -.69 Z'));
+      c.translate(.3, -.1);
+    }
+    c.restore();
+  }
+  c.restore();
+  // A turf overhang, tufted grass, two distant firs and their little seedlings.
+  const lip = Math.min(depth * .14, 16);
+  for (const side of [-1, 1]) {
+    for (const i of [0, 1, 2]) {
+      const scale = Math.min(half * .08, depth * .19) * (i === 1 ? 1.7 : .92);
+      c.save(); c.translate(side * half * (.72 + .086 * i), 0); c.scale(scale, scale);
+      const tree = new Path2D('M0 -2.6 L-.62 -1.35 L-.32 -1.39 L-.86 -.66 L-.53 -.67 L-1 0 H1 L.56 -.67 L.86 -.66 L.32 -1.39 L.62 -1.35 Z');
+      c.fillStyle = enemy ? '#802352' : '#12705e'; c.fill(tree);
+      c.lineWidth = .13; c.strokeStyle = INK; c.stroke(tree);
+      c.fillStyle = '#06182d70'; c.fill(new Path2D('M0 -2.6 L.62 -1.35 L.32 -1.39 L.86 -.66 L.56 -.67 L1 0 H0Z'));
+      c.restore();
+    }
+  }
+  const turf: P[] = [[-half - 3, 0, true], ...zig(-half, lip, half, lip, Math.round(half / 14), -lip * .61), [half + 3, 0, true], [half * .66, -lip * .9], [0, -lip], [-half * .68, -lip * .9]];
+  paint(c, shape(turf, true, 0), enemy ? '#ff6d7c' : '#ebf871', { lw: 4, shadow: lip * .76, shadowColor: enemy ? '#be355c' : '#7cb95b' });
+  for (let i = 0; i < half / 10; i++) {
+    const px = (i * 19.6) - half + 9;
+    const py = lip * Math.sin(i * 2.4) * .35;
+    c.fillStyle = i % 2 ? '#fff8b0' : '#10264654';
+    c.beginPath(); c.moveTo(px, py); c.lineTo(px + 5, py - 2); c.lineTo(px + 9, py); c.fill();
+  }
+  c.restore();
+}
+
+function nightLights(c: CanvasRenderingContext2D, w: number, land: number, t: number, left = 0) {
+  c.save();
+  for (let i = 0; i < 28; i++) {
+    const x = left + ((i * .827 + .055) % 1) * w, y = (.25 + .24 * Math.sin(i * 13.5)) * land;
+    const strength = .5 + .5 * Math.sin(t * 1.6 + i * 3.7);
+    c.globalAlpha = .3 + strength * .7;
+    c.fillStyle = i % 3 ? '#fff5b6' : '#46fff2';
+    c.fill(shape(spikes(x, y, 1.4, 3 + strength * 4, 4), true, 0));
+  }
+  c.restore();
+}
+
+function fireflies(c: CanvasRenderingContext2D, l: number, r: number, land: number, t: number) {
+  c.save();
+  for (let i = 0; i < 16; i++) {
+    const k = (t * (.047 + (i % 5) * .002) + i * .137) % 1;
+    const x = l + ((i * .376) % 1) * (r - l) + Math.sin(t * .9 + i) * 18;
+    const y = land * (1 - k * .58);
+    c.globalAlpha = Math.sin(k * Math.PI);
+    c.fillStyle = i % 3 ? '#fff8c3' : '#64ffea';
+    c.beginPath(); c.arc(x, y, 1.5 + i % 2, 0, Math.PI * 2); c.fill();
+  }
+  c.restore();
+}
+
+function dome(c: CanvasRenderingContext2D, f: DenFrame) {
+  c.save();
+  c.beginPath(); c.ellipse(f.cx, f.land, f.span * .49, f.field * .48, 0, Math.PI, Math.PI * 2); c.closePath(); c.clip();
+  c.strokeStyle = '#80edff40'; c.lineWidth = 1.5; c.beginPath();
+  const s = 22;
+  for (let i = 0; i < f.field * .48 / (s * 1.5) + 1; i++) for (let j = 0; j < f.span / (s * 1.73) + 1; j++) {
+    const x = f.l + (j + (i % 2) * .5) * s * 1.73, y = f.land - i * s * 1.5;
+    for (let k = 0; k < 6; k++) {
+      const a = Math.PI / 3 * k + Math.PI / 6;
+      c[k ? 'lineTo' : 'moveTo'](x + Math.cos(a) * s * .9, y + Math.sin(a) * s * .9);
+    }
+    c.closePath();
+  }
+  c.stroke(); c.restore();
+}
+
+function shimmer(c: CanvasRenderingContext2D, f: DenFrame, t: number) {
+  c.save();
+  c.strokeStyle = '#adfffa'; c.lineWidth = 3; c.globalAlpha = .58 + .21 * Math.sin(t * 2);
+  c.beginPath(); c.ellipse(f.cx, f.land, f.span * .49, f.field * .48, 0, Math.PI, Math.PI * 2); c.stroke();
+  c.restore();
+}
+
+function water(c: CanvasRenderingContext2D, w: number, h: number, sea: number, t: number) {
+  c.save();
+  c.beginPath(); c.moveTo(0, sea);
+  for (let x = 0; x < w; x += 56) c.quadraticCurveTo(x + 28, sea + Math.sin(t * 2 + x * .03) * 8 - 5, x + 56, sea);
+  c.strokeStyle = '#6af3f9'; c.lineWidth = 3; c.stroke();
+  c.lineTo(w + 56, h); c.lineTo(-2, h); c.closePath(); c.fillStyle = '#091d4299'; c.fill();
+  c.restore();
+}
+
+function zoneLabel(c: CanvasRenderingContext2D, f: DenFrame, z: Realm) {
+  const sz = f.field < 268 ? 16 : 23;
+  const y = zoneOf(f, z).y - sz * .73;
+  const color = z === 'tide' ? '#72c3ff' : REALM_COLOR[z];
+  c.save();
+  c.fillStyle = '#050f28e6'; c.strokeStyle = '#d7fcff44'; c.lineWidth = 1.5;
+  c.beginPath(); c.roundRect(f.l + 6, y - sz - 3, 43, sz + 24, 7); c.fill(); c.stroke();
+  drawGlyph(c, z, f.l + 28, y - sz * .5, sz, color, 2.6);
+  c.font = `14px ${FONT_BOOM}`; c.textAlign = 'center'; c.fillStyle = PAPER;
+  c.fillText(z.toUpperCase(), f.l + 28, y + 15, 38); c.restore();
 }
 
 function ring(ctx: CanvasRenderingContext2D, x: number, y: number, s: number, t: number, color: string, sel: boolean) {
@@ -346,17 +398,19 @@ function ring(ctx: CanvasRenderingContext2D, x: number, y: number, s: number, t:
 
 function freeRing(ctx: CanvasRenderingContext2D, x: number, y: number, s: number, t: number, totem: boolean, hov: boolean) {
   ctx.save();
-  ctx.globalAlpha = hov ? 1 : 0.55;
-  ctx.strokeStyle = totem ? '#FFE53B' : '#22E4FF'; ctx.lineWidth = 3.5; ctx.setLineDash([8, 8]); ctx.lineDashOffset = t * 20;
+  ctx.globalAlpha = hov ? 1 : .83;
+  ctx.fillStyle = '#07132e';
+  ctx.beginPath(); ctx.arc(x, y - s * 0.45, s * 0.45, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = totem ? '#FFE53B' : '#22E4FF'; ctx.lineWidth = 2; ctx.setLineDash([7, 4]); ctx.lineDashOffset = t * 20;
   ctx.beginPath(); ctx.ellipse(x, y - s * 0.45, s * 0.42, s * 0.42, 0, 0, Math.PI * 2); ctx.stroke();
   ctx.setLineDash([]);
-  drawGlyph(ctx, 'call', x, y - s * 0.45, s * (hov ? 0.42 : 0.34), totem ? '#FFE53B' : '#22E4FF', 2.6);
-  if (hov) { ctx.font = `16px ${FONT_BOOM}`; ctx.textAlign = 'center'; ctx.fillStyle = PAPER; ctx.fillText('CALL', x, y + 14); }
+  drawGlyph(ctx, 'call', x, y - s * 0.45, s * (hov ? 0.68 : 0.54), totem ? '#FFE53B' : '#22E4FF', 2.6);
+  if (hov) letter(ctx, totem ? 'TOTEM' : 'PACK', x, y + 12, 15, PAPER, { shadow: 'none', outline: 3 });
   ctx.restore();
 }
 
-function tagUnder(ctx: CanvasRenderingContext2D, u: DenUnit, x: number, y: number, s: number, strong: boolean) {
-  const label = u.building != null ? `CALLING ${Math.round((u.building || 0) * 100)}%${u.eta ? ` · ${u.eta}` : ''}` : beastName(u.type);
+function tagUnder(ctx: CanvasRenderingContext2D, u: DenUnit, x: number, y: number, strong: boolean) {
+  const label = u.building != null ? `CALL ${Math.round(u.building * 100)}%` : beastName(u.type);
   ctx.save();
   ctx.font = `${strong ? 18 : 15}px ${FONT_BOOM}`;
   const tw = ctx.measureText(label).width + 14;
@@ -372,7 +426,6 @@ function tagUnder(ctx: CanvasRenderingContext2D, u: DenUnit, x: number, y: numbe
     ctx.fillText('♥'.repeat(Math.max(0, u.hp)) + '♡'.repeat(Math.max(0, u.maxHp - u.hp)), x, ty + (strong ? 24 : 21));
   }
   ctx.restore();
-  void s;
 }
 
 function workRing(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, frac: number, color: string, t: number, label = '') {
@@ -400,7 +453,7 @@ function raidersOverhead(ctx: CanvasRenderingContext2D, x: number, y: number, n:
   letter(ctx, 'PROWLERS!', x - 40, y + 86, 26, '#FFF8E7', { shadow: '#FF2E88', rot: -0.05 });
 }
 
-function howlWaves(ctx: CanvasRenderingContext2D, x: number, y: number, t: number) {
+function howlWaves(ctx: CanvasRenderingContext2D, x: number, y: number, t: number, span: number) {
   // sound rings rising from the den door while the howl engine works
   for (let i = 0; i < 4; i++) {
     const k = (t * 0.6 + i / 4) % 1;
@@ -413,15 +466,6 @@ function howlWaves(ctx: CanvasRenderingContext2D, x: number, y: number, t: numbe
   ctx.save();
   ctx.globalAlpha = 0.6 + 0.4 * Math.sin(t * 6);
   // beside the door, not above it: the king stands right over the door and the word sat on his face
-  letter(ctx, 'AWOOO', x + 150, y + 10 - Math.sin(t * 2) * 6, 22, '#B89BFF', { shadow: 'none', outline: 3, rot: -0.08 });
-  ctx.restore();
-}
-
-function awaySign(ctx: CanvasRenderingContext2D, x: number, y: number, t: number) {
-  ctx.save();
-  ctx.translate(x, y + Math.sin(t * 2) * 4);
-  ctx.rotate(-0.04);
-  paint(ctx, shape([[-120, -26, true], [120, -26, true], [126, 26, true], [-126, 26, true]], true, 1, 95), '#FF2E88', { lw: 5, shadow: 6 });
-  letter(ctx, 'PACK AWAY', 0, 0, 32, '#FFF8E7', { shadow: 'none' });
+  letter(ctx, 'AWOOO', x + Math.min(150, span * .32), y + 10 - Math.sin(t * 2) * 6, 22, '#B89BFF', { shadow: 'none', outline: 3, rot: -0.08 });
   ctx.restore();
 }

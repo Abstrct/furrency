@@ -23,7 +23,7 @@ const APP = opt('--app', 'http://127.0.0.1:5196');
 const SECS = Number(opt('--secs', 6));
 const DPR = Number(opt('--dpr', 2));
 const W = Number(opt('--w', 1440)), H = Number(opt('--h', 900));
-const ROUTES = String(opt('--routes', '#/,#/den,#/hunt,#/prowl,#/glow,#/kin,#/glyphs')).split(',');
+const ROUTES = String(opt('--routes', '#/,#/den,#/hunt,#/prowl,#/glow,#/kin,#/glyphs,#/rush')).split(',');
 const CANVAS = opt('--canvas', null);
 const PIN = opt('--pin', null);
 const SHOTS = opt('--shots', null);
@@ -45,7 +45,7 @@ const click = async (text, sel) => {
   await ff.click(r.x, r.y); await sleep(700);
 };
 if (args.includes('--join')) {
-  await click('JOIN'); await click('NEW PAW');
+  await click('Play now'); await click('NEW PAW');
   await ff.eval(`(document.querySelector('.veil input[type=checkbox]').click(), 1)`); await sleep(300);
   await click('NEXT');
   await ff.eval(`(() => { const i = document.querySelector('.veil input[type=text], .veil input:not([type])'); i.value = 'Fox' + Math.floor(Math.random() * 1e4); i.dispatchEvent(new Event('input', { bubbles: true })); return 1; })()`);

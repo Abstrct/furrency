@@ -4,7 +4,7 @@ import { LCD_URL, lcd, num, type PlanetFull, type RawFleet, type RawPlayer } fro
 import type { OwnedStruct, PlayerState } from './game/empire';
 import { reservedSlots } from './game/actions';
 import { AMBIT_FLAG, AMBITS, type Ambit, type StructType } from './data/catalogue';
-import { REALM_OF_AMBIT, skyHolds, type Realm } from './lore';
+import { worldLabel, REALM_OF_AMBIT, skyHolds, type Realm } from './lore';
 
 export interface IsleUnit { id: string; type: number; realm?: Realm; offline?: boolean; building?: boolean; plot?: number }
 
@@ -66,9 +66,9 @@ export async function wardens(limit = 400): Promise<Warden[]> {
   return list;
 }
 
-export const wardenName = (w: { name: string; id: string }) => (w.name || `CHIEF ${w.id.split('-')[1] || w.id}`).toUpperCase();
+export const wardenName = (w: { name: string; id: string }) => (worldLabel(w.name) || `CHIEF ${w.id.split('-')[1] || w.id}`).toUpperCase();
 /** A player's name for display. The player record stands its sigil in for a missing name; say "Warden 1-3" instead. */
-export const playerName = (p: { name?: string; playerId: string }) => (p.name && p.name !== p.playerId ? p.name : `CHIEF ${p.playerId.split('-')[1] || p.playerId}`).toUpperCase();
+export const playerName = (p: { name?: string; playerId: string }) => (p.name && p.name !== p.playerId ? worldLabel(p.name) : `CHIEF ${p.playerId.split('-')[1] || p.playerId}`).toUpperCase();
 
 /* ── Raiders overhead ───────────────────────────────────────────────── */
 
@@ -96,30 +96,52 @@ export function skyFull(isle: PlanetFull | null | undefined, rider?: { planetId:
   return num(isle.Planet.locationListCount) >= cap ? skyHolds(cap) : null;
 }
 
+/** The dice only scout. Prefer the current filter's shard holders and, among
+ * those, quieter dens. An idle chief can still have a king and guards. */
+export function scoutRival<T extends { id: string; ore: number; nap: number; mine: boolean }>(rows: T[], selected: string | null): T | undefined {
+  const rivals = rows.filter((d) => !d.mine && d.id !== selected);
+  const rich = rivals.filter((d) => d.ore > 0);
+  const quiet = rich.filter((d) => d.nap > 600);
+  const pool = quiet.length ? quiet : rich.length ? rich : rivals;
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
 /* ── Omen-sight: who holds wildroot unbrewed, and who has slept ─────── */
 
 export interface Sight { ore: number; lastAction: number }
 let sightCache: { at: number; map: Map<string, Sight> } | null = null;
 
-/** Every warden's stored (plunderable) wildroot and last-stirred bell, in two pages from the ledger.
- * Grid records are keyed "<attr>-1-<warden index>": 0 is stored wildroot, 11 the last rite's bell. */
+/** Grid rows are ordered by "<attribute>-<kind>-<index>". The node can cap a page
+ * far below the requested size. Its cursor alone tells us whether more chiefs follow.
+ * A truncated read must never become a cached list of empty dens. */
 export async function omenSight(force = false): Promise<Map<string, Sight>> {
   if (!force && sightCache && Date.now() - sightCache.at < 60_000) return sightCache.map;
-  const from = (prefix: string) => encodeURIComponent(btoa(prefix));
-  const page = async (prefix: string) => {
-    const r = await fetch(`${LCD_URL}/structs/grid?pagination.limit=8000&pagination.key=${from(prefix)}`);
-    if (!r.ok) throw new Error(`answered ${r.status}`);
-    return ((await r.json()).gridRecords || []) as { attributeId: string; value: string }[];
-  };
-  const [oreRecs, lastRecs] = await Promise.all([page('0-1-'), page('11-1-')]);
   const map = new Map<string, Sight>();
-  const at = (pid: string) => { let s = map.get(pid); if (!s) { s = { ore: 0, lastAction: 0 }; map.set(pid, s); } return s; };
-  for (const g of [...oreRecs, ...lastRecs]) {
-    const m = /^(\d+)-1-(\d+)$/.exec(g.attributeId);
-    if (!m) continue;
-    if (m[1] === '0') at('1-' + m[2]).ore = Number(g.value) || 0;
-    else if (m[1] === '11') at('1-' + m[2]).lastAction = Number(g.value) || 0;
-  }
+  const scan = async (prefix: string, field: keyof Sight) => {
+    let cursor = btoa(prefix);
+    const seen = new Set<string>();
+    while (cursor && atob(cursor).startsWith(prefix)) {
+      if (seen.has(cursor) || seen.size >= 200) throw new Error('Grid pagination stalled');
+      seen.add(cursor);
+      const response = await fetch(`${LCD_URL}/structs/grid?pagination.limit=8000&pagination.key=${encodeURIComponent(cursor)}`, { signal: AbortSignal.timeout(20000) });
+      if (!response.ok) throw new Error(`answered ${response.status}`);
+      const page = await response.json() as { gridRecords: { attributeId: string; value: string }[]; pagination?: { next_key?: string | null } };
+      if (!Array.isArray(page.gridRecords)) throw new Error('Missing grid rows');
+      for (const row of page.gridRecords) {
+        if (!row.attributeId.startsWith(prefix)) continue;
+        const index = row.attributeId.slice(prefix.length);
+        if (!/^\d+$/.test(index)) continue;
+        const id = '1-' + index;
+        const value = Number(row.value);
+        if (!/^\d+$/.test(row.value) || !Number.isSafeInteger(value)) throw new Error('Invalid grid value');
+        const entry = map.get(id) ?? { ore: 0, lastAction: 0 };
+        entry[field] = value;
+        map.set(id, entry);
+      }
+      cursor = page.pagination?.next_key || '';
+    }
+  };
+  await Promise.all([scan('0-1-', 'ore'), scan('11-1-', 'lastAction')]);
   sightCache = { at: Date.now(), map };
   return map;
 }

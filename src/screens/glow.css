@@ -1,0 +1,39 @@
+.glow-view { background: radial-gradient(ellipse at 20% 0%, #26376288, transparent 65%); }
+.glow-sky {
+  background: linear-gradient(90deg, #14102ff5, #181133a8 37%, transparent 70%), url('/sky-isles.webp') center 38% / cover;
+  border-bottom: 3px solid #675594;
+}
+.glow-sky .page { min-height: clamp(215px, 30vh, 340px); display: flex; flex-direction: column; justify-content: center; }
+.glow-view .page { padding: 26px clamp(16px, 4vw, 52px) 36px; max-width: 1440px; }
+.glow-sky h1 {
+  color: var(--yellow); font: clamp(64px, 7.7vw, 112px)/1 'Comic', var(--boom); margin: 0;
+  letter-spacing: .04em; -webkit-text-stroke: 7px var(--ink); paint-order: stroke fill; text-shadow: 4px 5px var(--ink);
+}
+.glow-sky p { font: 800 clamp(16px, 1.4vw, 21px)/1.4 var(--ui); text-shadow: 1px 2px 4px var(--ink); margin: 8px 0 0; width: min(460px, 62%); }
+.glow-view .h2 { margin: 0 0 18px; font: 33px var(--boom); }
+.glow-mine { margin-bottom: 30px; }
+.glow-guest { display: flex; align-items: center; gap: 16px; grid-column: 1 / -1; padding: 16px 20px; border-radius: 14px; border: 2px solid #524774; background: #221c49; color: #dcd6fa; }
+.glow-guest div { flex: 1; }
+.glow-guest h3 { font: 24px/1.1 var(--boom); margin: 0 0 4px; text-transform: uppercase; color: white; }
+.glow-view .card {
+  padding: 18px; min-width: 0; border-radius: 14px; color: var(--paper);
+  background: linear-gradient(120deg, #29254a, #181934);
+  border: 1px solid #534b7b; border-top: 4px solid var(--c); box-shadow: 0 4px var(--ink);
+}
+.glow-view .card h3 { overflow-wrap: anywhere; flex: 1; }
+.glow-view .facts { margin-bottom: 0; }
+.glow-view .facts div { background: #0e0a2c9c; border: 0; border-radius: 8px; padding: 8px; }
+.glow-view .facts dt { color: #d4ccff; opacity: 1; }
+.glow-view .facts dd { margin-top: 3px; overflow-wrap: anywhere; font: 23px var(--title); }
+.glow-view .glow-suns .card > .row:last-child { margin-top: auto; padding-top: 8px; }
+.glow-view .card button { flex: 1; min-height: 44px; }
+.glow-mine .big-num { color: var(--c); }
+@media (max-width: 600px) {
+  .glow-guest { font-size: 14px; padding: 13px; gap: 9px; }
+  .glow-guest > svg { display: none; }
+  .glow-guest .cbtn { padding: 6px 14px; font-size: 21px; }
+  .glow-sky { background-position: 69% 40%; }
+  .glow-view .page { padding-block: 18px; }
+  .glow-view .h2 { margin-bottom: 12px; }
+  .glow-mine { margin-bottom: 22px; }
+}

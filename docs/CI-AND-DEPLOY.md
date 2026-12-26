@@ -87,7 +87,7 @@ concurrency: { group: ci-${{ github.ref }}, cancel-in-progress: true }   # a new
 | Step | What |
 |---|---|
 | `pnpm typecheck` | `tsc` for the app, then for the app plus `tests/` (`tsconfig.tests.json`) |
-| `pnpm test` | Four `tsx` suites, plain Node with no framework (below) |
+| `pnpm test` | Ten `tsx` suites in plain Node |
 | `pnpm build` | Root build. Asserts `404.html`, `robots.txt` and `og.png` are in `dist/` |
 | Build under a project path | `SITE_URL=https://example.github.io/furrency pnpm build`, then asserts absolute `og:image` and sitemap URLs and no leftover `%SITE_URL%` |
 
@@ -100,7 +100,9 @@ concurrency: { group: ci-${{ github.ref }}, cancel-in-progress: true }   # a new
 | `tests/war.test.ts` | A blow read back from an `EventAttack`: every shot in order, counters, answers and bursts kept on the row that fells the mark, recoil, and the attacker's fall told last |
 | `tests/clan.test.ts` | A clan's snapshot meta, judged as the reference client's `validateReadSnapshot` judges it (structs-webapp `33b1d619`: chain, contract and cache epoch, protocol, inventory authority, readiness, model list, consistent heights, not past our tip). Each case's verdict was taken from the reference run on the same meta. Includes a real readiness row read from a live v0.24.0 guild stack. An older server is judged by lag alone |
 | `tests/words.test.ts` | Live struct-type numbers override the bundle (names kept). Every struct type has its own fur name, chain refusals become short signs (never sentences), "guild" never shows, time and pace words |
-| `tests/site.test.ts` | The site plugin with and without `SITE_URL` (root and project path): share tags, robots, sitemap, 404, and the links to playstructs.com and structs.ai |
+| `tests/den-layout.test.ts` | Slot placement and spacing across desktop and phone layouts |
+| `tests/site.test.ts` | Share tags, install metadata, game identity, robots, sitemap and 404 with and without a project path |
+| `tests/rush.test.ts` | Lane limits, scoring, timing, streaks, thorns and consistent results at different frame rates |
 
 ### `smoke` (30 min, after `check`): end-to-end against the live testnet
 
@@ -113,11 +115,10 @@ env: { CI: true }
 ```
 
 `scripts/smoke.mjs` builds into its own temp directory and serves it the way a static host would.
-Then it opens every place (`#/`, hunt, den, prowl, glow, kin, glyphs) in headless Chrome, driven
-through the lab's own CDP driver (`qa/lib/cdp.mjs`):
-
-- at desktop size and at phone size, against the live testnet,
-- at desktop size with the testnet unresolvable.
+The CDP driver in `qa/lib/cdp.mjs` opens all eight places in headless Chrome. It tests the
+title, Shard Rush, Hunt, Den, Prowl, Glow, Kin and Glyphs at desktop and phone sizes,
+first against the live testnet and again with the testnet unresolvable.
+The full run covers 32 cases. The quick run covers the eight live desktop cases.
 
 A check fails on:
 
@@ -125,14 +126,15 @@ A check fails on:
 - a place that never mounts, or a boot screen that never lifts,
 - anything running past the right edge,
 - a blank stage canvas,
-- online: no LIVE sign, or no chain data (the beat, the den count),
-- offline: claiming LIVE anyway.
+- missing beat, den count, sun data or LIVE sign while connected,
+- claiming LIVE while offline,
+- showing the network name in game copy,
+- a join button or the arcade start button failing to open its destination.
 
 Some errors belong to someone else and don't fail a check:
 
 - the testnet's own errors (that outage is what's under test),
-- a clan host refusing this origin its `guild.json` (CORS),
-- the font CDN.
+- a clan host refusing this origin its `guild.json` (CORS).
 
 Each clan's `guild.json` is blocked during the run so a rate-limited host isn't hammered.
 
@@ -142,6 +144,11 @@ the check**. That catches root-absolute URLs.
 It depends on the public testnet, so it can go red when the testnet is down. That's why it doesn't
 block the deploy. Without Chrome or Node 22+ it skips, and with `CI` set a skip counts as a failure.
 Screenshots of every check are kept under **Artifacts → smoke-shots**.
+
+To test a slow first visit without the live service, start the game locally and run
+`node qa/hunt-loading.mjs http://127.0.0.1:5193/`. It holds the last page and shard
+totals back, searches the partial map, releases the remaining data and reloads offline.
+The test checks that only the complete roster was saved.
 
 ---
 

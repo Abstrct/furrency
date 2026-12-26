@@ -1,0 +1,24 @@
+.rush {
+  display: grid; justify-items:center;
+  background: linear-gradient(#20143816, #19103675), url('/sky-isles.webp') center / cover;
+}
+.rush-board { width: min(100%, 680px, 108dvh); position: relative; height: 100%; min-height: 0; }
+.rush-board .stage { cursor: pointer; box-shadow: 0 0 65px #100736cc; }
+.rush-hud { position: absolute; inset: 0 0 auto; height: 60px; background: #110c27; display:flex; align-items:center; justify-content: space-around; }
+.rush-hud span { font: 900 11px var(--ui); color:#c5bafa; letter-spacing:.13em; display:grid; text-align:center; gap: 2px; }
+.rush-hud b { font: 25px/1 var(--title); color:var(--yellow); }
+.rush-menu { position:absolute; inset: 0; display:flex; overflow:auto; padding:16px; }
+.rush-menu section { margin:auto; display:grid; justify-items:center; width:min(430px,100%); gap:14px; color:var(--paper); background: #171033f2; border: 3px solid #a193e7; border-radius: 24px; box-shadow: 0 7px 0 var(--ink); text-align:center; padding:clamp(16px,3vh,36px); }
+.rush-menu .rush-kicker, .rush-menu a { display:flex; align-items:center; gap:8px; color:var(--cyan); font:20px var(--boom); text-transform:uppercase; text-decoration:none; letter-spacing:.05em; }
+.rush-menu h1 { font:clamp(41px,8.5vh,78px)/.98 'Comic', var(--boom); color: var(--yellow); transform: rotate(-3deg); margin: -35px 0 0; letter-spacing:.025em; -webkit-text-stroke: 6px var(--ink); paint-order:stroke fill; text-shadow: 4px 5px var(--ink); }
+.rush-menu p { margin: 0; font:800 clamp(15px,1.6vw,18px)/1.4 var(--ui); }
+.rush-menu .rush-in { color:#b6efff; font-size:15px; }
+.rush-menu small { font-weight:800; color:#d2c9ed; }
+.rush-menu .cbtn { width:100%; }
+.rush-menu a { color:var(--paper); font-size:17px; min-height: 38px; }
+@media (max-height:700px) {
+  .rush-menu section { gap:10px; padding: 12px 18px; }
+  .rush-menu canvas { display:none; }
+  .rush-menu h1 { margin:0; }
+  .rush-menu .cbtn { font-size:26px; min-height:48px; }
+}

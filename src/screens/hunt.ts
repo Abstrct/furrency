@@ -1,24 +1,38 @@
-/* Hunt: every chief on the network, around their clan's sun. Pick prey, peek at their den, and
- * PROWL — a real MsgFleetMove that sends your pack (and its king) to hang over their den. */
-import { h, clear, toast, keepFocus, stable } from '../core/dom';
-import { leaveDen } from '../ui/alarms';
+/* Hunt is read-only. Choose a den and review the matchup in Prowl before
+ * deciding whether to send the pack. */
+import { h, clear, keepFocus, stable } from '../core/dom';
 import type { Ctx, Screen } from './types';
 import { mountStage } from '../art/stage';
-import { HuntScene, type HuntDen } from '../scenes/hunt';
+import { HuntScene, type HuntDen, type HuntClan } from '../scenes/hunt';
 import { glyph, type GlyphName } from '../ui/glyphs';
 import { kinIcon } from '../ui/portrait';
 import { live } from '../chain/live';
-import { skyFull } from '../realm';
+import { playerName, scoutRival, skyFull } from '../realm';
+import { grass } from '../grass/grass';
 import { roster, type Roster } from '../net/roster';
 import { guilds, type GuildEntry } from '../guild/directory';
 import { empire, type PlayerState } from '../game/empire';
-import { act } from '../game/actions';
 import { wallet } from '../wallet/wallet';
 import { alive, guardsOf, reach, wyrmOf } from '../game/war';
-import { beatsAsTime, clanColor, clanName, shards, short } from '../lore';
+import { beastName, beatsAsTime, clanColor, clanName, short } from '../lore';
 import { audio } from '../core/audio';
 
+import './hunt.css';
+
+const PAGE = 40;
 type Filter = 'all' | 'rich' | 'nap';
+const tag = (id: string) => '#' + id.replace(/^1-/, '');
+const fallbackName = (id: string) => 'CHIEF ' + tag(id);
+
+// The clan list may omit names provided by a closer look at a den. Keep
+// those public names after unwatching, without fetching any extra profiles.
+const scoutedNames = new Map<string, string>();
+function actualName(playerId: string, raw?: string) {
+  const name = raw?.trim();
+  if (!name || name === playerId || name === tag(playerId)) return '';
+  const text = playerName({ playerId, name });
+  return text === fallbackName(playerId) || text === 'CHIEF ' + playerId.slice(2) ? '' : text;
+}
 
 /** A chief's name on one line in the card's ~190 px beside the portrait, measured in the display type
  * itself (30 px at most, 14 at least; a longer name ends in … with the whole name on hover). */
@@ -33,191 +47,371 @@ function nameFit(n: string) {
 }
 
 export function hunt(ctx: Ctx): Screen {
-  const canvas = h('canvas', { class: 'stage' }) as HTMLCanvasElement;
-  const search = h('input', { type: 'search', placeholder: 'NAME', 'aria-label': 'Find a chief', autocomplete: 'off', style: { font: '600 18px var(--ui)', padding: '8px 10px', border: '4px solid var(--ink)', width: '100%' } }) as HTMLInputElement;
-  const seg = h('div', { class: 'seg', role: 'group', 'aria-label': 'Filter' });
-  const list = h('ul', { class: 'list',
-    onpointerenter: () => { holdOrder = true; }, onpointerleave: () => { holdOrder = false; paintList(); },
-    onfocusin: () => { holdOrder = true; }, onfocusout: (e: FocusEvent) => { if (!list.contains(e.relatedTarget as Node)) { holdOrder = false; paintList(); } } });
-  const foot = h('p', { class: 'tag', style: { margin: '8px 0 0' } });
-  const legend = h('p', { class: 'tag row hunt-legend', style: { margin: '6px 0 0', gap: '10px' } }, h('span', { style: { color: '#c0156a' } }, '● SHARD'), h('span', null, '● NONE'), h('span', { style: { color: '#a07a00' } }, '♛ YOU'), h('span', { style: { color: '#6a4fd0' } }, 'z IDLE'));
-  const left = h('aside', { class: 'panel side l', 'aria-label': 'Prey' }, h('div', { class: 'row between', style: { marginBottom: '8px' } }, h('h2', { style: { fontSize: '30px' } }, 'PREY'), h('span', { class: 'row', style: { gap: '6px' } },
-    h('button', { type: 'button', class: 'cbtn small', 'aria-label': 'Zoom out', onclick: () => scene.zoomBy(0.75) }, '−'),
-    h('button', { type: 'button', class: 'cbtn small', 'aria-label': 'Zoom in', onclick: () => scene.zoomBy(1.33) }, '+'))), search, h('div', { style: { marginTop: '8px' } }, seg), list, foot, legend);
-  const cardEl = h('section', { class: 'panel dark side r', style: { bottom: 'auto' }, 'aria-label': 'Chosen chief', hidden: true });
-  const el = h('div', { class: 'screen' }, canvas, left, cardEl);
+  function matchup(id: string, f: PlayerState | undefined) {
+    if (!wallet.active?.playerId) {
+      return h('button', { type: 'button', class: 'cbtn small pink', onclick: () => ctx.pact() }, glyph('paw', 18), 'JOIN TO RAID');
+    }
+    const me = empire.commander;
+    const there = me?.fleet?.status === 'away' && me.fleet.locationId === f?.planetId;
+    const defend = me?.fleet?.status !== 'away' && f?.fleet?.status === 'away' && f.fleet.locationId === me?.planetId;
+    return h('a', { class: 'cbtn small pink', href: '#/prowl/' + id }, glyph(there || defend ? 'pounce' : 'prowl', 18),
+      there ? 'FIGHT' : defend ? 'DEFEND' : 'PLAN RAID');
+  }
 
+  const canvas = h('canvas', { class: 'stage', 'aria-label': 'Clan map. Choose a chief in the list to scout their den.' });
   const scene = new HuntScene();
   const stage = mountStage(canvas, scene, 'hunt');
-  scene.onPick = (id) => choose(id, false);
+  const search = h('input', { type: 'search', placeholder: 'Find a chief or clan', 'aria-label': 'Find a chief', autocomplete: 'off', spellcheck: false, enterKeyHint: 'search' });
+  const seg = h('div', { class: 'hunt-filters', role: 'group', 'aria-label': 'Filter' });
+  const button = (label: string, icon: GlyphName, onclick: () => void) =>
+    h('button', { type: 'button', 'aria-label': label, title: label, onclick }, glyph(icon, 21));
+  const surprise = h('button', { type: 'button', class: 'hunt-scout', title: 'Scout a rival, favoring dens with shards', onclick: randomRival }, glyph('dice', 18), 'SCOUT');
+  const count = h('span', { class: 'hunt-count', 'aria-live': 'polite' });
+  const foot = h('div', { class: 'hunt-pages' });
+  const list = h('ul', { class: 'list hunt-list', 'aria-label': 'Dens',
+    onpointerenter: () => { freeze = true; }, onpointerleave: () => { freeze = false; } });
+  const expand = button('Expand roster', 'go', () => expandRoster(!el.classList.contains('expanded')));
+  expand.className = 'hunt-expand';
+  expand.setAttribute('aria-expanded', 'false');
+  const left = h('aside', { class: 'side l hunt-sidebar', 'aria-label': 'Prey' },
+    h('div', { class: 'hunt-heading' }, h('h1', null, 'HUNT'), expand, count, surprise),
+    h('div', { class: 'hunt-search' }, glyph('hunt', 20), search), seg, list, foot);
+  const cardEl = h('section', { class: 'side r hunt-sidebar hunt-report', 'aria-label': 'Chosen chief', tabIndex: -1, hidden: true });
+  const back = h('button', { class: 'hunt-back', type: 'button', onclick: () => switchClan(null) }, glyph('back', 16), 'ALL CLANS');
+  const headline = h('select', { class: 'hunt-headline', 'aria-label': 'Choose a clan', onchange: () => switchClan(headline.value || null) });
+  const tools = h('div', { class: 'hunt-tools', role: 'group', 'aria-label': 'Map controls' },
+    h('button', { type: 'button', 'aria-label': 'Zoom out', onclick: () => scene.zoomBy(.56) }, '−'),
+    h('button', { type: 'button', 'aria-label': 'Zoom in', onclick: () => scene.zoomBy(1.8) }, '+'),
+    button('Recenter map', 'roam', () => scene.frame()));
+  const note = h('div', { class: 'hunt-note' });
+  const signal = h('div', { class: 'hunt-signal', role: 'status' });
+  const chart = h('section', { class: 'hunt-map', 'aria-label': 'The hunt' }, canvas,
+    h('div', { class: 'hunt-bar' }, back, headline, tools), note, signal);
+  const el = h('div', { class: 'screen hunt-game' }, left, chart, cardEl);
 
-  let clans = new Map<string, GuildEntry>();
-  let filter: Filter = 'all';
-  let sel: string | null = ctx.param || null;
-  let loaded = false, failed = false, gone = false, goTimer = 0;
-  let holdOrder = false, order: string[] = [];
-
-  const isMine = (id: string) => !!wallet.byPlayer(id);
-  const pass = (d: { id: string; name: string; ore: number; nap: number }) => {
-    const q = search.value.trim().toUpperCase();
-    if (q && !d.name.includes(q) && d.id !== q.toLowerCase()) return false;
-    if (filter === 'rich') return d.ore > 0;
-    if (filter === 'nap') return d.nap > 600;
-    return true;
-  };
-
-  /** The roster arrives cached first, then fresh (clan or chain), then live from GRASS: each paints. */
-  function take(r: Roster) {
-    if (gone) return;
-    loaded = true; failed = false;
-    const dens = r.chiefs.map((c) => ({ id: c.id, name: (c.name || `CHIEF ${c.id.split('-')[1]}`).toUpperCase(), clan: c.guildId || '0-0', ore: c.ore, nap: isMine(c.id) || empire.players.get(c.id)?.fleet?.status === 'away' ? 0 : c.lastAction && live.height ? live.height - c.lastAction : 0, mine: isMine(c.id) }));
-    const clanList = [...new Set(dens.map((d) => d.clan))].map((id) => ({ id, name: clanName(id, clans.get(id)?.meta?.name), color: clanColor(id) }));
-    scene.set(dens, clanList);
-    source = r.source;
-    if (sel && !focused) { focused = true; scene.selected = sel; scene.focus(sel); scout(sel); }
-    paint();
-  }
-  let source: Roster['source'] = 'chain', focused = false;
-  async function load() {
-    guilds().then((g) => { clans = new Map(g.map((x) => [x.id, x])); if (roster.roster) take(roster.roster); }).catch(() => { /* names fall back */ });
-    try { await roster.load(); }
-    catch { if (gone) return; failed = true; loaded = true; paint(); setTimeout(() => { if (!gone) void load(); }, 9000); }
-  }
-
+  let published = new Map<string, GuildEntry>();
+  let clans = new Map<string, HuntClan>();
+  let dens = new Map<string, HuntDen>();
+  let filter: Filter = 'all', scope: string | null = null, sel: string | null = ctx.param || null;
+  let loaded = false, loading = false, failed = false, gone = false, retry = 0;
+  let partial = false;
+  let lastIdleCheck = 0;
+  let page = 0, freeze = false, order: HuntDen[] = [];
   let scouted: string | null = null;
+  let returnFocus: HTMLElement | null = null;
+  const isMine = (id: string) => !!wallet.byPlayer(id);
+  const selected = () => sel ? dens.get(sel) : undefined;
+  const clanOf = (id: string) => clans.get(id)!;
+
+  function expandRoster(open: boolean) {
+    el.classList.toggle('expanded', open);
+    expand.setAttribute('aria-expanded', String(open));
+    expand.title = open ? 'Show map' : 'Expand roster';
+    expand.setAttribute('aria-label', expand.title);
+  }
+
   function scout(id: string | null) {
     if (id === scouted) return;
-    if (scouted && !isMine(scouted)) empire.unwatch(scouted);
+    if (scouted) empire.unwatch(scouted);
     scouted = id;
     if (id && !isMine(id)) empire.watch(id);
   }
-
-  /** `fly`: bring the den to the middle (picked from the list). A den tapped on the map is already
-   * under the finger, so the map stays put. */
   function choose(id: string | null, fly = true) {
-    sel = id; scene.selected = id;
-    if (id) { if (fly) scene.focus(id); audio.click(); }
-    scout(id);
+    if (id && !sel && left.contains(document.activeElement)) returnFocus = document.activeElement as HTMLElement;
+    sel = id;
+    scout(sel);
     paint();
-  }
-
-  function paintSeg() { stable(seg, fillSeg); }
-  function fillSeg(seg: HTMLElement) {
-    for (const [k, word, g] of [['all', 'ALL', 'paw'], ['rich', 'SHARD', 'shard'], ['nap', 'IDLE', 'wait']] as [Filter, string, GlyphName][])
-      seg.append(h('button', { type: 'button', class: filter === k ? 'on' : '', 'aria-pressed': String(filter === k), onclick: () => { filter = k; paint(); } }, glyph(g, 16, filter === k ? '#FFE53B' : '#0A0612'), ' ', word));
-  }
-
-  function paintList() { stable(list, fillList); }
-  function fillList(list: HTMLElement) {
-    if (!loaded) { list.append(h('li', { class: 'boomtxt', style: { fontSize: '22px' } }, 'SNIFFING…')); return; }
-    if (failed && !scene.dens.length) { list.append(h('li', null, h('span', { class: 'refusal' }, 'NET DOWN'))); return; }
-    // while the pointer is over the list, rows keep their places (a live re-sort would move the row being clicked)
-    const sorted = scene.dens.filter((d) => pass(d)).sort((a, b) => Number(b.mine) - Number(a.mine) || b.ore - a.ore || b.nap - a.nap);
-    if (!holdOrder || !order.length) order = sorted.map((d) => d.id);
-    const rank = new Map(order.map((id, i) => [id, i]));
-    const rows = sorted.slice().sort((a, b) => (rank.get(a.id) ?? 1e9) - (rank.get(b.id) ?? 1e9)).slice(0, 120);
-    for (const d of rows) {
-      list.append(h('li', null, h('button', { type: 'button', class: 'prey' + (sel === d.id ? ' on' : ''), 'data-key': d.id, onclick: () => choose(d.id) },
-        h('span', { class: 'flag', style: { background: d.mine ? '#FFE53B' : clanColor(d.clan) } }),
-        h('span', { class: 'nm' }, d.mine ? `${d.name} · YOU` : d.name),
-        h('span', { class: 'val' }, d.ore ? `◆${short(d.ore)}` : ''),
-        h('span', { class: 'sub' }, `${clanName(d.clan, clans.get(d.clan)?.meta?.name)}${d.nap > 600 ? ` · IDLE ${beatsAsTime(d.nap)}` : ''}`))));
+    if (id) {
+      cardEl.scrollTop = 0;
+      if (fly) scene.focus(id);
+      audio.click();
+      cardEl.focus({ preventScroll: true });
+    } else {
+      if (returnFocus?.isConnected) returnFocus.focus({ preventScroll: true });
+      returnFocus = null;
     }
-    const n = scene.dens.filter(pass).length;
-    foot.textContent = `${n} DENS · ${scene.dens.filter((d) => d.ore > 0 && pass(d)).length} WITH SHARD · ${source === 'clan' ? 'CLAN' : source === 'cache' ? 'SAVED' : 'NET'}`;
+  }
+  function randomRival() {
+    const rival = scoutRival(order, sel);
+    if (rival) choose(rival.id);
+  }
+  function switchClan(id: string | null) {
+    scope = id;
+    if (!id) { search.value = ''; filter = 'all'; }
+    reset();
+  }
+  function reset() {
+    sel = null; returnFocus = null; scout(null); page = 0; freeze = false; list.scrollTop = 0;
+    scene.frame(); paint();
+  }
+  scene.onPick = (id) => choose(id, false);
+  scene.onClan = switchClan;
+
+  function idle(last: number, mine: boolean, f?: PlayerState) {
+    const move = Math.max(last, f?.lastAction || 0);
+    return mine || f?.fleet?.status === 'away' || !move ? 0 : Math.max(0, live.height - move);
   }
 
-  function paintCard(card: HTMLElement = cardEl) {
+  function readNames() {
+    let changed = false;
+    for (const f of empire.players.values()) {
+      const name = actualName(f.playerId, f.name);
+      if (!name) continue;
+      scoutedNames.set(f.playerId, name);
+      const d = dens.get(f.playerId);
+      if (d && d.name !== name) { d.name = name; changed = true; }
+    }
+    return changed;
+  }
+
+  function take(r: Roster) {
+    if (gone) return;
+    loaded = true;
+    lastIdleCheck = Date.now();
+    partial = r.source === 'partial';
+    const firstRead = !selected();
+    // Read the vault once per roster, not once for every den on the map.
+    const labels = new Map(wallet.accounts.map(({ playerId, label }) =>
+      [playerId, playerId && !/^(Commander|Warden|Replicant\b.*)$/.test(label) ? actualName(playerId, label) : '']));
+    const previous = dens;
+    dens = new Map(); clans = new Map();
+    for (const chief of r.chiefs) {
+      const { id, guildId, lastAction, ore } = chief;
+      const mine = labels.has(id), clan = guildId || '0-0';
+      const old = previous.get(id);
+      const name = actualName(id, chief.name) || scoutedNames.get(id) || labels.get(id) || (!old?.mine && old?.name) || fallbackName(id);
+      const nap = idle(lastAction, mine, empire.players.get(id));
+      if (!clans.has(clan)) clans.set(clan, { id: clan, name: clanName(guildId, published.get(guildId)?.meta?.name), color: clanColor(clan) || '#75DEFF' });
+      dens.set(id, { id, name, clan, ore, nap, mine });
+    }
+    readNames();
+    if (sel && !selected() && !partial && r.source !== 'cache') { sel = null; scout(null); }
+    if (scope && !clans.has(scope)) scope = null;
+    stable(headline, (menu) => {
+      menu.append(h('option', { value: '' }, 'CLAN SUNS'));
+      for (const clan of clans.values()) menu.append(h('option', { value: clan.id }, clan.name));
+    });
+    paint();
+    if (firstRead && sel && selected()) { scene.focus(sel); scout(sel); }
+  }
+  async function load(force = false) {
+    if (gone || loading) return;
+    loading = true;
+    clearTimeout(retry);
+    try { await roster.load(force); if (!gone && failed && roster.roster) { failed = false; take(roster.roster); } }
+    catch {
+      if (gone) return;
+      failed = true; loaded = true; paint();
+      retry = window.setTimeout(load, 9000);
+    } finally { loading = false; }
+  }
+  function paintFilters(bar: HTMLElement) {
+    for (const [key, word, icon] of [['all', 'ALL', 'den'], ['rich', 'SHARD', 'shard'], ['nap', 'IDLE', 'wait']] as [Filter, string, GlyphName][]) {
+      bar.append(h('button', { type: 'button', 'aria-pressed': String(filter === key),
+        onclick: () => { filter = key; reset(); } }, glyph(icon, 17), word));
+    }
+  }
+
+  function paintList(box: HTMLElement) {
+    if (!order.length) {
+      box.append(h('li', { class: 'hunt-empty' }, !loaded || (partial && !failed) ? 'Following the scent…' : partial ? 'Retrying shard and idle counts…' : failed && !dens.size ? 'No saved dens on this device' : 'No dens match',
+        dens.size ? h('button', { type: 'button', onclick: () => switchClan(null) }, 'CLEAR FILTERS') :
+          h('a', { href: '#/glyphs' }, 'HOW TO PLAY', glyph('go', 14))));
+      return;
+    }
+    for (const d of order.slice(page * PAGE, (page + 1) * PAGE)) {
+      const clan = clanOf(d.clan);
+      const badge = d.mine ? 'home' : d.ore ? 'shard' : d.nap > 600 ? 'wait' : 'den';
+      box.append(h('li', null,
+        h('button', { type: 'button', class: 'prey' + (d.id === sel ? ' on' : ''), 'aria-pressed': String(d.id === sel), 'data-key': d.id,
+          onclick: () => choose(d.id), title: d.name + ' · ' + clan.name },
+          h('span', { class: 'hunt-badge', style: { '--flag': clan.color } }, glyph(badge, 20)),
+          h('span', { class: 'nm' + (d.name.length > 15 || d.mine ? ' long' : '') }, d.name, d.mine ? ' · YOU' : ''),
+          h('span', { class: 'sub' }, d.name === fallbackName(d.id) ? '' : tag(d.id) + '  ·  ', clan.name),
+          h('span', { class: 'hunt-loot' }, d.ore ? h('b', null, glyph('shard', 16), short(d.ore)) : '',
+            d.nap > 600 ? h('small', { title: 'Estimated time since last move' }, glyph('wait', 12), beatsAsTime(d.nap)) : '',
+            !d.ore && d.nap <= 600 ? glyph('go', 16) : ''))));
+    }
+  }
+  function paintFoot(box: HTMLElement) {
+    if (!order.length) return;
+    const turn = (by: number) => {
+      page += by; list.scrollTop = 0; repaintPage();
+      list.querySelector('button')?.focus({ preventScroll: true });
+    };
+    const prev = button('Previous page', 'back', () => turn(-1));
+    const next = button('Next page', 'go', () => turn(1));
+    prev.disabled = page === 0; next.disabled = (page + 1) * PAGE >= order.length;
+    const saved = failed || roster.roster?.source === 'cache';
+    box.append(partial ? h('span', { class: 'hunt-source' }, failed ? 'RETRYING…' : 'SCOUTING…') :
+      h('span', { class: 'hunt-source' }, saved ? 'SAVED · ' : '', short(order.filter((d) => d.ore).length), ' WITH ', glyph('shard', 14, '#FF8599'), h('span', { class: 'sr' }, 'shards')));
+    if (order.length > PAGE) box.append(prev, h('span', null, (page + 1) + ' / ' + Math.ceil(order.length / PAGE)), next);
+  }
+  function repaintPage() {
+    stable(list, paintList); stable(foot, paintFoot);
+  }
+
+  function paintCard(card: HTMLElement) {
     clear(card);
-    const d = scene.dens.find((x) => x.id === sel);
+    const d = selected();
     card.hidden = !d;
     if (!d) return;
-    const f = empire.players.get(d.id);
-    const me = empire.commander;
+    const f = empire.players.get(d.id), me = empire.commander;
     const king = f ? wyrmOf(f) : null;
     const home = f?.fleet?.status !== 'away';
-    const kingWord = !f ? '…' : !king || !alive(king) ? 'DOWN' : !home ? 'AWAY' : !king.online ? 'NAP' : 'HOME';
-    const guards = king && f ? guardsOf(king, f).length : 0;
-    const pack = f ? [...f.structs.values()].filter((s) => alive(s) && s.type!.category === 'fleet' && s.typeId !== 1).length : 0;
+    const unknown = !f || (!!f.fleetId && !f.fleet) || (home && !!f.fleet?.commandStruct && !king);
+    const kingWord = unknown ? '…' : !home ? 'AWAY' : !king || !alive(king) ? 'DOWN' : !king.online ? 'NAP' : 'HOME';
+    const guards = kingWord === 'HOME' && king && f ? guardsOf(king, f).length : 0;
+    const pack = f ? [...f.structs.values()].filter((s) => alive(s) && s.type!.category === 'fleet' && s.typeId !== 1) : [];
     const mine = me ? [...me.structs.values()].filter((s) => alive(s) && s.online && s.type!.category === 'fleet') : [];
     const reachers = king && alive(king) && home ? mine.filter((a) => reach(a, king).weapon).length : 0;
-    const open = kingWord === 'DOWN' || kingWord === 'AWAY' || kingWord === 'NAP';
-    card.append(
-      h('button', { type: 'button', class: 'x', 'aria-label': 'Close', style: { position: 'absolute', right: '8px', top: '8px' }, onclick: () => choose(null) }, glyph('close', 18, '#FFF8E7')),
-      h('div', { class: 'row', style: { flexWrap: 'nowrap', gap: '12px', alignItems: 'flex-start', paddingRight: '40px' } },
-        h('div', { style: { background: '#2A0A26', border: '4px solid var(--paper)', flex: 'none' } }, kinIcon(1, 96, { enemy: !d.mine, crown: true, seedFrom: d.id, asleep: kingWord === 'NAP', building: kingWord === 'DOWN' ? 0.001 : null })),
-        h('div', { style: { minWidth: '0', flex: '1', containerType: 'inline-size' } },
-          h('span', { class: 'chip', style: { color: clanColor(d.clan) } }, glyph('clan', 14, clanColor(d.clan)), clanName(d.clan, clans.get(d.clan)?.meta?.name)),
-          h('h3', { style: { fontSize: nameFit(d.name), color: d.mine ? 'var(--yellow)' : 'var(--paper)', marginTop: '6px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }, title: d.name }, d.name),
-          d.mine ? h('span', { class: 'boomtxt', style: { color: 'var(--yellow)', fontSize: '22px' } }, 'YOUR DEN') : null)),
-      h('dl', { class: 'facts' },
-        h('div', null, h('dt', null, 'SHARD'), h('dd', { style: { color: d.ore ? 'var(--pink)' : '' } }, d.ore ? shards(d.ore) : 'NONE')),
-        h('div', null, h('dt', null, 'IDLE'), h('dd', null, d.nap ? beatsAsTime(d.nap) : '—')),
-        h('div', null, h('dt', null, 'KING'), h('dd', { style: { color: open ? 'var(--green)' : 'var(--pink)' } }, kingWord)),
-        h('div', null, h('dt', null, 'GUARDS · PACK'), h('dd', null, f ? `${guards} · ${pack}` : '…'))),
-      !d.mine && me && f && !open ? h('p', { class: 'boomtxt', style: { fontSize: '20px', margin: '0 0 6px', color: reachers ? 'var(--green)' : 'var(--orange)' } }, reachers ? `${reachers} KIN CAN HIT KING` : 'NO KIN CAN HIT KING') : '',
-      h('div', { class: 'row', style: { marginTop: '6px' } },
-        h('a', { class: 'cbtn small', href: `#/den/${d.id}` }, glyph('eye', 18, '#0A0612'), 'PEEK'),
-        d.mine ? h('a', { class: 'cbtn small yellow', href: '#/den' }, glyph('den', 18, '#0A0612'), 'DEN') : prowlButton(d)));
-  }
-
-  function prowlButton(d: HuntDen) {
-    const me = empire.commander;
-    const there = me?.fleet?.status === 'away' && me.fleet.locationId === empire.players.get(d.id)?.planetId;
-    if (there) return h('a', { class: 'cbtn small pink', href: `#/prowl/${d.id}` }, glyph('pounce', 18, '#FFF8E7'), 'FIGHT');
-    // a full sky says so before the press, not after: another pack already hangs over that den
-    const full = me ? skyFull(empire.players.get(d.id)?.planet, me) : null;
-    if (full) return h('button', { type: 'button', class: 'cbtn small paper', 'aria-disabled': 'true', title: `${full} · ANOTHER PACK THERE`, onclick: () => toast(`${full} · ANOTHER PACK THERE · WAIT`, 'warn') }, glyph('wait', 18, '#0A0612'), `${full} · WAIT`);
-    return h('button', { type: 'button', class: 'cbtn small pink', onclick: () => prowl(d) }, glyph('prowl', 18, '#FFF8E7'), 'PROWL');
-  }
-
-  function prowl(d: HuntDen) {
-    if (goTimer) return;   // one prowl per press: a second click must not land on whatever slid under it
-    const me = empire.commander;
-    if (!me) { if (!wallet.active?.playerId) ctx.pact(); else toast('READING', 'warn'); return; }
-    if (!wallet.unlocked) { toast('PAW LOCKED', 'warn', 5000, { label: 'UNLOCK', run: () => ctx.pact() }); return; }
-    const f = empire.players.get(d.id);
-    const planetId = f?.planetId || roster.get(d.id)?.planetId;
-    if (!planetId) { toast('NO DEN', 'warn'); return; }
-    const king = wyrmOf(me);
-    if (!king || !alive(king)) { toast('NO KING', 'enemy'); return; }
-    if (!king.online) { toast('KING NAPS', 'enemy'); return; }
+    const clan = clanOf(d.clan);
+    const byline = d.name === fallbackName(d.id)
+      ? (d.mine ? 'YOUR DEN' : 'RIVAL DEN')
+      : (d.mine ? 'YOUR DEN ' : 'CHIEF ') + tag(d.id);
+    const ore = f?.ore ?? d.ore;
+    const fact = (icon: GlyphName, label: string, value: string, color = '') =>
+      h('div', null, h('dt', null, glyph(icon, 15), label), h('dd', { style: { color } }, value));
     const full = skyFull(f?.planet, me);
-    if (full) { toast(full, 'enemy'); return; }
-    goTimer = -1;   // held while the chief decides
-    void leaveDen(me).then((go) => { goTimer = 0; if (go) sendProwl(d, me, planetId); });
+    const ward = f?.planet?.planetAttributes?.planetaryShield;
+    const tip = !f ? 'SCOUTING…' : full ? full + ' · WAIT' : !f.ore ? 'NO SHARDS TO SNATCH'
+      : unknown ? 'KING UNKNOWN' : kingWord !== 'HOME' ? 'NO KING ON GUARD'
+      : !me ? 'KING ON GUARD' : reachers ? reachers + ' KIN CAN REACH KING' : 'KING OUT OF REACH';
+    const again = button('Scout another rival', 'dice', randomRival);
+    again.className = 'cbtn small cyan hunt-again';
+    again.disabled = surprise.disabled;
+    card.append(
+      h('div', { class: 'hunt-identity' },
+        button('Close', 'close', () => choose(null)),
+        h('div', { class: 'hunt-portrait', style: { '--flag': clan.color } },
+          kinIcon(1, 78, { enemy: !d.mine, crown: true, seedFrom: d.id, asleep: kingWord === 'NAP', building: kingWord === 'DOWN' ? .001 : null })),
+        h('div', { class: 'hunt-name' },
+          h('small', null, byline),
+          h('h2', { style: { fontSize: nameFit(d.name) }, title: d.name }, d.name),
+          h('span', { title: clan.name }, glyph('clan', 14, clan.color), clan.name))),
+      h('dl', { class: 'hunt-facts' },
+        fact('shard', 'SHARD', ore ? short(ore) : !f && partial ? '…' : 'NONE', ore ? '#FF8397' : ''),
+        fact('wait', 'IDLE', d.nap && home ? '~' + beatsAsTime(d.nap) : '—'),
+        fact('king', 'KING', kingWord, kingWord === 'HOME' ? 'var(--yellow)' : ''),
+        fact('guard', 'GUARDS', unknown ? '…' : String(guards)),
+        fact('pack', 'PACK', unknown ? '…' : String(pack.length))),
+      d.mine ? '' : h('p', { class: 'hunt-reach' }, tip,
+        ward != null ? h('span', { title: matchMedia('(hover: hover)').matches ? 'Ward slows the snatch' : null }, glyph('ward', 16), 'WARD ', ward) : null),
+      h('div', { class: 'hunt-actions' },
+        h('a', { class: 'cbtn small', href: '#/den/' + d.id }, glyph('eye', 18), 'PEEK'),
+        d.mine ? h('a', { class: 'cbtn small yellow', href: '#/den' }, glyph('den', 18), 'DEN') : matchup(d.id, f),
+        !d.mine && !again.disabled ? again : null));
+    if (pack.length) {
+      const types = new Map<number, number>();
+      for (const unit of pack) types.set(unit.typeId, (types.get(unit.typeId) || 0) + 1);
+      const current = cardEl.querySelector('details');
+      const open = current?.dataset.chief === d.id ? current.open : window.innerWidth >= 1150;
+      card.append(h('details', { class: 'hunt-pack', 'data-chief': d.id, open },
+        h('summary', null, home ? 'PACK' : 'PACK AWAY'),
+        h('ul', null, ...[...types].map(([id, count]) => h('li', null,
+          kinIcon(id, 52, { enemy: !d.mine, still: true, wide: true }), beastName(id), h('b', null, '×' + count))))));
+    }
   }
-  function sendProwl(d: HuntDen, me: PlayerState, planetId: string) {
-    try {
-      act.fleetMove(me, planetId);
-      audio.pop();
-      scene.fx.word('PROWL!', canvas.clientWidth / 2, canvas.clientHeight / 2, '#FFE53B', 70, '#FF2E88');
-      toast(`PROWL · ${d.name}`, 'player');
-      goTimer = window.setTimeout(() => { goTimer = 0; ctx.go(`#/prowl/${d.id}`); }, 900);
-    } catch (e) { toast((e as Error).message, 'enemy'); }
+
+  function paintMap(rows: HuntDen[]) {
+    const d = selected();
+    const local = scope || d?.clan || (rows.length && rows.every((r) => r.clan === rows[0].clan) ? rows[0].clan : null);
+    scene.selected = d?.id ?? null;
+    const chartRows = d && !rows.includes(d) ? [...rows, d] : rows;
+    scene.set(chartRows, clans, local);
+    back.hidden = !scope && !search.value && filter === 'all';
+    tools.hidden = !chartRows.length;
+    headline.hidden = !clans.size; headline.value = local || '';
+    stable(note, (box) => {
+      if (d && !d.mine) return;
+      if (!rows.length) return;
+      if (!local) box.append(glyph('sun', 19, 'var(--yellow)'), 'Pick a sun to see its dens');
+      else box.append(glyph('den', 18, '#65E8FD'), 'Den', glyph('shard', 18, '#FF5977'), 'Shard',
+        rows.length > 18 ? ' · Tap numbers to zoom' : '');
+    });
+    stable(signal, (box) => {
+      box.hidden = !!chartRows.length;
+      if (!box.hidden) box.append(glyph('hunt', 72), h('strong', null, !loaded || (partial && !failed) ? 'SCOUTING…' : failed && (partial || !dens.size) ? 'SCENT LOST' : 'NO DENS'),
+        failed && !dens.size ? h('button', { type: 'button', class: 'cbtn small yellow', onclick: () => void load() }, 'RETRY') : '');
+    });
   }
 
   function paint() {
-    scene.filter = (d) => pass(d);
-    keepFocus(el, () => { paintSeg(); paintList(); stable(cardEl, (b) => paintCard(b)); });
+    const q = search.value.trim().toUpperCase();
+    const rows = [...dens.values()].filter((d) => (!scope || d.clan === scope) &&
+      (!q || d.name.includes(q) || clanOf(d.clan).name.includes(q) || d.id === q || tag(d.id) === q) &&
+      (filter === 'rich' ? d.ore > 0 : filter === 'nap' ? d.nap > 600 : true));
+    paintMap(rows);
+    // Network changes must not move a row under a pointer or keyboard focus.
+    const hold = freeze || list.contains(document.activeElement);
+    const rank = hold && order.length ? new Map(order.map((d, i) => [d.id, i])) : null;
+    order = rows.sort((a, b) => rank ? (rank.get(a.id) ?? Infinity) - (rank.get(b.id) ?? Infinity) :
+      Number(b.mine) - Number(a.mine) || b.ore - a.ore || b.nap - a.nap);
+    page = Math.max(0, Math.min(page, Math.ceil(order.length / PAGE) - 1));
+    count.setAttribute('aria-busy', String(!loaded || partial));
+    count.textContent = loaded && dens.size ? order.length.toLocaleString('en-US') + (partial ? '+ DENS' : order.length === 1 ? ' DEN' : ' DENS') : '';
+    surprise.disabled = !order.some((d) => !d.mine && d.id !== sel);
+    keepFocus(el, () => { stable(seg, paintFilters); repaintPage(); stable(cardEl, paintCard); });
   }
 
-  search.addEventListener('input', () => paint());
-  // Enter takes the first chief the search shows
-  search.addEventListener('keydown', (e) => { if (e.key !== 'Enter') return; const first = scene.dens.filter((d) => pass(d) && !d.mine).sort((a, b) => b.ore - a.ore)[0]; if (first) { e.preventDefault(); choose(first.id); } });
-  const resize = () => scene.setInset({ l: 350, r: cardEl.hidden ? 0 : 370 });
-  const timer = setInterval(resize, 500);
-  // idle times need the chain's height: fill them in once the heartbeat arrives
-  let tookAt = 0;
-  const offBeat = live.onBlock(() => { if (roster.roster && (!tookAt || Date.now() - tookAt > 60_000)) { tookAt = Date.now(); take(roster.roster); } });
-  const onEsc = (e: KeyboardEvent) => { if (e.key === 'Escape' && sel && !document.querySelector('.veil')) { e.preventDefault(); choose(null); } };
+  // Keep the list above the on-screen keyboard until a rival is picked or the sheet is closed.
+  search.addEventListener('focus', () => { if (expand.offsetWidth) expandRoster(true); });
+  search.addEventListener('input', reset);
+  search.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    const first = order[0];
+    if (first) { e.preventDefault(); choose(first.id); }
+  });
+  const onEsc = (e: KeyboardEvent) => {
+    if (e.key !== 'Escape' || document.querySelector('.veil') || e.defaultPrevented) return;
+    if (sel) choose(null);
+    else if (el.classList.contains('expanded')) expandRoster(false);
+    else if (scope || search.value || filter !== 'all') switchClan(null);
+    else scene.frame();
+    e.preventDefault();
+  };
   document.addEventListener('keydown', onEsc);
-  const offs = [() => document.removeEventListener('keydown', onEsc), offBeat, roster.onChange(take), empire.onChange(() => { if (sel) stable(cardEl, (b) => paintCard(b)); }), wallet.onChange(paint)];
-  paint();
+  // Recompute idle estimates with the current beat. If no live patch feed is
+  // available, also refresh the data, instead of repeatedly aging a stale copy.
+  const refresh = () => {
+    const r = roster.roster;
+    if (document.hidden || !r) return;
+    if (Date.now() - lastIdleCheck >= 60_000) take(r);
+    const maxAge = grass.state === 'live' ? 5 * 60_000 : 60_000;
+    if (Date.now() - r.at >= maxAge) void load();
+  };
+  const timer = window.setInterval(refresh, 15_000);
+  document.addEventListener('visibilitychange', refresh);
+  const offBeat = live.onBlock(() => { offBeat(); if (!document.hidden && roster.roster) take(roster.roster); });
+  const offs = [offBeat, live.onReconnect(() => { if (!document.hidden) void load(true); }), roster.onChange(take),
+    empire.onChange(() => {
+      let changed = readNames();
+      const d = selected();
+      const f = d && empire.players.get(d.id);
+      if (d && f) {
+        roster.observe(d.id, f.ore, f.lastAction);
+        const nap = idle(roster.get(d.id)?.lastAction ?? 0, d.mine, f);
+        if (d !== selected()) return; // observe already repainted the roster
+        changed ||= (d.nap > 600) !== (nap > 600) || (d.nap > 600 && beatsAsTime(d.nap) !== beatsAsTime(nap));
+        d.nap = nap;
+      }
+      if (changed) paint(); else if (d) stable(cardEl, paintCard);
+    }),
+    wallet.onChange(() => { if (roster.roster) take(roster.roster); })];
+  void guilds().then((g) => {
+    published = new Map(g.map((x) => [x.id, x]));
+    if (roster.roster) take(roster.roster);
+  }).catch(() => { /* use the clan's local name */ });
+  if (!loaded) paint();
   void load();
 
   return {
     el, title: 'HUNT',
-    leave: () => { gone = true; clearTimeout(goTimer); clearInterval(timer); offs.forEach((f) => f()); scout(null); stage.dispose(); },
+    leave: () => {
+      gone = true; clearInterval(timer); clearTimeout(retry);
+      document.removeEventListener('visibilitychange', refresh);
+      document.removeEventListener('keydown', onEsc);
+      offs.forEach((f) => f()); scout(null); stage.dispose();
+    },
   };
 }

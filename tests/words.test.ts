@@ -1,7 +1,7 @@
 /* Furrency's words: every beast and totem has its own name, refusals become short signs (never
  * sentences), the old world's words for a clan never show, and the small number formats hold. */
 import { STRUCT_TYPES } from '../src/data/catalogue';
-import { BEASTS, beastName, clanName, fmtSeconds, pace, speak, tag, reachOf, REALMS } from '../src/lore';
+import { BEASTS, beastName, clanName, fmtSeconds, pace, speak, tag, reachOf, REALMS, worldLabel } from '../src/lore';
 import { nameProblem } from '../src/game/names';
 import { humanError } from '../src/wallet/tx';
 import { ok, done } from './check';
@@ -48,6 +48,10 @@ ok(speak('Error: out of range for ambit') === 'NO REACH', 'raw errors become sig
 
 ok(clanName('0-9', 'Orbital Hydro Guild') === 'ORBITAL HYDRO CLAN', 'guild becomes clan');
 ok(!/GUILD|COVEN|CORP/.test(clanName('0-3', 'Night Corp')), 'old words never show');
+ok(clanName('0-9', 'Structs Guild') === 'KIN CLAN', 'published names follow the vocabulary');
+ok(worldLabel('Structs and STRUCTS') === 'KIN and KIN', 'every appearance in a remote label is translated');
+ok(worldLabel('Aster_Fang') === 'Aster_Fang' && worldLabel(undefined) === '', 'ordinary and missing names keep their display meaning');
+ok(!/structs/i.test(speak('STRUCTS · OLD DEED')), 'a legacy deed cannot expose network branding in an alert');
 ok(clanName('') === 'WILD', 'no clan is WILD');
 
 ok(fmtSeconds(2) === '5S' && fmtSeconds(90) === '2M' && fmtSeconds(7200) === '2H', 'time words');
@@ -79,4 +83,6 @@ for (const [n, want] of [
   ok(typeOf(1).type === name1 && !changed.some((c) => c.endsWith('.type')), 'a kin keeps its own name');
   ok(!changed.includes('2.buildDifficulty'), 'a number too big to hold exactly is left alone');
 }
+ok(tag('charging 1/2') === 'PULSE 1/2' && tag('behind another action') === 'QUEUED', 'waiting on pulse or a previous action is not a refusal');
+ok(tag('previous action landing') === 'LAST MOVE LANDING' && tag('next bell') === 'NEXT BEAT' && tag('signing') === 'SIGNING', 'in-flight action labels');
 done('words');

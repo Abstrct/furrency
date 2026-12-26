@@ -143,10 +143,15 @@ export const skyHolds = (cap: number) => (cap <= 1 ? 'SKY FULL' : `SKY FULL · $
 export const CLAN_NAMES: Record<string, string> = { '0-1': 'FIRST PAW', '0-2': 'GOLD MIRE', '0-3': 'LAMP WATCH', '0-4': 'CRAB CLAW', '0-5': 'BETA SPIRE' };
 export const CLAN_COLORS = ['#FFE53B', '#22E4FF', '#FF2E88', '#7CFF6B', '#FF7A1A', '#B89BFF', '#3D8BFF', '#FF9EC4'];
 export function covenColor(id: string) { const n = Number(id.split('-')[1] || 0); return CLAN_COLORS[(n - 1 + CLAN_COLORS.length) % CLAN_COLORS.length]; }
+// Remote names and tags are untrusted copy. Only change the label used for display,
+// never a stored name, protocol field, signing request or address.
+export function worldLabel(text: string | undefined) {
+  return (text || '').replace(/structs/gi, 'KIN');
+}
 export function covenName(id: string, published?: string) {
   if (!id) return 'WILD';
   // a clan's own name, minus the old world's words for a clan
-  const n = (published || CLAN_NAMES[id] || `CLAN ${id.split('-')[1] || id}`).toUpperCase().replace(/\b(GUILD|COVEN|CORP|CORPORATION)\b/g, 'CLAN').replace(/\s+/g, ' ').trim();
+  const n = (worldLabel(published) || CLAN_NAMES[id] || `CLAN ${id.split('-')[1] || id}`).toUpperCase().replace(/\b(GUILD|COVEN|CORP|CORPORATION)\b/g, 'CLAN').replace(/\s+/g, ' ').trim();
   return n || `CLAN ${id.split('-')[1] || id}`;
 }
 export const clanColor = covenColor;
@@ -161,6 +166,11 @@ const STATE_WORD: Record<string, string> = {
   solved_today: 'DONE TODAY', occupied: 'BUSY', stale: 'TOO LATE',
 };
 const TAGS: [RegExp, string | ((...m: string[]) => string)][] = [
+  [/^charging (\d+\/\d+)$/i, (_m, pulse) => 'PULSE ' + pulse],
+  [/^behind another action$/i, 'QUEUED'],
+  [/^previous action landing$/i, 'LAST MOVE LANDING'],
+  [/^next bell$/i, 'NEXT BEAT'],
+  [/^signing$/i, 'SIGNING'],
   [/queue_full/i, 'SKY FULL'],
   [/not_first_in_queue/i, 'WAIT TURN'],
   [/raid_clock_unset/i, 'NOT YET'],
@@ -223,6 +233,7 @@ export function tag(text: string | null | undefined): string {
 /** Deed labels are already in Furrency words; anything else becomes a short sign. */
 export function speak(text: string): string {
   if (!text) return text;
+  if (/structs/i.test(text)) return tag(text);
   return /^[A-Z0-9α ·+\-−×!?.:’'#/%,_→]+$/.test(text) ? text : tag(text);
 }
 export const retell = (label: string) => label;
