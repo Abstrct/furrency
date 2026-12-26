@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { Cavern } from '../src/game/arcade.ts';
 import { launchChrome, sleep } from './lib/cdp.mjs';
 const app = process.argv[2] || 'http://127.0.0.1:5193/';
-const browser=await launchChrome({gpu:true});
+// DevTools URL blocking alone may still allow WebSocket handshakes.
+const browser=await launchChrome({gpu:true,extraArgs:['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost','--disable-background-networking']});
 let page;
 try {
   for(const [width,height] of [[1360,850],[390,844],[568,320],[320,568]]) {
@@ -45,6 +46,11 @@ try {
       assert(g.step(delta));
     }
     await wait('.ac-share'); await snap('finish');
+    const haul=g.breakdown();
+    assert.deepEqual(await p.eval('Array.from(document.querySelectorAll(".ac-split strong"),el=>Number(el.textContent))'),[haul.loot,haul.bottom,haul.reserve]);
+    await tap('.ac-haul summary');
+    assert.equal(await p.eval('document.querySelectorAll(".ac-haul li").length'),haul.items.length);
+    await snap('haul');await tap('.ac-haul summary');
     await tap('.ac-share');
     const url=await p.eval('window.challenge');
     assert.equal(url,app+'#/arcade/mole.'+g.seed+'.'+g.path);
@@ -62,12 +68,41 @@ try {
     assert.equal(await p.eval('location.href'),url);
     await p.goto(url);await sleep(1200);await wait('.ac-info b');
     assert((await p.eval('document.querySelector(".ac-info b").innerText')).includes(g.points+' points'));
-    await tap('.ac-start',360);await snap('challenge');
-    await tap('.ac-hud button');await tap('.ac-back',450);
+    await tap('.ac-study');await wait('.ac-route[open]');await snap('route');
+    assert.equal(await p.eval('document.querySelectorAll(".ac-stamps button").length'),36);
+    await tap('.ac-stamps button:first-child');
+    if(mobile)await tap('.ac-stamps button:last-child');
+    else await p.key('End');
+    assert.equal(await p.eval('document.querySelector(".ac-strip .chosen").matches(":nth-child('+(g.position+1)+')")'),true);
+    assert.match(await p.eval('document.querySelector(".ac-where").innerText'),/Layer 36 .*bonus/s);
+    await snap('last');
+    await p.key('Escape');await wait('.ac-route:not([open])');
+    assert.equal(await p.eval('location.href'),url);
+    await tap('.ac-study');await tap('.ac-race',360);await snap('challenge');
+    const low = new Cavern(g.seed);
+    while(!low.ended) {
+      const cost=['stone','clay','gold','ruby','fossil','air'];
+      const next=[-1,0,1].map(dx=>low.preview(dx)).filter(Boolean).sort((a,b)=>cost.indexOf(a.kind)-cost.indexOf(b.kind))[0];
+      const selector='.ac-controls button:nth-child('+(next.delta+2)+')';
+      const label=await p.eval('document.querySelector("'+selector+'").innerText');
+      assert(label.toLowerCase().includes(next.endsRun?'ends run':next.air+' air left'));
+      if(next.endsRun)await snap('warning');
+      await tap(selector,30);
+      assert(low.step(next.delta));
+    }
+    assert(low.points<g.points);
+    await tap('.ac-info a[href="#/arcade/mole"]',450);
+    await tap('.ac-info a[href="#/arcade/mole.last"]',450);
+    await tap('.ac-share');
+    assert.equal(await p.eval('window.challenge'),app+'#/arcade/mole.'+low.seed+'.'+low.path);
+    assert.equal(await p.eval('localStorage.getItem("furrency.daily.mole.v1")'),'mole.'+g.seed+'.'+g.path);
+    await snap('recent');await tap('.ac-back',450);
     await tap('.ac-img2',450);await tap('.ac-start',360);await snap('stack');
     await tap('.ac-controls button',360);
     const status=await p.eval('Array.from(document.querySelectorAll(".ac-hud b"),b=>b.textContent)');
     assert(status[1]==='2/12'||status[2]==='2',status.join(','));
+    assert.match(await p.eval('document.querySelector(".ac-hint").innerText'),/Early|Late|Perfect!/);
+    await snap('timing');
     await p.key('Escape'); await wait('.ac-card:not([hidden])');await tap('.ac-back',440);
     assert.equal(p.exceptions.length,0);
     assert.equal(p.console.filter(c=>c.text.includes('[stage]')).length,0);

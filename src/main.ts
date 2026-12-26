@@ -173,7 +173,7 @@ async function boot() {
   void clan.ready();
   window.addEventListener('hashchange', route);
   // Start the screen immediately. The title art and type load independently.
-  void document.fonts?.load('20px "Signs"');
+  void document.fonts?.load('20px "Signs"').catch(() => { /* System fonts work offline. */ });
   await route();
   const b = document.getElementById('boot');
   b?.classList.add('gone');

@@ -129,6 +129,11 @@
 .tactic-kin b { font:20px/1 var(--title); }
 .tactic-kin small, .tactic-stats small { display:block; font:900 11px/1.2 var(--ui); letter-spacing:.03em; color:#d0d3ef; }
 .tactic-block { display:flex; align-items:center; gap:3px; justify-content:center; color:#e1baff; font:16px/1 var(--boom); }
+.tactic-block.safe { color:var(--green); }
+.tactic-practice { display:flex; min-height:40px; align-items:center; justify-content:center; gap:4px; color:var(--cyan); font:18px/1 var(--boom); }
+@media (max-width:370px) {
+  .prowl-brief .cbtn { font-size:17px; padding:6px; gap:4px; }
+}
 .tactic-stats { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); border-radius:6px; background:#0d102caa; padding:7px 0; }
 .tactic-stats b { font:21px/1 var(--title); }
 .tactic-stats span:nth-child(2) b { color:var(--cyan); }
@@ -153,4 +158,30 @@
   .tactic-kin b { font-size:15px; }
   .tactic-kin small { font-size:9px; }
   .tactic-kin canvas { width:29px !important; height:29px !important; }
+}
+.raid-hint.caution { color:#ffe19d; background:#301a31; box-shadow:inset 0 0 0 1px #e48353; }
+/* Stack controls beside the arena on a short phone. With the full dock
+ * underneath, each of the four lanes can shrink to less than a fingertip. */
+@media (orientation:landscape) and (max-height:440px) and (min-width:530px) {
+  .prowl-view:not(:has(.raid-banner)) { --dock:clamp(238px,40%,345px); background:#171330; }
+  .prowl-view:not(:has(.raid-banner)) .stage { width:calc(100% - var(--dock)); }
+  .prowl-view:not(:has(.raid-banner)) .warbar {
+    left:calc((100% - var(--dock))/2); max-width:calc(100% - var(--dock) - 4px); gap:3px;
+  }
+  .prowl-view .warbar .chip { font-size:13px!important; }
+  .prowl-view .warbar button { font-size:15px; }
+  .prowl-view:not(:has(.raid-banner)) .strike {
+    top:0; bottom:0; left:auto; right:0; transform:none; width:var(--dock); overflow-y:auto;
+    padding:5px 6px 10px; flex-flow:column nowrap; gap:6px; justify-content:safe center;
+    background:radial-gradient(ellipse at top,#302b59,#13112f); border-left:2px solid #070922;
+  }
+  .prowl-view .strike > * { flex-shrink:0; }
+  .prowl-view .strike .row { flex-wrap:nowrap; }
+  .prowl-view .strike .chip { font-size:11px!important; white-space:normal; }
+  .prowl-view .odds span { font-size:14px; padding:1px 4px; }
+  .prowl-view .verdict { font-size:16px; padding-inline:5px; }
+  .prowl-view .raid-hint { font-size:12px; }
+  .prowl-view .prowl-actions .big { font-size:18px; gap:4px; }
+  .prowl-view .prowl-actions button:not(.big) { padding-inline:4px; gap:3px; font-size:15px; }
+  .prowl-view .prowl-actions .cost { padding-inline:3px; }
 }

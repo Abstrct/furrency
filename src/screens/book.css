@@ -8,11 +8,11 @@
 }
 .book-spread {
   --shelf: clamp(270px, 32cqw, 328px);
-  --print: min(690px, max(340px, calc(78.125cqh - 78px)), calc(95cqw - var(--shelf) - 36px));
+  --print: min(690px, max(300px, calc(78.125cqh - 88px)), calc(95cqw - var(--shelf) - 36px));
   display: grid; gap: 16px clamp(24px, 4cqw, 68px);
   grid-template-columns: var(--shelf) var(--print); grid-template-rows: auto minmax(0, 1fr);
   align-content: center; justify-content: center;
-  min-height: 520px; height: 100%; padding: 18px 10px;
+  min-height: 500px; height: 100%; padding: 18px 10px;
 }
 .book-nav { align-self: end; display: flex; justify-content: space-between; align-items: center; }
 .book-nav h1 {
@@ -20,11 +20,11 @@
   letter-spacing: .04em; transform: rotate(-4deg); paint-order: stroke fill;
   -webkit-text-stroke: .14em var(--ink); text-shadow: 2px 3px var(--ink), 3px 6px #e33771;
 }
-.book-nav a, .book-shelf p a {
+.book-nav a, .book-empty a {
   display: inline-flex; align-items: center; gap: 4px; color: var(--cyan); text-decoration: none;
   font: 18px/1 var(--boom); letter-spacing: .03em; min-height: 44px;
 }
-.book-nav a:hover, .book-shelf p a:hover { color: var(--paper); }
+.book-nav a:hover, .book-empty a:hover { color: var(--paper); }
 .book-pane {
   grid-row: 1 / 3; grid-column: 2; display: flex; flex-direction: column;
   justify-content: safe center; align-items: center; gap: 14px; min-width: 0;
@@ -52,15 +52,15 @@
   border-radius: 8px; background: #312960; color: #e5dfff; font-size: 17px;
 }
 .book-shelf p { margin: 12px 4px 0; font: 750 14px/1.45 var(--ui); color: #c3bfea; }
-.book-shelf p a { min-height: 30px; vertical-align: middle; white-space: nowrap; }
+.book-empty a { min-height: 44px; vertical-align: middle; white-space: nowrap; }
 .book-list { display: flex; flex-direction: column; padding: 3px; gap: 9px; overflow-y: auto; scrollbar-width: thin; }
 .book-spine {
   display: grid; grid-template-columns: 53px minmax(0, 1fr) 16px; gap: 12px; align-items: center;
-  position: relative; padding: 8px; text-align: left; border-radius: 10px; min-height: 73px;
+  position: relative; padding: 8px; text-align: left; border-radius: 10px; flex: none; min-height: 73px;
   background: #28234c; border: 2px solid transparent; transition: background .15s;
 }
 .book-spine .gl { color: var(--spine); }
-.book-spine small, .book-spine strong { display: block; text-transform: uppercase; white-space: nowrap; }
+.book-spine small, .book-spine strong { display: block; text-transform: uppercase; overflow-wrap: anywhere; }
 .book-spine small { color: var(--spine); font: 950 11px/1 var(--ui); letter-spacing: .06em; }
 .book-spine strong { margin-top: 4px; font: 22px/1 var(--title); }
 .book-sticker {
@@ -74,9 +74,9 @@
 .book-spine:focus-visible { outline: 2px solid var(--cyan); outline-offset: 1px; box-shadow: none !important; }
 .book-actions, .book-step, .book-zoom-top, .book-zoom-step { display: flex; align-items: center; justify-content: center; gap: 8px; }
 .book-actions { flex-wrap: wrap; padding-top: 4px; }
-.book-actions .cbtn.small { padding-inline: 10px; min-height: 42px; font-size: 18px; gap: 5px; }
+.book-actions .cbtn.small { padding-inline: 10px; min-height: 44px; font-size: 18px; gap: 5px; }
 .book-arrow {
-  width: 42px; height: 42px; border-radius: 10px; flex: none;
+  width: 44px; height: 44px; border-radius: 10px; flex: none;
   border: 2px solid #64579b; background: #29234e; display: grid; place-items: center; padding: 0;
 }
 .book-arrow:disabled { opacity: .5; cursor: default; }
@@ -92,71 +92,157 @@
 .book-zoom canvas { display: block; margin: auto; width: auto; height: auto; max-width: 100%; max-height: 58dvh; touch-action: pan-y pinch-zoom; }
 .book-zoom p { margin: 16px auto; text-align: center; font: 850 clamp(17px, 2.1vw, 24px)/1.25 var(--ui); }
 .book-zoom-step { gap: 16px; }
-@container comic (max-height: 595px) and (min-width: 721px) {
-  .book-spread { padding-block: 9px; gap: 10px 25px; }
-  .book-shelf { padding: 11px; }
-  .book-shelf p { font-size: 13px; }
-}
-@container comic (max-width: 720px) {
-  .book-spread {
-    display: flex; flex-direction: column; align-items: center; min-height: 100%; height: auto;
-    justify-content: start; padding: 7px 12px 25px; gap: 13px;
-  }
-  .book-spread > * { width: min(100%, max(345px, 63cqh)); align-self: center; }
-  .book-nav h1 { font-size: 36px; }
-  .book-page { width: calc(100% - 10px); margin-right: 5px; }
-  .book-shelf { max-height: none; }
-  .book-list { overflow-y: visible; }
-  .book-actions { gap: 6px; }
-  .book-actions .cbtn.small { padding-inline: 6px; font-size: 17px; }
-  .book-step { gap: 5px; }
-  .book-counter { font-size: 16px; }
-}
-@container comic (max-width: 390px) {
-  .book-actions .cbtn svg { display: none; }
-  .book-actions .cbtn.small { font-size: 16px; }
-}
 
+.book-open { display: none; }
 .book-shelf { container: shelf / inline-size; }
-@container shelf (max-width: 250px) {
-  .book-spine { gap: 7px; }
-  .book-spine strong { font-size: 19px; }
-}
+.book-shelf > *:not(.book-list) { flex: none; }
+.book-list { min-height: 0; flex: 1 1 auto; overscroll-behavior: contain; }
 .book-pane { container: page / inline-size; }
-@container page (max-width: 445px) {
+.book-tabs { display: flex; padding: 3px; background: #090829; border-radius: 12px; gap: 2px; }
+.book-tabs button, .book-open, .book-empty button {
+  align-items: center; justify-content: center; gap: 4px; min-height: 44px; border: none;
+  background: transparent; color: #c9c9ff; border-radius: 9px; font: 19px/1 var(--boom);
+  letter-spacing: .02em; text-transform: uppercase; padding-inline: 5px;
+}
+.book-tabs button { display: flex; flex: 1; }
+.book-tabs button:hover, .book-open:hover, .book-empty button:hover { color: white; background: #413873; }
+.book-tabs button[aria-pressed=true] { background: var(--yellow); color: var(--ink); }
+.book-search {
+  min-width: 0; min-height: 44px; width: 100%; margin: 9px 0; padding: 4px 11px;
+  font: 750 16px/1.2 var(--ui); color: var(--paper); background: #211e47;
+  border: 1px solid #706899; border-radius: 10px;
+}
+.book-search::placeholder { color: #cbc9e8; }
+.book-search:focus-visible { outline: 2px solid var(--cyan); box-shadow: none !important; }
+.book-spine small { line-height: 1.12; }
+.book-pager { justify-content: space-between; margin-top: 7px; font: 19px var(--title); }
+.book-pager .book-arrow { border: 1px solid #776fa1; }
+.book-empty { display: grid; justify-items: center; text-align: center; margin-block: 4px; }
+.book-empty p { margin-block: 6px; }
+.book-empty button { display: flex; color: var(--cyan); }
+.book-favors {
+  border-top: 1px dashed #635e96; padding: 10px 5px 0; color: var(--yellow);
+  font: 20px/1 var(--boom); letter-spacing: .03em; text-transform: uppercase;
+  display: flex; align-items: center; gap: 10px; text-decoration: none; margin-top: 10px;
+}
+.book-favors span { flex: 1; }
+.book-favors b { display: block; color: #d2d0f5; margin-top: 4px; font: 800 13px/1 var(--ui); letter-spacing: 0; text-transform: none; }
+.book-favors:hover { color: var(--paper); }
+.book-shelf[data-collection=raids] .book-favors { display: none; }
+.book-actions { flex-wrap: nowrap; width: 100%; }
+.book-counter { font-variant-numeric: tabular-nums; }
+.book-actions .book-arrow:disabled { opacity: .42; }
+.book-actions [aria-label="Share PNG"] { min-width: 44px; }
+.book-message { text-align: center; }
+
+@container shelf (width < 263px) {
+  .book-spine { gap: 8px; grid-template-columns: 46px minmax(0, 1fr) 15px; }
+  .book-spine strong { font-size: 19px; }
+  .book-sticker { width: 46px; height: 46px; }
+  .book-tabs button { font-size: 17px; }
+}
+@container page (width < 445px) {
   .book-actions { gap: 5px; }
   .book-actions .cbtn.small { padding-inline: 6px; font-size: 17px; }
   .book-step { gap: 4px; }
   .book-counter { font-size: 16px; }
 }
-@container page (max-width: 375px) {
-  .book-actions .cbtn svg { display: none; }
+@container page (width < 390px) {
   .book-actions .cbtn.small { font-size: 16px; }
+  .book-actions .cbtn.cyan svg, .book-actions .cbtn.pink span { display: none; }
 }
-@container page (max-width: 335px) {
-  .book-actions { gap: 3px; }
+@container page (width < 335px) {
+  .book-actions { gap: 4px; }
   .book-actions .cbtn.small { padding-inline: 4px; font-size: 15px; }
-  .book-counter { font-size: 14px; }
+  .book-actions .cbtn.yellow span { display: none; }
+  .book-counter { font-size: 14px; max-width: 61px; white-space: normal; text-align: center; text-wrap: balance; }
   .book-step { gap: 2px; }
-  .book-actions .book-arrow { width: 37px; }
 }
-/* Keep the whole issue and the large-print control reachable in phone landscape. */
-@container comic (min-width: 631px) and (max-height: 510px) {
+
+/* A compact shelf takes the same space as a page. A long shelf never
+   pushes the reader controls off screen, and the search stays reachable. */
+@container comic (width <= 720px) or (height <= 520px) {
   .book-spread {
-    display:grid; grid-template-columns: minmax(300px, 385px) min(40cqw, calc(78cqh - 20px));
-    grid-template-rows: 44px minmax(0,1fr) auto; gap: 8px 18px; height: 100%; min-height: 250px;
-    padding: 6px 16px;
+    display: flex; flex-direction: column; align-items: center;
+    min-height: 302px; padding: 5px 9px 10px; gap: 8px;
   }
+  .book-spread > * { width: min(100%, max(365px, 72cqh)); align-self: center; }
+  .book-nav { flex: none; }
+  .book-nav h1 { font-size: 35px; }
+  .book-nav .book-chief { display: none; }
+  .book-open { display: flex; color: var(--cyan); }
+  .book-pane { flex: 1; min-height: 0; gap: 11px; }
+  .book-page { width: min(calc(100% - 12px), 78.125cqh - 104px); margin-right: 5px; }
+  .book-shelf { display: none; }
+  .browse .book-shelf { display: flex; flex: 1; padding: 10px; max-height: 100%; }
+  .browse .book-pane { display: none; }
+  .book-shelf h2 { margin-bottom: 7px; }
+  .book-search { margin-block: 6px; }
+  .book-pager { margin-top: 4px; }
+  .book-favors { margin-top: 5px; padding-top: 5px; }
+}
+@container comic (height < 600px) {
+  .book-hint { display: none; }
+  .book-spine { min-height: 58px; padding: 5px; gap: 8px; grid-template-columns: 43px minmax(0, 1fr) 15px; }
+  .book-spine strong { font-size: 18px; }
+  .book-sticker { width: 43px; height: 43px; }
+  .book-list { gap: 6px; }
+}
+@container comic (width >= 450px) and (height <= 488px) {
+  .book-spread {
+    display: grid; grid-template-columns: minmax(260px, 359px) min(40cqw, 78cqh - 23px);
+    grid-template-rows: minmax(0, 1fr) 60px minmax(0, 1fr); gap: 10px 15px;
+    height: 100%; min-height: 245px; padding: 8px 10px;
+  }
+  .book-nav { grid-column: 1; grid-row: 1; align-self: end; }
   .book-spread > .book-pane { display: contents; }
-  .book-nav, .book-shelf { width: 100%; }
-  .book-shelf { padding: 8px; max-height: 100%; }
-  .book-shelf h2, .book-shelf p { display: none; }
-  .book-list { overflow-y: auto; }
-  .book-page { grid-column: 2; grid-row: 1 / 4; align-self: center; width: 100%; }
-  .book-actions { grid-row: 3; gap: 5px; }
+  .book-page { grid-column: 2; grid-row: 1 / 4; align-self: center; width: 100%; margin: 0; }
+  .book-actions { grid-column: 1; grid-row: 2; gap: 5px; }
   .book-actions .cbtn.small { font-size: 16px; padding-inline: 5px; }
-  .book-actions .cbtn svg { display: none; }
+  .book-actions .cbtn.cyan svg, .book-actions .cbtn.pink span { display: none; }
   .book-actions .book-step { gap: 3px; }
   .book-counter { font-size: 16px; }
-  .book-message { font-size: 11px; }
+  .book-message { grid-column: 1; grid-row: 3; align-self: start; font-size: 13px; }
+  .browse .book-spread { display: flex; gap: 5px; align-items: center; }
+  .browse .book-spread > * { width: min(100%, 740px); }
+  .browse .book-spread .book-pane { display: none; }
+  .browse .book-shelf {
+    display: grid; grid-template-columns: min(42%, 270px) minmax(0, 1fr);
+    grid-template-rows: 48px 52px minmax(0, 1fr) 44px;
+    gap: 0 9px; padding: 5px;
+  }
+  .book-shelf h2 { display: none; }
+  .book-shelf .book-list { grid-column: 2; grid-row: 1 / 5; }
+  .book-pager { grid-column: 1; grid-row: 4; margin: 0; }
+  .book-shelf[data-collection=raids] .book-pager { grid-row: 3 / 5; }
+  .book-favors { grid-column: 1; grid-row: 3; margin: 0; padding: 0 2px; border: none; }
+  .book-favors b { font-size: 11px; }
+}
+@container comic (width < 580px) and (height <= 488px) {
+  .book-tabs button svg { display: none; }
+  .book-search { padding-inline: 5px; }
+}
+@container comic (450px <= width < 640px) and (height <= 488px) {
+  .book-spread { grid-template-rows: minmax(0, 1fr) 109px minmax(0, 1fr); }
+  .book-actions { flex-wrap: wrap; gap: 9px; }
+  .book-actions .book-step { width: 100%; gap: 10px; }
+  .book-actions .cbtn.small { min-width: 60px; }
+  .book-actions .cbtn.pink span { display: inline; }
+  .book-actions .cbtn.pink svg { display: none; }
+}
+
+/* A two-column reader keeps the picture, caption and controls together
+   when the phone is on its side. */
+@media (max-height: 490px) and (min-width: 490px) {
+  .book-zoom[open] {
+    display: grid; grid-template-columns: minmax(0, 1fr) clamp(205px, 37vw, 326px);
+    grid-template-rows: 44px minmax(0, 1fr) 48px; gap: 7px 11px;
+    height: 95dvh; width: min(97vw, 1000px); padding: 10px;
+  }
+  .book-zoom canvas { grid-column: 1; grid-row: 1 / 4; max-height: calc(95dvh - 28px); }
+  .book-zoom-top { grid-column: 2; margin: 0; }
+  .book-zoom-top b { font-size: 20px; }
+  .book-zoom p { grid-column: 2; align-self: center; margin: 0; }
+  .book-zoom-step { grid-column: 2; gap: 6px; }
+  .book-zoom-step .cbtn { font-size: 17px; padding-inline: 4px; }
 }

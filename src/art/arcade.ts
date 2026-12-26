@@ -1,5 +1,6 @@
-import { AIR, BLOCKS, DEPTH, FOOD, WIDTH, type Block, type Cavern, type Lunch } from '../game/arcade';
-import { INK, letter } from './ink';
+import { AIR, DEPTH, FOOD, LANDING_FACTOR, PERFECT_WINDOW, WIDTH, type Block, type Cavern, type Lunch } from '../game/arcade';
+import { INK, letter, ctx2d } from './ink';
+import { drawGlyph } from '../ui/glyphs';
 import { drawKin } from './totem';
 import { layer, type Hit } from './stage';
 
@@ -35,14 +36,33 @@ function block(c:C, b:Block) {
     c.lineCap='round'; c.lineWidth=17; c.strokeStyle=INK; c.stroke();
     c.lineWidth=10; c.strokeStyle='#ffe5ba'; c.stroke();
     oval(c,24,-20,8,8,'white');
+  } else if (b==='gold') {
+    // Three stacked ingots keep gold distinct from the ruby in grayscale.
+    for (const [x,y] of [[-20,12],[20,12],[0,-13]]) {
+      c.beginPath(); c.moveTo(x-17,y+12); c.lineTo(x-11,y-12);
+      c.lineTo(x+11,y-12); c.lineTo(x+17,y+12); c.closePath();
+      c.fillStyle='#ffb009'; c.fill(); c.strokeStyle=INK; c.lineWidth=5; c.lineJoin='round'; c.stroke();
+      box(c,x-10,y-8,20,7,3,'#fff8a0'); box(c,x-13,y+5,26,4,2,'#ea6606');
+    }
+    drawGlyph(c,'star',26,-20,23,'#fff8aa',3);
   } else {
-    const pink=b==='ruby';
-    const shades=pink?['#ffe9ff','#ff77c3','#ae0053','#ff2286']:['#fffaae','#ffe352','#ea6606','#ffb009'];
+    const shades=['#ffe9ff','#ff77c3','#ae0053','#ff2286'];
     const vertices=[[0,-39],[31,-6],[0,36],[-31,-6],[0,-39]];
     c.beginPath(); for(const [x,y] of vertices)c.lineTo(x,y); c.lineWidth=9; c.lineJoin='round'; c.strokeStyle=INK; c.stroke();
     shades.forEach((col,i)=>{ c.beginPath(); c.moveTo(-6,-6); c.lineTo(vertices[i][0],vertices[i][1]); c.lineTo(vertices[i+1][0],vertices[i+1][1]); c.fillStyle=col; c.fill(); });
     oval(c,-10,-15,6,6,'#fff');
   }
+}
+
+/** A static stamp, shared by the score receipt and the route viewer. */
+export function blockStamp(kind:Block) {
+  const stamp = document.createElement('canvas');
+  stamp.width = stamp.height = 80;
+  stamp.setAttribute('aria-hidden', 'true');
+  const c = ctx2d(stamp);
+  c.translate(40,40); c.scale(.8,.8);
+  block(c,kind);
+  return stamp;
 }
 
 /** The index of the tunnel row stays fixed during a tap. The Mole springs across the top. */
@@ -57,8 +77,20 @@ export function cave(c:C,w:number,h:number,t:number,game:Cavern,shadow:number[],
       c.save(); c.translate(mid(j)-.5*cell,y-.5*cell);
       layer(c,cache,b,cell,cell,cc=>{ cc.translate(cell/2,cell/2); cc.scale(cell/100,cell/100); block(cc,b); });
       if (selectable) {
-        const danger=game.air+BLOCKS[b].air<=0 && game.depth+1<DEPTH;
+        const danger=game.preview(j-game.position)?.endsRun;
         box(c,1,1,cell-2,cell-2,cell*.13,'#ffe24615',3,danger?'#ff4a58':'#ffda3e');
+        c.save();
+        c.translate(cell*.205,cell*.795);
+        oval(c,0,0,cell*.187,cell*.187,INK);
+        if (danger) drawGlyph(c,'warn',0,0,cell*.31,'#fff',3);
+        else {
+          c.rotate((game.position-j)*Math.PI/4);
+          c.scale(cell/100,cell/100);
+          c.beginPath(); c.moveTo(0,-10); c.lineTo(0,10);
+          c.moveTo(-8,2); c.lineTo(0,10); c.lineTo(8,2);
+          c.lineCap=c.lineJoin='round'; c.lineWidth=4; c.strokeStyle='#ffe375'; c.stroke();
+        }
+        c.restore();
         hits.push({x:mid(j),y,r:cell*.62,id:String(j-game.position)});
       }
       if (j===shadow[i]) oval(c,cell*.81,cell*.2,cell*.115,cell*.115,'#e4dcff',2);
@@ -119,11 +151,19 @@ export function kitchen(c:C,w:number,h:number,t:number,g:Lunch,cache:Map<string,
   const target=base-g.layers.length*u;
   if(!g.ended) {
     const x=(g.falling?.x??g.moving)*w;
-    const inRange=Math.abs(x/w-g.top.x)<=g.top.width*.55;
+    const limit=g.top.width*LANDING_FACTOR;
+    const inRange=Math.abs(x/w-g.top.x)<=limit;
     const y=u*3.1+(target-u*3.1)*Math.pow((g.falling?.elapsed??0)/.27,2);
     c.save(); c.setLineDash([6,5]); c.beginPath(); c.moveTo(x,y); c.lineTo(x,target); c.lineWidth=3;
     c.strokeStyle=inRange?'#c9ff8d':'#ffd8cb'; c.stroke(); c.restore();
-    box(c,w*(g.top.x-.036),target-u*.28,w*.072,u*.55,5,'#abff44',2);
+    const barY=target-u*.33;
+    box(c,w*(g.top.x-limit),barY-3,w*limit*2,6,3,'#ffedce',2);
+    box(c,w*(g.top.x-PERFECT_WINDOW),barY-6,w*PERFECT_WINDOW*2,12,5,'#abff44',2);
+    if (g.last?.missed && !g.falling) {
+      const marker = g.last.x*w;
+      drawGlyph(c,'close',marker,barY,16,INK,8);
+      drawGlyph(c,'close',marker,barY,16,'#fff',4);
+    }
     ingredient(c,FOOD[g.layers.length],x,y,g.top.width*w,u);
   }
   g.layers.forEach((v,i)=>ingredient(c,v.ingredient,v.x*w,base-i*u,v.width*w,u));

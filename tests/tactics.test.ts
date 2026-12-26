@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { typeOf } from '../src/data/catalogue';
 import type { OwnedStruct, PlayerState } from '../src/game/empire';
-import { currentRaid, raidReadiness, tacticalChoices } from '../src/game/tactics';
+import { currentRaid, raidCaution, raidReadiness, scoutPage, tacticalChoices } from '../src/game/tactics';
 import { moves } from '../src/game/war';
 
 function unit(n: number, typeId: number) {
@@ -58,3 +58,20 @@ const one = choices[0];
 assert.equal(tacticalChoices(Array(20).fill(one)).length,1);
 assert.equal(tacticalChoices(Array.from({length:20},(_,i)=>({...one,a:unit(100+i,1)}))).length,6);
 console.log('tactics: unknown and sleeping kings, full sky, current raid and legal pairings passed');
+
+assert.match(raidCaution(me), /without cover/);
+assert.equal(raidCaution({...me, fleet:null}), '');
+mine[0].defenders.push(mine[1].id);
+assert.match(raidCaution(me), /BOULDER BOAR shields/);
+mine[1].ambit = 'air';
+assert.match(raidCaution(me), /without cover/);
+assert.match(raidCaution({...me,ore:4}), /4 shards.*at home/);
+assert.match(raidCaution(me, mine[0], {...one.f, lost:1}), /pounce, your king falls/);
+assert.match(raidCaution(me, mine[1], {...one.f, lost:.5}), /BOULDER BOAR.*50%/);
+assert.match(raidCaution(me, mine[1], {...one.f, lost:.0001}), /under 1%/);
+const dens = Array.from({length:85}, (_, i) => ({id:'1-' + (100+i)}));
+assert.equal(scoutPage(dens,40,0,'1-144'),1);
+assert.equal(scoutPage(dens.slice(7),40,1,'1-144'),0);
+assert.equal(scoutPage(dens.slice(0,51),40,2,'1-184'),1);
+assert.equal(scoutPage([],40,2),0);
+console.log('tactics: risk wording, same-realm cover and returning to a moving roster passed');

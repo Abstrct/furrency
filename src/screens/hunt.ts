@@ -13,8 +13,8 @@ import { roster, type Roster } from '../net/roster';
 import { guilds, type GuildEntry } from '../guild/directory';
 import { empire, type PlayerState } from '../game/empire';
 import { wallet } from '../wallet/wallet';
-import { alive, guardsOf, reach, wyrmOf } from '../game/war';
-import { currentRaid, fleetUnknown, raidReadiness } from '../game/tactics';
+import { alive, guardsOf, inRealm, reach, wyrmOf } from '../game/war';
+import { currentRaid, fleetUnknown, raidReadiness, scoutPage } from '../game/tactics';
 import { beastName, beatsAsTime, clanColor, clanName, short } from '../lore';
 import { audio } from '../core/audio';
 
@@ -22,6 +22,13 @@ import './hunt.css';
 
 const PAGE = 40;
 type Filter = 'all' | 'rich' | 'nap';
+type Position = { page: number; top: number; anchor?: string; offset: number };
+// A visit to a den unmounts Hunt. Keep the tab's last place in memory only,
+// without putting search text into links or saving a copy of the live roster.
+let lastBrowse: {
+  chief?: string; selected: string; filter: Filter; scope: string | null;
+  query: string; expanded: boolean; position: Position; reportOpen: boolean;
+} | undefined;
 const tag = (id: string) => '#' + id.replace(/^1-/, '');
 const fallbackName = (id: string) => 'CHIEF ' + tag(id);
 
@@ -62,7 +69,7 @@ export function hunt(ctx: Ctx): Screen {
   const canvas = h('canvas', { class: 'stage', 'aria-label': 'Clan map. Choose a chief in the list to scout their den.' });
   const scene = new HuntScene();
   const stage = mountStage(canvas, scene, 'hunt');
-  const search = h('input', { type: 'search', placeholder: 'Find a chief or clan', 'aria-label': 'Find a chief', autocomplete: 'off', spellcheck: false, enterKeyHint: 'search' });
+  const search = h('input', { type: 'search', placeholder: innerWidth <= 720 ? 'Search' : 'Find a chief or clan', 'aria-label': 'Find a chief or clan', autocomplete: 'off', spellcheck: false, enterKeyHint: 'search' });
   const seg = h('div', { class: 'hunt-filters', role: 'group', 'aria-label': 'Filter' });
   const button = (label: string, icon: GlyphName, onclick: () => void) =>
     h('button', { type: 'button', 'aria-label': label, title: label, onclick }, glyph(icon, 21));
@@ -93,7 +100,12 @@ export function hunt(ctx: Ctx): Screen {
   let published = new Map<string, GuildEntry>();
   let clans = new Map<string, HuntClan>();
   let dens = new Map<string, HuntDen>();
-  let filter: Filter = 'all', scope: string | null = null, sel: string | null = ctx.param || null;
+  const previous = lastBrowse?.chief === wallet.active?.playerId &&
+    (!ctx.param || ctx.param === lastBrowse?.selected) ? lastBrowse : undefined;
+  lastBrowse = undefined;
+  let filter: Filter = previous?.filter || 'all', scope: string | null = previous?.scope || null, sel: string | null = ctx.param || null;
+  search.value = previous?.query || '';
+  if (previous?.expanded) expandRoster(true);
   let loaded = false, loading = false, failed = false, gone = false, retry = 0;
   let partial = false;
   let lastIdleCheck = 0;
@@ -101,6 +113,8 @@ export function hunt(ctx: Ctx): Screen {
   let scouted: string | null = null;
   let rechecking = '';
   let returnFocus: HTMLElement | null = null;
+  let position = previous?.position;
+  let restore = !!position;
   const isMine = (id: string) => !!wallet.byPlayer(id);
   const selected = () => sel ? dens.get(sel) : undefined;
   const clanOf = (id: string) => clans.get(id)!;
@@ -110,6 +124,20 @@ export function hunt(ctx: Ctx): Screen {
     expand.setAttribute('aria-expanded', String(open));
     expand.title = open ? 'Show map' : 'Expand roster';
     expand.setAttribute('aria-label', expand.title);
+  }
+
+  function capturePosition(): Position {
+    if (!list.clientHeight && position) return position;
+    const top = list.getBoundingClientRect().top;
+    const row = Array.from(list.querySelectorAll<HTMLElement>('.prey')).find(el => el.getBoundingClientRect().bottom > top);
+    return { page, top: list.scrollTop, anchor: row?.dataset.key, offset: row ? top - row.getBoundingClientRect().top : 0 };
+  }
+  function restorePosition() {
+    if (!position || !restore || !list.clientHeight || !order.length) return;
+    const row = Array.from(list.querySelectorAll<HTMLElement>('.prey')).find(el => el.dataset.key === position?.anchor);
+    if (!row && partial) return;
+    list.scrollTop = row ? list.scrollTop + row.getBoundingClientRect().top - list.getBoundingClientRect().top + position.offset : position.top;
+    restore = false;
   }
 
   function scout(id: string | null) {
@@ -138,6 +166,8 @@ export function hunt(ctx: Ctx): Screen {
     if (url !== location.hash) history.replaceState(history.state, '', url);
   }
   function choose(id: string | null, fly = true) {
+    if (id && !sel) position = capturePosition();
+    if (!id && position && !list.clientHeight) restore = true;
     if (id && !sel && left.contains(document.activeElement)) returnFocus = document.activeElement as HTMLElement;
     sel = id;
     remember(id);
@@ -164,7 +194,8 @@ export function hunt(ctx: Ctx): Screen {
   }
   function reset() {
     if (sel) remember(null);
-    sel = null; returnFocus = null; scout(null); page = 0; freeze = false; list.scrollTop = 0;
+    sel = null; returnFocus = null; position = undefined; restore = false;
+    scout(null); page = 0; freeze = false; list.scrollTop = 0;
     scene.frame(); paint();
   }
   scene.onPick = (id) => choose(id, false);
@@ -209,7 +240,7 @@ export function hunt(ctx: Ctx): Screen {
     }
     readNames();
     if (sel && !selected() && !partial && r.source !== 'cache') { sel = null; remember(null); scout(null); }
-    if (scope && !clans.has(scope)) scope = null;
+    if (scope && !clans.has(scope) && !partial && r.source !== 'cache') scope = null;
     stable(headline, (menu) => {
       menu.append(h('option', { value: '' }, 'CLAN SUNS'));
       for (const clan of clans.values()) menu.append(h('option', { value: clan.id }, clan.name));
@@ -284,7 +315,8 @@ export function hunt(ctx: Ctx): Screen {
     const home = f?.fleet?.status !== 'away';
     const unknown = !f || (home && fleetUnknown(f));
     const kingWord = unknown ? '…' : !home ? 'AWAY' : !king || !alive(king) ? 'DOWN' : !king.online ? 'NAP' : 'HOME';
-    const guards = kingWord === 'HOME' && king && f ? guardsOf(king, f).length : 0;
+    const guards = kingWord === 'HOME' && king && f ? guardsOf(king, f) : [];
+    const cover = guards.find(g => g.ambit === king?.ambit);
     const pack = f ? [...f.structs.values()].filter((s) => alive(s) && s.type!.category === 'fleet' && s.typeId !== 1) : [];
     const mine = me ? [...me.structs.values()].filter((s) => alive(s) && s.online && s.type!.category === 'fleet') : [];
     const reachers = king && alive(king) && home ? mine.filter((a) => reach(a, king).weapon).length : 0;
@@ -310,7 +342,9 @@ export function hunt(ctx: Ctx): Screen {
         h('a', { href: '#/den' }, ready === 'missing' ? 'CALL A KING IN DEN' : 'WAKE YOUR KING IN DEN', glyph('go', 15)) :
       full ? full + ' · WAIT' : !f.ore ? 'NO SHARDS TO SNATCH'
       : kingWord !== 'HOME' ? 'NO KING ON GUARD'
-      : !me ? 'KING ON GUARD' : reachers ? reachers + ' KIN CAN REACH KING' : 'KING OUT OF REACH';
+      : me && !reachers ? 'KING OUT OF REACH'
+      : cover ? beastName(cover.typeId) + ' BLOCKS'
+      : !me ? 'KING ON GUARD' : reachers + ' KIN CAN REACH KING';
     const again = button('Scout another rival', 'dice', randomRival);
     again.className = 'cbtn small cyan hunt-again';
     again.disabled = surprise.disabled;
@@ -327,21 +361,30 @@ export function hunt(ctx: Ctx): Screen {
         fact('shard', 'SHARD', ore ? short(ore) : !f && partial ? '…' : 'NONE', ore ? '#FF8397' : ''),
         fact('wait', 'IDLE', d.nap && home ? '~' + beatsAsTime(d.nap) : '—'),
         fact('king', 'KING', kingWord, kingWord === 'HOME' ? 'var(--yellow)' : ''),
-        fact('guard', 'GUARDS', unknown ? '…' : String(guards)),
-        fact('pack', 'PACK', unknown ? '…' : String(pack.length))),
+        fact('guard', 'GUARDS', unknown ? '…' : String(guards.length)),
+        fact('pack', 'PACK', unknown ? '…' : home ? String(pack.length) : 'AWAY')),
       d.mine ? '' : h('p', { class: 'hunt-reach' }, tip,
         ward != null ? h('span', { title: matchMedia('(hover: hover)').matches ? 'Ward slows the snatch' : null }, glyph('ward', 16), 'WARD ', ward) : null),
       h('div', { class: 'hunt-actions' },
         h('a', { class: 'cbtn small', href: '#/den/' + d.id }, glyph('eye', 18), 'PEEK'),
         d.mine ? h('a', { class: 'cbtn small yellow', href: '#/den' }, glyph('den', 18), 'DEN') : matchup(d.id, f),
-        !d.mine && !again.disabled ? again : null));
-    if (pack.length) {
+        !d.mine && !again.disabled ? again : null),
+      !me && !wallet.active?.playerId ? h('a', { class: 'hunt-rehearse', href: '#/practice' },
+        glyph('pounce', 17), 'PRACTICE A RAID', glyph('go', 14)) : '');
+    if (f && (pack.length || king && alive(king) || Number(ward) > 0)) {
       const types = new Map<number, number>();
       for (const unit of pack) types.set(unit.typeId, (types.get(unit.typeId) || 0) + 1);
       const current = cardEl.querySelector('details');
-      const open = current?.dataset.chief === d.id ? current.open : window.innerWidth >= 1150;
+      const open = current?.dataset.chief === d.id ? current.open :
+        previous?.selected === d.id ? previous.reportOpen : window.innerWidth >= 1150;
       card.append(h('details', { class: 'hunt-pack', 'data-chief': d.id, open },
-        h('summary', null, home ? 'PACK' : 'PACK AWAY'),
+        h('summary', null, home ? 'DEFENSES' : 'PACK AWAY'),
+        h('div', { class: 'hunt-brief' },
+          king && alive(king) ? h('strong', null, glyph('king', 18), 'KING · ', inRealm(king.ambit), ' · ', king.health, ' HP') : null,
+          cover ? h('p', null, beastName(cover.typeId), ' takes hits aimed at the king. Target the guard directly to avoid the king’s counter.') :
+            guards.length ? h('p', null, 'Guards in other realms can counter, but they can’t take the king’s hit.') : null,
+          Number(ward) > 0 ? h('p', null, 'Ward ', ward, ' slows the snatch. You can leave the totems standing.') : null,
+          d.nap && home ? h('p', null, 'Idle estimates time since the last move. A Chief can return at any time.') : null),
         h('ul', null, ...[...types].map(([id, count]) => h('li', null,
           kinIcon(id, 52, { enemy: !d.mine, still: true, wide: true }), beastName(id), h('b', null, '×' + count))))));
     }
@@ -366,7 +409,8 @@ export function hunt(ctx: Ctx): Screen {
     stable(signal, (box) => {
       box.hidden = !!chartRows.length;
       if (!box.hidden) box.append(glyph('hunt', 72), h('strong', null, !loaded || (partial && !failed) ? 'SCOUTING…' : failed && (partial || !dens.size) ? 'SCENT LOST' : 'NO DENS'),
-        failed && !dens.size ? h('button', { type: 'button', class: 'cbtn small yellow', onclick: () => void load() }, 'RETRY') : '');
+        failed && !dens.size ? h('button', { type: 'button', class: 'cbtn small yellow', onclick: () => void load() }, 'RETRY') : '',
+        !dens.size ? h('a', { class: 'hunt-rehearse', href: '#/practice' }, glyph('pounce', 17), 'PRACTICE A RAID') : '');
     });
   }
 
@@ -381,11 +425,12 @@ export function hunt(ctx: Ctx): Screen {
     const rank = hold && order.length ? new Map(order.map((d, i) => [d.id, i])) : null;
     order = rows.sort((a, b) => rank ? (rank.get(a.id) ?? Infinity) - (rank.get(b.id) ?? Infinity) :
       Number(b.mine) - Number(a.mine) || b.ore - a.ore || b.nap - a.nap);
-    page = Math.max(0, Math.min(page, Math.ceil(order.length / PAGE) - 1));
+    page = restore && position ? scoutPage(order, PAGE, position.page, position.anchor) : scoutPage(order, PAGE, page);
     count.setAttribute('aria-busy', String(!loaded || partial));
     count.textContent = loaded && dens.size ? order.length.toLocaleString('en-US') + (partial ? '+ DENS' : order.length === 1 ? ' DEN' : ' DENS') : '';
     surprise.disabled = !order.some((d) => !d.mine && d.id !== sel);
     keepFocus(el, () => { stable(seg, paintFilters); repaintPage(); stable(cardEl, paintCard); });
+    restorePosition();
   }
 
   // Keep the list above the on-screen keyboard until a rival is picked or the sheet is closed.
@@ -440,8 +485,13 @@ export function hunt(ctx: Ctx): Screen {
   void load();
 
   return {
-    el, title: 'HUNT',
+    el, title: 'HUNT', enter: restorePosition,
     leave: () => {
+      if (sel) lastBrowse = {
+        chief: wallet.active?.playerId, selected: sel, filter, scope, query: search.value,
+        expanded: el.classList.contains('expanded'), position: capturePosition(),
+        reportOpen: !!cardEl.querySelector('details')?.open,
+      };
       gone = true; clearInterval(timer); clearTimeout(retry);
       document.removeEventListener('visibilitychange', refresh);
       document.removeEventListener('keydown', onEsc);

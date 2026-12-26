@@ -1,6 +1,7 @@
 /* A four-panel page, inked once at print size. The reader, panel close-ups and
  * exported PNG all use the same pixels. No remote images or network names. */
 import { localStories } from '../game/traditions';
+import { ribbonStories } from '../game/book-shelf';
 import { decor, drawProp } from './keepsakes';
 import { drawChief } from './chief';
 import { drawKinNow } from './totem';
@@ -9,7 +10,7 @@ import { drawGlyph } from '../ui/glyphs';
 import { beastName } from '../lore';
 import type { Memory } from '../game/book';
 import { chiefName, type ChiefLook } from '../game/chief';
-import { NOOK_NAMES, type Home } from '../game/home';
+import { NOOK_NAMES, PROPS, type Home } from '../game/home';
 import { kinLine } from '../game/personality';
 
 type C = CanvasRenderingContext2D;
@@ -67,7 +68,10 @@ export function issuesFor(look: ChiefLook, home: Home, memories: Memory[]): Issu
     ...s, caption: NOOK_NAMES[home.title], stamp: s.key === 'toss' ? 'My Nook' : 'Tradition',
     lead: 0, prop: 'heart',
   }));
-  return [...earned, ...local, welcome, ...samples];
+  const ribbons = ribbonStories(home).map((s): Issue => ({
+    ...s, caption: 'After the favor…', stamp: 'Friendship ribbon', answer: true, lead: 0, prop: 'heart',
+  }));
+  return [...ribbons, ...earned, ...local, welcome, ...samples];
 }
 
 export const PAGE_W = 900, PAGE_H = 1152;
@@ -75,7 +79,7 @@ export const PAGE_W = 900, PAGE_H = 1152;
 export const PANELS = [[18, 124, 864, 298], [18, 435, 421, 353], [467, 435, 415, 353], [18, 801, 864, 293]];
 const GOLD = '#ffda3a', PINK = '#fa356d', SKY = '#54edff';
 const fonts = ['Comic', 'Signs', 'Titles'];
-export const printFonts = () => Promise.all(fonts.map(f => document.fonts.load('40px ' + f))).catch(() => []);
+export const printFonts = () => Promise.allSettled(fonts.map(f => document.fonts?.load('40px ' + f)));
 const name = (who: number, look: ChiefLook) => who ? beastName(who) : chiefName(look);
 export const stars = (s: Issue, look: ChiefLook) => name(s.lead, look) + ' + ' + beastName(s.kin);
 export function panelScript(s: Issue, look: ChiefLook) {
@@ -104,7 +108,7 @@ function dots(c: C, color: string, size = 10, alpha = .2) {
 }
 
 function sky(c: C, issue: Issue) {
-  const warm = issue.prop === 'daisy' || issue.prop === 'key';
+  const warm = issue.prop === 'daisy' || issue.prop === 'key' || issue.key.startsWith('favor-') && issue.kin % 2 === 0;
   const g = c.createLinearGradient(0, 120, 0, 430);
   g.addColorStop(0, warm ? '#1465b0' : '#1e1766'); g.addColorStop(.56, warm ? '#43e4ee' : '#6648ca');
   g.addColorStop(.85, warm ? '#ffe686' : '#fc77ae'); g.addColorStop(1, '#ffc067');
@@ -157,7 +161,7 @@ function say(c: C, line: string, x: number, y: number, w: number, height: number
   let size = 46, rows: string[];
   do {
     size -= 1; rows = [];
-    c.font = size + 'px Signs';
+    c.font = size + 'px Signs, sans-serif';
     for (const token of line.toUpperCase().replace(/⁕/g, '*').split(/\s+/)) {
       const k = rows.length - 1, next = rows[k] + ' ' + token;
       if (k < 0 || c.measureText(next).width > w * .83) rows.push(token);
@@ -231,6 +235,7 @@ function actor(c: C, look: ChiefLook, id: number, x: number, foot: number, size:
 }
 
 export function drawComic(canvas: HTMLCanvasElement, s: Issue, look: ChiefLook) {
+  const friendship = s.key.startsWith('favor-');
   const scale = 1.5;
   canvas.width = PAGE_W * scale; canvas.height = PAGE_H * scale;
   const c = ctx2d(canvas, { alpha: false });
@@ -244,7 +249,8 @@ export function drawComic(canvas: HTMLCanvasElement, s: Issue, look: ChiefLook) 
   art(c, 'M16 16H884V107H16Z', INK);
   art(c, 'M18 17H449L419 108H18Z', '#e73368');
   c.save(); c.translate(218, 64); c.rotate(-.037); words(c, 'FURRENCY', 0, 0, 356, 105, GOLD, 'Comic', 12); c.restore();
-  words(c, s.stamp, 656, 39, 362, 31, SKY, 'Titles');
+  if (friendship) drawGlyph(c, 'ribbon', 488, 43, 36, GOLD, 3);
+  words(c, s.stamp, 656, 39, friendship ? 292 : 362, 31, friendship ? GOLD : SKY, 'Titles');
   words(c, s.title, 656, 81, 370, 55, PAPER);
   panel('M18 124H882V422H18Z', () => {
     sky(c, s);
@@ -254,7 +260,8 @@ export function drawComic(canvas: HTMLCanvasElement, s: Issue, look: ChiefLook) 
     words(c, s.caption, 199, 154, 343, 37, INK, 'Signs');
   });
   panel('M18 435H464L425 788H18Z', () => {
-    rays(c, 205, 682, '#10b5de', SKY, 17);
+    if (friendship) rays(c, 205, 682, '#6550cd', '#daa9ff', 15);
+    else rays(c, 205, 682, '#10b5de', SKY, 17);
     actor(c, look, s.kin, 216, 855, s.kin === 1 ? 214 : 239, .095);
     say(c, s.lines[1], 226, 520, 365, 142, 125, 638);
   });
@@ -267,8 +274,17 @@ export function drawComic(canvas: HTMLCanvasElement, s: Issue, look: ChiefLook) 
       bang.lineTo(Math.cos(a) * r, Math.sin(a) * r * .85);
     }
     bang.closePath(); art(c, bang, GOLD, 6); c.restore();
-    if (s.gift !== undefined && decor.naturalWidth) drawProp(c, s.gift, 663, 678, 231);
-    else prop(c, s.prop);
+    if (s.gift !== undefined) {
+      if (decor.naturalWidth) drawProp(c, s.gift, 663, 678, 231);
+      else {
+        // Cached shells or private windows can have a missing prop sheet.
+        // Give the prop a named, hand-inked badge so the gag still reads.
+        oval(c, 663, 563, 103, 99, PAPER, 8);
+        drawGlyph(c, friendship ? 'ribbon' : 'star', 663, 535, 104, INK, 3);
+        words(c, PROPS[s.gift], 663, 607, 162, 37, INK, 'Signs');
+      }
+      star(c, 539, 563, 26); star(c, 784, 526, 17);
+    } else prop(c, s.prop);
     c.save(); c.translate(664, 716); c.rotate(-.098);
     words(c, s.lines[2], 0, 0, 366, 110, PAPER, 'Comic', 16); c.restore();
   });
@@ -285,7 +301,7 @@ export function drawComic(canvas: HTMLCanvasElement, s: Issue, look: ChiefLook) 
     star(c, 419, 1039, 22, '#fffdf6'); star(c, 478, 1014, 12, '#fffdf6');
   });
   const sub = s.memory ? 'Beat #' + s.memory.height.toLocaleString('en-US') : s.key === 'meet' || s.gift !== undefined ? 'Nook tales' : 'Fiction';
-  drawGlyph(c, 'prowl', 39, 1122, 36, INK, 3);
+  drawGlyph(c, friendship ? 'ribbon' : 'prowl', 39, 1122, 36, INK, 3);
   words(c, stars(s, look), 324, 1125, 494, 34, INK, 'Signs');
   art(c, 'M594 1106H886V1140H577Z', INK);
   words(c, sub, 734, 1124, 255, 28, PAPER, 'Titles');

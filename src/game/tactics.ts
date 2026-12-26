@@ -1,7 +1,8 @@
 /* Shared, read-only scouting advice. An incomplete fleet read is never proof
  * that a king fell or that a den is undefended. */
-import type { PlayerState } from './empire';
-import { alive, wardKeeper, wyrmOf, type Move } from './war';
+import type { OwnedStruct, PlayerState } from './empire';
+import { alive, guardsOf, isWyrm, pct, wardKeeper, wyrmOf, type Forecast, type Move } from './war';
+import { beastName } from '../lore';
 import { skyFull } from '../realm';
 
 export function fleetUnknown(p: PlayerState) {
@@ -25,6 +26,30 @@ export function raidReadiness(me: PlayerState | null, foe: PlayerState | undefin
 export function currentRaid(me: PlayerState) {
   const owner = me.target?.Planet.owner;
   return owner && /^1-\d+$/.test(owner) ? '#/prowl/' + owner : '#/prowl';
+}
+
+/** The striker's forecast covers a single blow. It says nothing about
+ * leaving your den, or about another pack striking your king later. */
+export function raidCaution(p: PlayerState, a?: OwnedStruct, f?: Forecast | null) {
+  const king = wyrmOf(p);
+  if (fleetUnknown(p) || !king || !alive(king) || !king.online) return '';
+  if (a && f && f.lost > 0) {
+    const fighter = isWyrm(a) ? 'your king' : beastName(a.typeId);
+    const chance = f.lost < .01 ? 'under 1%' : f.lost > .99 ? 'over 99%' : pct(f.lost);
+    return f.lost >= 1 ? 'If you pounce, ' + fighter + ' falls.' :
+      'Pouncing puts ' + fighter + ' at risk · ' + chance + ' chance of falling.';
+  }
+  const cover = guardsOf(king, p).find(g => g.ambit === king.ambit);
+  if (p.ore > 0) return 'Your king leaves ' + p.ore.toLocaleString() + (p.ore === 1 ? ' shard' : ' shards') + ' exposed at home.';
+  if (cover) return beastName(cover.typeId) + ' shields your king. If the king falls, the raid ends.';
+  return 'Your king travels without cover. If it falls, the raid ends.';
+}
+
+/** Return to the first visible den even if a fresh read reshuffled the
+ * ranking. A vanished den falls back to the nearest remaining page. */
+export function scoutPage(rows: readonly { id: string }[], size: number, page: number, anchor?: string) {
+  const index = anchor ? rows.findIndex(d => d.id === anchor) : -1;
+  return index >= 0 ? Math.floor(index / size) : Math.max(0, Math.min(page, Math.ceil(rows.length / size) - 1));
 }
 
 /** moves() already sorted these by the battle forecast. Show several strikers

@@ -79,3 +79,47 @@ const ev = Object.assign(new Event('storage'), {key:[...local.keys()][0]});
 offline.dispatchEvent(ev);
 eq(readBook(a.playerId),mine);
 console.log('book: settled queue backfill survives pruning and a cold read');
+
+import { shelfIndex, ribbonStories } from '../src/game/book-shelf';
+import { choicesFor, favors, offer } from '../src/game/favors';
+import { KIN, newHome, normalizeHome } from '../src/game/home';
+const home = newHome();
+eq(ribbonStories(home), []);
+for (const id of KIN) {
+  home.companion = id;
+  const wrong = choicesFor(id).find(n => n !== favors[id].prop)!;
+  eq(offer(home, wrong), false);
+  eq(offer(home, favors[id].prop), true);
+  eq(offer(home, favors[id].prop), false);
+  const story = ribbonStories(home)[0];
+  eq(story.key, 'favor-' + id);
+  eq(story.title, favors[id].title);
+  eq(story.kin, id);
+  eq(story.gift, favors[id].prop);
+  eq(story.lines.length, 4);
+  ok(story.lines.every(line => line.length <= 45));
+}
+const ribbons = ribbonStories(normalizeHome({ ...home, ribbons: [...home.ribbons, 5, 16, null] }));
+eq(ribbons.length, 15);
+eq(new Set(ribbons.map(s => s.lines[3])).size, 15);
+eq(ribbons.map(s => s.kin), [...KIN].reverse());
+const long = Array.from({ length: 5_000 }, (_, i) => {
+  const memory = { kind: 'raid' as const, height: 4_821_000 + i, seized: i % 7, kin: i % 13 + 1 };
+  return { key: 'raid-' + memory.height, stamp: 'My raid', title: memory.seized ? 'Shard rush' : 'Thin air', memory, lead: 0, kin: memory.kin };
+});
+const index = shelfIndex([...long, ...ribbons.map(s => ({ ...s, stamp:'Friendship ribbon', lead:0 })),
+  { key: 'sample', title: 'Royal peril', stamp:'Fiction', lead:1, kin:8 },
+  { key: 'meet', title: 'First hello', stamp:'My story', lead:0, kin:3 },
+  { key: 'gift-sky', title:'Starfall', stamp:'Tradition', lead:0, kin:2 }]);
+eq(index('all', '').length, 5018);
+eq(index('pals', '').length, 17);
+eq(index('raids', '').length, 5000);
+for (const term of ['#4,821,210', '4821210', 'Beat #4,821,210']) eq(index('raids', term), [long[210]]);
+eq(index('pals', '4821210'), []);
+eq(index('all', 'no such title'), []);
+eq(index('pals', 'poets muse').map(s => s.kin), [9]);
+eq(index('pals', 'bOuLder boar').map(s => s.key), ['favor-8']);
+eq(index('raids', 'empty ferret'), long.filter(s => !s.memory.seized && s.kin === 5));
+eq(index('raids', '3 shards'), long.filter(s => s.memory.seized === 3));
+eq(index('raids', '1'), []);
+console.log('book: all 15 ribbon stories and a searchable 5,000-raid shelf passed');

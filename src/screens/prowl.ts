@@ -18,7 +18,7 @@ import { txq, type TxJob } from '../wallet/queue';
 import { live } from '../chain/live';
 import { raidResult, recentRaid } from '../game/raid-result';
 import { onBookChange, readBook } from '../game/book';
-import { currentRaid, fleetUnknown, raidReadiness, tacticalChoices } from '../game/tactics';
+import { currentRaid, fleetUnknown, raidReadiness, raidCaution, tacticalChoices } from '../game/tactics';
 import { howlEtaWord, howlProgress } from '../pow/howl';
 import { pow } from '../pow/pow';
 import { claimJob, releaseClaim } from '../core/claims';
@@ -51,8 +51,8 @@ export function prowl(ctx: Ctx): Screen {
         h('p', null, mode === 'waiting' ? 'Looking for your pack…' :
           'Find a den with shards. Pounce on its king, then hold the sky while your pack howls to snatch the loot.'),
         h('div', { class: 'row center' },
-          h('a', { class: 'cbtn yellow', href: '#/hunt' }, glyph('hunt', 20), 'FIND PREY'),
-          h('a', { class: 'cbtn cyan', href: '#/kin/spar' }, glyph('pounce', 20), 'TEST MATCHUP')),
+          h('a', { class: 'cbtn yellow', href: '#/practice' }, glyph('pounce', 20), 'PRACTICE RAID'),
+          h('a', { class: 'cbtn cyan', href: '#/hunt' }, glyph('hunt', 20), 'FIND PREY')),
         mode === 'guest' ? h('button', { class: 'prowl-join', type: 'button', onclick: () => ctx.pact() }, 'JOIN TO LEAD A PACK', glyph('go', 18)) :
           h('a', { class: 'prowl-join', href: '#/den' }, 'VIEW YOUR DEN', glyph('go', 18))));
   }
@@ -171,11 +171,13 @@ export function prowl(ctx: Ctx): Screen {
         const { dmg, guard, arm, lost, fell, backMax } = m.f;
         return h('button', { type: 'button', class: 'tactic-choice', 'aria-pressed': String(picked(m)), onclick: () => select(m) },
           h('span', { class: 'tactic-match' }, fighter(m.a, false), glyph('go', 18), fighter(m.t, true)),
-          guard ? h('span', { class: 'tactic-block' }, glyph('guard', 15), beastName(guard.typeId), ' TAKES THE HIT') : null,
+          guard ? h('span', { class: 'tactic-block' }, glyph('guard', 15), beastName(guard.typeId), ' TAKES THE HIT · ', guard.health, ' HP') :
+            !backMax ? h('span', { class: 'tactic-block safe' }, glyph('pounce', 15), 'NO COUNTER') : null,
           h('span', { class: 'tactic-stats' }, metric('DAMAGE', dmg.min === dmg.max ? dmg.max : dmg.min + '–' + dmg.max),
             metric('FELL', pct(fell)), metric('BACK', backMax), metric('RISK', pct(lost)), metric('PULSE', arm.charge)));
       })),
-      h('p', null, 'Back is the most damage your Kin could take. Risk is the chance your Kin falls.'));
+      h('p', null, 'Fell is your chance to drop whoever takes the hit. Back is the most damage you could take. Risk is your chance of falling.'),
+      !inFight() ? h('a', { href: '#/practice', class: 'tactic-practice' }, 'TRY A PRACTICE RAID', glyph('go', 15)) : '');
     tactics.showModal();
     tactics.scrollTop = 0;
   }
@@ -442,7 +444,7 @@ export function prowl(ctx: Ctx): Screen {
     if (btn) warbar.append(h('button', { type: 'button', disabled: !!(p && btn[1] === goHome && (traveling(p) || f && snatch(p, f)?.status === 'submitting')), class: `cbtn small ${btn[2]}`, onclick: btn[1] }, btn[0]));
     const w = myK;
     const g = w && alive(w) && w.online && p && !won && !traveling(p) && !guardAttempted && (at === 2 || at === 1) && f ? guardFor(p, w) : null;
-    if (g && w) warbar.append(h('button', { type: 'button', class: 'cbtn small cyan', disabled: guarding, title: beastName(g.typeId) + ' guards the king', onclick: () => guardKing(g, w) }, glyph('guard', 16, '#0A0612'), guarding ? '…' : innerWidth < 500 ? 'GUARD KING' : `GUARD KING · ${beastName(g.typeId)}`));
+    if (g && w) warbar.append(h('button', { type: 'button', class: 'cbtn small cyan', disabled: guarding, title: beastName(g.typeId) + ' guards the king', onclick: () => guardKing(g, w) }, glyph('guard', 16, '#0A0612'), guarding ? '…' : innerWidth < 720 ? 'GUARD KING' : `GUARD KING · ${beastName(g.typeId)}`));
   }
 
   // Use the same confirmed shots as the live battle, including after a reload. Only
@@ -544,15 +546,13 @@ export function prowl(ctx: Ctx): Screen {
     const readiness = raidReadiness(p, f);
     const needKing = readiness === 'missing' || readiness === 'sleeping';
     if (!inFight()) {
-      const king = wyrmOf(p);
-      const guard = king && guardsOf(king, p)[0];
+      const risk = raidCaution(p, a, fc);
       const hint = readiness === 'unknown' ? 'Some den or pack details are missing. Retry to check them.'
         : readiness === 'elsewhere' ? 'Sending your pack here leaves its current target.'
         : readiness === 'full' ? 'Another pack holds the sky. Wait for a spot.'
         : needKing ? 'Wake or call a king in your den.'
-        : readiness === 'open' ? 'No king on guard. Hold the sky to snatch.'
-        : guard ? beastName(guard.typeId) + ' guards your king.' : 'Your king travels too. Beat their king to snatch.';
-      strike.append(h('span', { class: 'raid-hint' }, hint));
+        : readiness === 'open' && !p.ore ? 'No king on guard. Hold the sky to snatch.' : risk;
+      strike.append(h('span', { class: 'raid-hint' + (hint === risk && (p.ore || fc?.lost) ? ' caution' : '') }, hint));
       if (traveling(p) || guarding) { word = guarding ? 'GUARDING…' : 'TRAVELING…'; sub = ''; color = 'paper'; fill = 0; }
       else if (needKing) { word = 'GO TO DEN'; sub = ''; color = 'yellow'; fill = 1; }
       else if (skyFull(f.planet, p)) { word = skyFull(f.planet, p)!; sub = 'PACK THERE · WAIT'; color = 'paper'; fill = 0; }
@@ -622,7 +622,9 @@ export function prowl(ctx: Ctx): Screen {
   // the lanes live between the war bar and the strike panel, whatever size those take on this screen
   const resize = () => {
     const c = canvas.getBoundingClientRect(), wb = warbarEl.getBoundingClientRect(), sk = strikeEl.getBoundingClientRect();
-    const top = wb.height ? wb.bottom - c.top + 47 : 62, bottom = sk.height ? c.bottom - sk.top + 12 : 22;
+    const sideBySide = sk.width && sk.left >= c.right - 1;
+    const top = wb.height ? wb.bottom - c.top + 47 : 62;
+    const bottom = sideBySide ? 8 : sk.height ? c.bottom - sk.top + 12 : 22;
     scene.inset = { top, bottom };
   };
   const fit = new ResizeObserver(resize);
