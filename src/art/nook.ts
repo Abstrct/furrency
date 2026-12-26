@@ -2,7 +2,7 @@ import { drawChief } from './chief';
 import { drawKin } from './totem';
 import { drawGlyph } from '../ui/glyphs';
 import { layer, type Scene, type Hit } from './stage';
-import { flight, throwTime, type Flight } from '../game/catch';
+import { catchScore, flight, throwTime, type Flight } from '../game/catch';
 import type { ChiefLook } from '../game/chief';
 import { shift, type Prop, type Room } from '../game/home';
 
@@ -77,6 +77,7 @@ export class Loft implements Scene {
   editing = false;
   resting = false;
   playing = false;
+  paused = false;
   shot: Throw | null = null;
   throwEnded = () => {};
   press = (_id: string) => {};
@@ -102,7 +103,7 @@ export class Loft implements Scene {
 
   draw(c: Ink, w: number, h: number, t: number, dt: number, hits: Hit[]) {
     this.width = w; this.height = h;
-    if (this.shot) {
+    if (this.shot && !this.paused) {
       const s = this.shot;
       s.age += dt;
       s.ball = flight(s.age, s.round, this.still.matches);
@@ -173,9 +174,21 @@ export class Loft implements Scene {
       const { round, ball } = this.shot;
       const target = flight(.78 * throwTime(round, still), round, still);
       const rr = Math.max(24, unit * .07), tx = target.x*w, ty = target.y*h;
-      c.lineWidth = 5; c.strokeStyle = dark; c.beginPath(); c.arc(tx,ty,rr,0,Math.PI*2); c.stroke();
-      c.lineWidth = 3; c.strokeStyle = '#fff'; c.stroke();
-      if (Math.abs(.78-ball.t)<(still ? .21 : .15)) oval(c,tx,ty,rr-2,rr-2,'#6dfa85c9');
+      const ready = catchScore(ball.t,still) > 0;
+      for (let i=1; i<10; i++) {
+        const time = i * .07;
+        if (time < ball.t) continue;
+        const dot = flight(time * throwTime(round,still),round,still);
+        oval(c,w*dot.x,h*dot.y,4,4,dark);
+        oval(c,w*dot.x,h*dot.y,2.5,2.5,'#fff7d1');
+      }
+      oval(c,tx,ty,rr,rr,ready ? '#6dfa85d9' : '#28123377');
+      c.lineWidth = 8; c.strokeStyle = dark; c.beginPath(); c.arc(tx,ty,rr,0,Math.PI*2); c.stroke();
+      c.lineWidth = 4; c.strokeStyle = ready ? '#77ff7a' : '#fff'; c.stroke();
+      if (ready) {
+        oval(c,tx,ty-rr,15,15,dark);
+        drawGlyph(c,'done',tx,ty-rr,21,'#77ff7a',4);
+      }
       drawProp(c,8,w*ball.x,h*ball.y + rr*.62,rr * 1.25);
       hits.push({id:'ball', x:tx, y:ty, r:rr});
     }

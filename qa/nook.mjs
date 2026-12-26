@@ -12,6 +12,15 @@ try {
     await p.setViewport(width,height,{mobile,scale:1});
     await p.send('Network.setBlockedURLs',{urls:['https://*','wss://*']});
     await p.send('Page.addScriptToEvaluateOnNewDocument',{source:`Object.defineProperty(navigator,'clipboard',{value:{writeText: async s=>window.lastCard=s}})`});
+    await p.send('Page.addScriptToEvaluateOnNewDocument',{source:`
+      const native = HTMLAnchorElement.prototype.click;
+      HTMLAnchorElement.prototype.click = async function() {
+        if (!this.download || !this.href.startsWith('blob:')) return native.call(this);
+        const file = await (await fetch(this.href)).blob();
+        const image = await createImageBitmap(file);
+        window.png = [file.type, image.width, image.height, this.download];
+        image.close();
+      }`});
     const wait = sel => p.waitFor('!!document.querySelector('+JSON.stringify(sel)+')',{timeout:7500});
     const snap = async suffix => { if(screenshots) await p.screenshot(screenshots + '/nook-' + width + '-' + suffix + '.png'); };
     async function tap(sel) {
@@ -26,6 +35,7 @@ try {
       await sleep(180);
     }
     const read = () => p.eval('JSON.parse(localStorage.getItem("furrency.nook.v1.guest"))');
+    const fits = async selector => assert(await p.eval(`const area=document.querySelector(${JSON.stringify(selector)});return area.scrollHeight<=area.clientHeight+1&&area.scrollWidth<=area.clientWidth+1`),selector+' clipped at '+width);
     await p.goto(app+'#/');
     await wait('.gate-play'); await sleep(700);
     await tap('.gate-play');
@@ -34,7 +44,24 @@ try {
     await sleep(800); await snap('start');
     await tap('[aria-label="Pet"]');
     assert.equal((await read()).hearts[8],1);
+    await tap('.nk-favor');
+    await fits('.nk-content');
+    assert((await p.eval('document.querySelector(".nk-bubble").textContent')).includes('bee'));
+    await snap('wish');
+    await tap('[aria-label="Offer Crystals"]');
+    assert((await p.eval('document.querySelector(".nk-wish p").textContent')).includes('petals'));
+    assert.deepEqual((await read()).ribbons,[]);
+    await tap('[aria-label="Offer Daisies"]');
+    await wait('.nk-medal'); await sleep(370); await snap('ribbon');
+    await fits('.nk-content');
+    assert.deepEqual((await read()).ribbons,[8]);
+    await tap('[aria-label="Next favor"]');
+    await tap('[aria-label="Offer Fish bowl"]');
+    await wait('.nk-medal');
+    assert.deepEqual((await read()).ribbons,[8,5]);
+    await p.reload(); await wait('.nk-pal');
     await tap('[aria-label="Pals"]');
+    assert.equal(await p.eval('document.querySelectorAll(".nk-pin").length'),2);
     await tap('.buddies button:nth-child(2)');
     assert.equal((await read()).companion,5);
     await tap('[aria-label="Decor"]');
@@ -48,10 +75,33 @@ try {
     assert.equal((await read()).items.at(-1).x,initialX+2);
     await tap('[aria-label="Undo decor change"]');
     assert.equal((await read()).items.at(-1).x,initialX);
+    await tap('[aria-label="Redo decor change"]');
+    assert.equal((await read()).items.at(-1).x,initialX+2);
+    await tap('[aria-label="Undo decor change"]');
     await snap('decor');
     await tap('[aria-label="Hang out"]');
+    await tap('[aria-label="Save a photo"]');
+    await wait('.nk-proof[open]');
+    await fits('.nk-proof'); await snap('photo');
+    await p.key('1');
+    assert.equal(await p.eval('location.hash'),'#/nook');
+    await tap('.nk-proof-tools .nk-actions:nth-child(3) button:first-child');
+    await tap('.nk-frames button:nth-child(3)');
+    await snap('pop');
+    await tap('.nk-proof-tools .gold');
+    await p.waitFor('!!window.png');
+    const png = await p.eval('window.png');
+    assert.deepEqual(png.slice(0,3),['image/png',1596,1084]);
+    assert.match(png[3],/^Furrency-Cloudberry-Loft-Comic\.png$/);
+    await tap('.nk-frames button:first-child');
+    assert.equal(await p.eval('document.querySelector(".nk-proof canvas").width'),1536);
+    await tap('[aria-label="Close preview"]');
     await tap('[aria-label="Play catch"]');
-    await sleep(1300);await snap('catch');
+    await p.eval('window.dispatchEvent(new Event("blur"))');
+    await wait('[aria-label="Resume throw"]');
+    await sleep(2300);
+    await tap('[aria-label="Resume throw"]');
+    await sleep(1050);await snap('catch');
     await tap('.nk-catch');
     for (let i=1;i<5;i++) {
       await tap('[aria-label="Toss again"]');
@@ -71,11 +121,19 @@ try {
     assert((await p.eval('document.querySelector(".book-page").ariaLabel')).includes('Tradition'));
     await tap('.book-nav a'); await wait('.nk-pal');
     await tap('[aria-label="Post"]');
+    await tap('[aria-label="Preview"]');
+    await wait('.nk-proof[open]');
+    await fits('.nk-proof'); await snap('preview');
+    await tap('.nk-proof .gold');
+    const proof = await p.eval('window.lastCard');
+    await tap('[aria-label="Close preview"]');
     await tap('[aria-label="Copy invite link"]');
     const url=await p.eval('window.lastCard');
+    assert.equal(url,proof);
     assert(url.startsWith(app+'#/visit/'));
     const before=await read();
     await p.goto(url);await wait('[aria-label="Pin this visit"]');await sleep(400);
+    assert(!await p.eval('!!document.querySelector(".nk-favor")'));
     await tap('[aria-label="Pet"]');
     assert.deepEqual(await read(),before);
     await tap('[aria-label="Pin this visit"]');

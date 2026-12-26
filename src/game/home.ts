@@ -39,6 +39,14 @@ export function newHome(): Home {
 const valid = (v: unknown, high: number, low = 0): v is number =>
   typeof v === 'number' && Number.isInteger(v) && v >= low && v <= high;
 const int = (v: unknown, max: number) => valid(v, max) ? v : 0;
+function readProp(item: Prop | null): Prop | null {
+  if (!item || !valid(item.kind, PROPS.length - 1) || !valid(item.size, 2) ||
+    !valid(item.x, 92, 8) || !valid(item.y, 94, 52) || typeof item.flip !== 'boolean') return null;
+  const { kind, size, x, y, flip } = item;
+  return { kind, size, x, y, flip };
+}
+
+// Postcards must be completely valid. Never try to repair an incoming link.
 export function roomFrom(v: unknown): Room | null {
   if (!v || typeof v !== 'object') return null;
   const a = v as Room;
@@ -47,26 +55,36 @@ export function roomFrom(v: unknown): Room | null {
     !Array.isArray(a.items) || a.items.length > MAX_PROPS) return null;
   const items: Prop[] = [];
   for (const item of a.items) {
-    if (!item || !valid(item.kind, PROPS.length - 1) || !valid(item.size, 2) ||
-      !valid(item.x, 92, 8) || !valid(item.y, 94, 52) || typeof item.flip !== 'boolean') return null;
-    const { kind, size, x, y, flip } = item;
-    items.push({ kind, size, x, y, flip });
+    const prop = readProp(item);
+    if (!prop) return null;
+    items.push(prop);
   }
   return { title: a.title, companion: a.companion, light: a.light, rug: a.rug, items };
 }
 export function normalizeHome(value: unknown): Home {
-  const room = roomFrom(value);
-  if (!room) return newHome();
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return newHome();
   const raw = value as Home;
+  // A corrupt local decoration or setting must not cost the guest their
+  // friendships, comic book or other keepsakes. Keep a deliberate empty room.
+  const items: Prop[] = [];
+  if (Array.isArray(raw.items)) {
+    for (const item of raw.items) {
+      const prop = readProp(item);
+      if (prop) items.push(prop);
+      if (items.length === MAX_PROPS) break;
+    }
+  }
   return {
-    ...room,
+    title: int(raw.title, NOOK_NAMES.length - 1), rug: int(raw.rug, RUGS.length - 1),
+    light: int(raw.light, LIGHTS.length - 1), companion: valid(raw.companion, 15, 1) ? raw.companion : 8,
+    items: items.length || (Array.isArray(raw.items) && raw.items.length === 0) ? items : newHome().items,
     ribbons: Array.isArray(raw.ribbons) ? [...new Set(raw.ribbons.filter(id => valid(id, 15, 1)))] : [],
-    hearts: Array.from({ length: 16 }, (_, i) => int(raw.hearts?.[i], 9999)),
+    hearts: Array.from({ length: 16 }, (_, i) => Array.isArray(raw.hearts) ? int(raw.hearts[i], 9999) : 0),
     pastimes: int(raw.pastimes, 99999), record: int(raw.record, 15),
     firstToss: valid(raw.firstToss?.kin, 15, 1) && valid(raw.firstToss?.score, 15)
       ? { kin: raw.firstToss.kin, score: raw.firstToss.score } : undefined,
     hosts: Object.fromEntries(seasons.filter(f => valid(raw.hosts?.[f.id], 15, 1)).map(f => [f.id,raw.hosts[f.id]])),
-    stamps: Array.isArray(raw.stamps) ? [...new Set(raw.stamps.filter(k => typeof k === 'string' && /^[a-z-]{1,24}$/.test(k)))].slice(0, 60) : [],
+    stamps: Array.isArray(raw.stamps) ? [...new Set(raw.stamps.filter(k => seasons.some(s => s.id === k)))] : [],
   };
 }
 
@@ -150,13 +168,15 @@ function mergeHome(before: Home, edited: Home, latest: Home): Home {
 function load(key: string, fallback?: Home) {
   const pending = memory.get(key);
   let raw: string | null = null;
+  let readable = false;
   let saved = newHome();
   try {
     raw = localStorage.getItem(key);
+    readable = true;
     if (raw) saved = normalizeHome(JSON.parse(raw));
   } catch { saved = pending?.saved ?? fallback ?? saved; }
   const latest = pending ? mergeHome(pending.saved, pending.edited, saved) : saved;
-  return { exists: !!raw || !!pending, latest, saved };
+  return { exists: raw !== null || !!pending, readable, latest, saved };
 }
 
 export function readHome(playerId?: string | null): Home {
@@ -179,13 +199,19 @@ export function replaceHome(home: Home, next: Home) {
 export function saveHome(home: Home, playerId?: string | null) {
   const key = storeKey(playerId), base = basedOn.get(home);
   if (base && base.key !== key) return false;
-  const { latest, saved } = load(key, base?.before);
+  const { latest, saved, readable } = load(key, base?.before);
   const edited = normalizeHome(home);
   const next = base ? mergeHome(base.before, edited, latest) : edited;
   basedOn.set(home, { key, before: next });
   Object.assign(home, normalizeHome(next));
-  try { localStorage.setItem(key, JSON.stringify(next)); memory.delete(key); return true; }
-  catch { memory.set(key, { saved, edited: next }); return false; }
+  // Never replace a room we could not read. Keep this tab's edits until
+  // a later successful save can merge them with the existing room.
+  if (readable) {
+    try { localStorage.setItem(key, JSON.stringify(next)); memory.delete(key); return true; }
+    catch { /* Storage quota may be full. */ }
+  }
+  memory.set(key, { saved, edited: next });
+  return false;
 }
 
 /** Subscribe after an initial read. Re-read instead of trusting an event's

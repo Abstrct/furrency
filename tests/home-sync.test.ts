@@ -1,7 +1,9 @@
 import { strict as assert } from 'node:assert';
 import {
-  MAX_PROPS, giveHeart, newHome, place, readHome, replaceHome, saveHome, shift, watchHome, welcomeHome,
+  MAX_PROPS, giveHeart, newHome, normalizeHome, place, readHome, replaceHome, roomFrom, saveHome, shift, watchHome, welcomeHome,
 } from '../src/game/home';
+import { defaultChief } from '../src/game/chief';
+import { pinsSessionOnly, postcard, savedCards, shelfKey, starCard, welcomeCards } from '../src/game/postcards';
 
 const store = new Map<string, string>();
 const events = new EventTarget();
@@ -175,3 +177,60 @@ notify(null, null);
 assert.deepEqual(scene, newHome());
 end();
 console.log('home sync: overlapping progress, decor, migrations, events and quota recovery passed');
+
+// Local fields can be rescued individually. Postcards from other players
+// still require the entire room to pass validation.
+const broken = { ...newHome(), items: [null, { kind:99 }, place(4, [])], light:-1, title:4, companion:12,
+  hearts: [0, 9, '3', -1], ribbons:[5, 5, null, 8], stamps:['nap','not-real','bloom','nap'],
+  firstToss:{kin:14,score:3}, pastimes:1 };
+assert.equal(roomFrom(broken), null);
+const rescued = normalizeHome(broken);
+assert.equal(rescued.light, 0);
+assert.equal(rescued.title, 4);
+assert.equal(rescued.companion, 12);
+assert.deepEqual(rescued.items, [place(4, [])]);
+assert.deepEqual(rescued.ribbons, [5,8]);
+assert.deepEqual(rescued.hearts.slice(0,4), [0,9,0,0]);
+assert.deepEqual(rescued.stamps, ['nap','bloom']);
+assert.deepEqual(rescued.firstToss, {kin:14,score:3});
+assert.deepEqual(normalizeHome({...broken, items:[]}).items, []);
+const codes = [0,1,2,3].map(i => postcard(rescued, defaultChief, i));
+storage.setItem(shelfKey(), JSON.stringify([...Array(24).fill('broken'), codes[0],codes[0],null,codes[1]]));
+assert.deepEqual(savedCards(),codes.slice(0,2));
+blocked = true;
+assert(starCard(codes[0], null, false));
+assert(starCard(codes[2], null, true));
+assert(pinsSessionOnly());
+assert.deepEqual(savedCards(),[codes[2],codes[1]]);
+welcomeCards('1-103');
+assert.deepEqual(savedCards('1-103'),savedCards());
+blocked = false;
+storage.setItem(shelfKey(), JSON.stringify([codes[3],codes[0],codes[1]]));
+assert.deepEqual(savedCards(),[codes[2],codes[3],codes[1]]);
+assert(starCard(codes[3],null,true));
+assert(!pinsSessionOnly());
+assert.deepEqual(savedCards(),[codes[3],codes[2],codes[1]]);
+blocked = true;
+assert(starCard(codes[3], null, false));
+blocked = false;
+storage.setItem(shelfKey(), JSON.stringify([codes[0],codes[3],codes[2],codes[1]]));
+assert.deepEqual(savedCards(),[codes[0],codes[2],codes[1]]);
+
+// If reads alone fail, preserve the existing room until its data can
+// be seen again. Later saves add both tabs' edits just once.
+storage.setItem(guestKey,JSON.stringify(rescued));
+const pending = readHome();
+const read = storage.getItem;
+storage.getItem = () => { throw new Error('temporarily unreadable'); };
+giveHeart(pending);
+assert.equal(saveHome(pending),false);
+assert.equal(JSON.parse(store.get(guestKey)!).hearts[12],0);
+assert.equal(readHome().hearts[12],1);
+storage.getItem = read;
+const newer = normalizeHome(rescued);
+giveHeart(newer,4); newer.rug = 4;
+storage.setItem(guestKey,JSON.stringify(newer));
+assert(saveHome(pending));
+assert.equal(readHome().hearts[12],5);
+assert.equal(readHome().rug,4);
+console.log('storage recovery: malformed decor, invalid pins, quota and temporary read failures passed');
