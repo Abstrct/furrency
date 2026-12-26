@@ -1,4 +1,4 @@
-import { catchScore, flight, throwTime } from '../src/game/catch';
+import { catchFeedback, catchScore, flight, throwTime } from '../src/game/catch';
 import { strict as assert } from 'node:assert';
 import { bondName, festival, giveHeart, homeKey, newHome, normalizeHome, readHome, roomFrom, saveHome, shift, welcomeHome } from '../src/game/home';
 import { defaultChief, randomChief } from '../src/game/chief';
@@ -19,6 +19,10 @@ for (let round = 0; round < 5; round++) {
     const d = throwTime(round, reduced);
     assert.equal(catchScore(flight(d * .78, round, reduced).t, reduced), 3);
     assert.equal(catchScore(flight(d, round, reduced).t, reduced), 0);
+    assert.match(catchFeedback(0, reduced), /Early/);
+    assert.match(catchFeedback(.78, reduced), /Perfect!  \+3/);
+    assert.match(catchFeedback(.96, reduced), reduced ? /Got it/ : /Late/);
+    assert.match(catchFeedback(1, reduced), /got away/);
   }
 }
 const room = newHome();

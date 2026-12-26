@@ -47,6 +47,7 @@ const ROUTES = [
   { hash: '#/rush', online: null, press: '.rush-menu button', opens: '.rush-hud:not([hidden])' },
   { hash: '#/hunt', online: /[\d,]+ DENS/ },
   { hash: '#/den', online: null },
+  { hash: '#/practice', online: null, press: '.drill-act', opens: '.drill-undo:not(:disabled)' },
   { hash: '#/prowl', online: null },
   { hash: '#/glow', online: /#\d+\s+FED\b/ },
   { hash: '#/kin', online: /SUN LION/ },

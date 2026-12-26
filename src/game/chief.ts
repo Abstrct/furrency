@@ -20,15 +20,15 @@ export const dyes = {
 };
 const keys = <T extends object>(o: T) => Object.keys(o) as (keyof T)[];
 export const choices = {
-  coat: keys(coats), pattern: ['Blaze', 'Mask', 'Stripes', 'Spots', 'Freckles', 'Moon', 'Split', 'Panda', 'Plain'],
+  coat: keys(coats), pattern: ['Blaze', 'Mask', 'Stripes', 'Spots', 'Freckles', 'Moon', 'Split', 'Panda', 'Plain', 'Dapple', 'Heart', 'Bolts'],
   ears: ['Pointed', 'Tufted', 'Round', 'Lop', 'Tall', 'Leaf', 'Wide', 'Gills', 'Fins', 'Plumes', 'Antennae', 'None'],
   tail: ['Brush', 'Ringed', 'Curled', 'Fin', 'Plume', 'Puff', 'None'],
   horns: ['None', 'Sprout', 'Antlers', 'Ram', 'Spike', 'Unicorn'],
   wings: ['None', 'Feather', 'Drake', 'Butterfly', 'Sprite'],
   eyes: keys(dyes), pupil: ['Round', 'Slit', 'Spark', 'Hearts'],
-  outfit: ['Hoodie', 'Explorer', 'Bandana', 'Pilot', 'Mage', 'Sailor', 'Knight', 'Sweater', 'Fluff'],
+  outfit: ['Hoodie', 'Explorer', 'Bandana', 'Pilot', 'Mage', 'Sailor', 'Knight', 'Sweater', 'Fluff', 'Racer', 'Dandy', 'Poncho'],
   dye: keys(dyes),
-  hat: ['None', 'Crown', 'Beanie', 'Sprout', 'Flower', 'Goggles', 'Bow', 'Beret', 'Moon'],
+  hat: ['None', 'Crown', 'Beanie', 'Sprout', 'Flower', 'Goggles', 'Bow', 'Beret', 'Moon', 'Witch', 'Headphones', 'Top hat'],
   mood: ['Smile', 'Wink', 'Grin', 'Amazed', 'Grumpy', 'Dream', 'Joy', 'Blep'],
   pose: ['Wave', 'Proud', 'Paws up', 'Shy', 'Tilt'],
   name: ['Comet', 'Pip', 'Bean', 'Fizz', 'Mochi', 'Bubbles', 'Tofu', 'Jinx', 'Peach', 'Wisp', 'Yuzu', 'Pixel', 'Taro', 'Miso', 'Nori', 'Pocky', 'Flint', 'Cinder', 'Pumpkin', 'Snowdrop', 'Briar', 'Doodle', 'Kiki', 'Ziggy'],
@@ -197,6 +197,47 @@ export function randomChief(random = Math.random): ChiefLook {
   return result;
 }
 
+/** Local editor preferences. They are not part of ChiefLook or a public postcard. */
+export const partTitles = {
+  name: 'Nickname', species: 'Species', coat: 'Fur color', pattern: 'Markings',
+  eyes: 'Eye color', pupil: 'Pupils', ears: 'Ears', tail: 'Tail', horns: 'Horns', wings: 'Wings',
+  dye: 'Fabric color', hat: 'Headwear', outfit: 'Outfit', mood: 'Expression', pose: 'Pose', scene: 'Backdrop',
+} satisfies Record<keyof ChiefLook, string>;
+export const parts = keys(partTitles);
+export const lookGroups = {
+  'Full look': parts,
+  Wardrobe: ['hat', 'dye', 'outfit'],
+  Colors: ['coat', 'pattern', 'eyes', 'pupil', 'dye'],
+  Pose: ['mood', 'pose', 'scene'],
+} as const;
+export type LookGroup = keyof typeof lookGroups;
+
+export function borrowLook(current: ChiefLook, saved: ChiefLook, group: LookGroup): ChiefLook {
+  const next = { ...current };
+  for (const k of lookGroups[group]) Object.assign(next, { [k]: saved[k] });
+  return next;
+}
+
+export function shuffleChief(current: ChiefLook, locks: ReadonlySet<keyof ChiefLook>, random = Math.random): ChiefLook {
+  const next = randomChief(random);
+  if (locks.has('species')) {
+    // Keep the chosen species but let every unlocked feature vary.
+    for (const k of ['coat', 'pattern', 'ears', 'tail', 'horns', 'wings'] as const) {
+      const options = choices[k];
+      Object.assign(next, { [k]: options[Math.floor(random() * options.length)] });
+    }
+  }
+  for (const k of locks) Object.assign(next, { [k]: current[k] });
+  if (parts.some(k => next[k] !== current[k])) return next;
+  // A shuffle with just one free option should always do something.
+  const k = parts.find(p => !locks.has(p));
+  if (k) {
+    const alternatives = (k === 'species' ? [...species.keys()] : choices[k]).filter(v => v !== current[k]);
+    Object.assign(next, { [k]: alternatives[Math.floor(random() * alternatives.length)] });
+  }
+  return next;
+}
+
 const memory = new Map<string, string>();
 function get(key: string): unknown {
   try { return JSON.parse(memory.get(key) ?? localStorage.getItem(key) ?? 'null'); } catch { return null; }
@@ -207,6 +248,13 @@ function put(key: string, value: unknown): boolean {
   catch { memory.set(key, json); return false; }
 }
 const chiefKey = (id?: string | null) => 'furrency.chief.v1.' + homeKey(id);
+export function readLocks(id?: string | null): Set<keyof ChiefLook> {
+  const selected = get(chiefKey(id) + '.locks');
+  return new Set(Array.isArray(selected) ? parts.filter(k => selected.includes(k)) : []);
+}
+export function saveLocks(selected: ReadonlySet<keyof ChiefLook>, id?: string | null) {
+  return put(chiefKey(id) + '.locks', parts.filter(k => selected.has(k)));
+}
 export const readChief = (id?: string | null) => normalizeChief(get(chiefKey(id)));
 export function saveChief(look: ChiefLook, id?: string | null): void { put(chiefKey(id), normalizeChief(look)); }
 export const sessionOnly = (id?: string | null) => memory.has(chiefKey(id));
@@ -222,4 +270,5 @@ export function welcomeChief(playerId: string): void {
   if (homeKey(playerId) === 'guest') return;
   if (!get(chiefKey(playerId)) && get(chiefKey())) saveChief(readChief(), playerId);
   if (!get(chiefKey(playerId) + '.looks') && readLooks().length) saveLooks(readLooks(), playerId);
+  if (!get(chiefKey(playerId) + '.locks') && readLocks().size) saveLocks(readLocks(), playerId);
 }

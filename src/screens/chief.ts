@@ -9,8 +9,9 @@ import { wallet } from '../wallet/wallet';
 import { ctx2d } from '../art/ink';
 import { drawChief, drawChiefCard, scenes } from '../art/chief';
 import {
-  asSpecies, chiefName, choices, coats, defaultChief, dyes, MAX_LOOKS, randomChief, readChief,
-  readLooks, saveChief, saveLooks, sessionOnly, species, type ChiefLook,
+  asSpecies, borrowLook, chiefName, choices, coats, defaultChief, dyes, lookGroups, MAX_LOOKS,
+  parts as lookParts, partTitles, readChief, readLocks, readLooks, saveChief, saveLocks, saveLooks,
+  sessionOnly, shuffleChief, species, type ChiefLook, type LookGroup,
 } from '../game/chief';
 
 const featured = ['Red panda', 'Fox', 'Axolotl', 'Wolf', 'Cat', 'Luna moth', 'Dragon', 'Rabbit',
@@ -46,6 +47,7 @@ function portrait(look: ChiefLook) {
 export function chief(_ctx: Ctx): Screen {
   let id = wallet.active?.playerId;
   let look = readChief(id), saved = readLooks(id), tab = 'Species';
+  let locks = readLocks(id), group: LookGroup = 'Full look';
   const past: ChiefLook[] = [], future: ChiefLook[] = [];
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   let paused = motion.matches, frame = 0, lastFrame = 0;
@@ -65,16 +67,19 @@ export function chief(_ctx: Ctx): Screen {
   const undo = button('Undo', 'undo', () => history(past, future), '', true);
   const redo = button('Redo', 'undo', () => history(future, past), 'ch-redo', true);
   const pause = button('Pause animation', 'pause', () => { paused = !paused; play(); }, 'ch-pause', true);
+  const lock = button('Randomizer locks', 'lock', openLocks, 'ch-locks');
+  lock.setAttribute('aria-haspopup', 'dialog');
+  const random = button('Randomize', 'dice', shuffle, 'ch-random');
   const preview = h('section', { class: 'ch-preview', 'aria-label': 'Current look' },
     h('div', { class: 'ch-sky' }, h('div', { class: 'ch-stars' }, ...[0, 1, 2, 3, 4].map(() => glyph('star', 24))),
-      canvas, h('div', { class: 'ch-time' }, undo, redo), pause, note),
+      canvas, h('div', { class: 'ch-time' }, undo, redo), lock, pause, note),
     h('div', { class: 'ch-caption' },
       h('label', { class: 'ch-name' }, nickname, glyph('go', 18)), speciesName));
   const toolbar = h('div', { class: 'ch-toolbar' },
-    button('Randomize', 'dice', () => edit(randomChief()), 'ch-random'),
+    random,
     button('Save look', 'fur', store, 'ch-save'),
     button('Export', 'out', openExport));
-  const list = h('div', { class: 'ch-edit scrolls', 'aria-label': 'Look options' });
+  const list = h('div', { class: 'ch-edit scrolls', 'aria-label': 'Look options', role: 'region' });
   const nav = h('nav', { class: 'ch-tabs', 'aria-label': 'Edit chief' },
     ...tabs.map(([label, icon]) => button(label, icon, () => {
       if (label === tab) return;
@@ -108,10 +113,17 @@ export function chief(_ctx: Ctx): Screen {
     const pixels = Math.min(1180, Math.round(canvas.clientWidth * Math.min(devicePixelRatio || 1, 2)));
     if (pixels && canvas.width !== pixels) { canvas.width = canvas.height = pixels; picture(canvas, look); }
   });
+  function syncLocks() {
+    lock.querySelector('span')!.textContent = locks.size ? String(locks.size) : 'Locks';
+    lock.classList.toggle('active', !!locks.size);
+    lock.setAttribute('aria-label', 'Randomizer locks · ' + locks.size + ' locked');
+    random.disabled = locks.size === lookParts.length;
+  }
   function sync() {
     nickname.value = look.name; speciesName.textContent = look.species;
     flag.textContent = sessionOnly(id) ? 'This session only' : id ? 'Saved on this device' : 'Guest · saved here';
     undo.disabled = !past.length; redo.disabled = !future.length;
+    syncLocks();
     const color = scenes[look.scene];
     color.forEach((value, i) => preview.style.setProperty('--sky' + i, value));
     const label = [chiefName(look), look.coat, look.pattern, look.eyes + ' eyes', look.outfit, look.mood, look.pose].join(', ');
@@ -127,7 +139,72 @@ export function chief(_ctx: Ctx): Screen {
     for (const heading of list.querySelectorAll<HTMLElement>('[data-reading]')) {
       heading.textContent = look[heading.dataset.reading as keyof ChiefLook];
     }
-    list.querySelectorAll('[data-slot]').forEach((slot, i) => slot.setAttribute('aria-pressed', String(same(saved[i], look))));
+    list.querySelectorAll('[data-slot]').forEach((slot, i) => {
+      const adjusted = borrowLook(look, saved[i], group);
+      slot.setAttribute('aria-label', group === 'Full look' ? 'Wear ' + chiefName(saved[i]) : 'Use ' + group.toLowerCase() + ' from ' + chiefName(saved[i]));
+      slot.setAttribute('aria-pressed', String(same(adjusted, look)));
+      picture(slot.querySelector('canvas')!, adjusted);
+    });
+    for (const grid of list.querySelectorAll('.ch-grid, .ch-swatches')) tabStop(grid);
+  }
+  // One stop per group keeps subsequent controls reachable past hundreds of portraits.
+  function tabStop(grid: Element) {
+    const items = grid.querySelectorAll<HTMLButtonElement>(':scope > button');
+    const current = grid.querySelector(':scope > button:focus') || grid.querySelector(':scope > button[aria-pressed=true]') || items[0];
+    for (const item of items) item.tabIndex = item === current ? 0 : -1;
+  }
+  function navigate(e: KeyboardEvent) {
+    if (dialog.open || document.querySelector('.veil, dialog[open]')) return;
+    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+      e.preventDefault();
+      if (e.shiftKey) history(future, past); else history(past, future);
+      return;
+    }
+    if (e.altKey || e.metaKey || e.ctrlKey || !(e.target instanceof HTMLButtonElement)) return;
+    const grid = e.target.parentElement;
+    if (!grid?.matches('.ch-grid, .ch-swatches, .ch-tabs')) return;
+    const items = [...grid.querySelectorAll<HTMLButtonElement>(':scope > button')];
+    const index = items.indexOf(e.target), col = getComputedStyle(grid).gridTemplateColumns.split(' ').length;
+    const movement: Record<string, number> = {
+      ArrowRight: index + 1, ArrowLeft: index - 1, ArrowDown: index + col, ArrowUp: index - col, Home: 0, End: items.length - 1,
+    };
+    if (!Object.hasOwn(movement, e.key)) return;
+    e.preventDefault();
+    const next = items[Math.max(0, Math.min(items.length - 1, movement[e.key]))];
+    next.focus(); next.scrollIntoView({ block: 'nearest' });
+    if (grid !== nav) tabStop(grid);
+  }
+  el.addEventListener('keydown', navigate);
+  undo.setAttribute('aria-keyshortcuts', 'Control+Z Meta+Z');
+  redo.setAttribute('aria-keyshortcuts', 'Control+Shift+Z Meta+Shift+Z');
+  function shuffle() {
+    edit(shuffleChief(look, locks));
+  }
+  function openLocks() {
+    const grid = h('div', { class: 'ch-lock-grid' });
+    const all = button('Lock all', 'lock', () => { locks = new Set(lookParts); update(); });
+    const clear = button('Clear', 'close', () => { locks.clear(); update(); });
+    const spin = button('Randomize', 'dice', () => { shuffle(); dialog.close(); }, 'ch-random');
+    function update() {
+      grid.querySelectorAll('button').forEach((btn, i) => btn.setAttribute('aria-pressed', String(locks.has(lookParts[i]))));
+      spin.disabled = all.disabled = locks.size === lookParts.length;
+      clear.disabled = !locks.size;
+      saveLocks(locks, id); syncLocks();
+    }
+    for (const part of lookParts) {
+      grid.append(h('button', { type: 'button', 'aria-pressed': String(locks.has(part)), onclick: () => {
+        if (locks.has(part)) locks.delete(part); else locks.add(part);
+        audio.click(); update();
+      } }, glyph('lock', 16), h('span', null, partTitles[part], h('b', null, look[part]))));
+    }
+    dialog.setAttribute('aria-label', 'Randomizer locks');
+    dialog.replaceChildren(h('div', { class: 'ch-export-head' }, h('h2', null, 'RANDOMIZER LOCKS'),
+      button('Done', 'done', () => dialog.close())), h('p', null, 'Keep these parts when you randomize. You can still edit them by hand.'),
+    grid, h('div', { class: 'ch-lock-row' }, all, clear, spin));
+    spin.disabled = all.disabled = locks.size === lookParts.length;
+    clear.disabled = !locks.size;
+    dialog.showModal(); play();
   }
   function apply(next: ChiefLook) {
     look = next; saveChief(look, id); audio.pop(); sync();
@@ -167,7 +244,8 @@ export function chief(_ctx: Ctx): Screen {
             'aria-pressed': String(look.species === n), onclick: () => edit(asSpecies(look, n)) },
             portrait({ ...self, hat: 'None', pose: 'Proud', outfit: 'Fluff' }), h('span', null, n)));
         }
-        if (start) grid.querySelectorAll('button')[start]?.focus({ preventScroll: true });
+        if (start) grid.querySelectorAll('button')[start]?.focus();
+        tabStop(grid);
         if (grid.childElementCount >= names.length) foot.replaceChildren();
       };
       if (names.length) {
@@ -218,6 +296,12 @@ export function chief(_ctx: Ctx): Screen {
         h('h3', null, 'Keep a favorite'), h('p', null, 'Choose Save look to keep this outfit, pose and species on this device.')));
       return;
     }
+    const picker = h('select', { 'aria-label': 'Use from saved looks', onchange: () => {
+      group = picker.value as LookGroup;
+      sync();
+    } }, ...Object.keys(lookGroups).map(name => h('option', { value: name }, name)));
+    picker.value = group;
+    list.append(h('label', { class: 'ch-borrow' }, 'Apply from each look', picker));
     const grid = h('div', { class: 'ch-grid' });
     saved.forEach((s, i) => {
       const remove = button('Remove ' + chiefName(s), 'close', () => {
@@ -232,7 +316,7 @@ export function chief(_ctx: Ctx): Screen {
       remove.onblur = () => { remove.classList.remove('ch-confirm'); remove.replaceChildren(glyph('close', 18)); remove.setAttribute('aria-label', remove.title); };
       grid.append(h('div', { class: 'ch-slot' },
         h('button', { class: 'ch-choice', type: 'button', 'data-slot': i, 'aria-label': 'Wear ' + chiefName(s),
-          onclick: () => edit(s) }, portrait(s), h('span', null, chiefName(s))), remove));
+          onclick: () => edit(borrowLook(look, s, group)) }, portrait(s), h('span', null, chiefName(s))), remove));
     });
     list.append(grid);
   }
@@ -246,6 +330,7 @@ export function chief(_ctx: Ctx): Screen {
   }
 
   function openExport() {
+    dialog.setAttribute('aria-label', 'Export chief');
     let transparent = false;
     const art = h('canvas', { role: 'img', 'aria-label': chiefName(look) });
     const card = button('Profile card', 'book', () => paint(false));
@@ -277,7 +362,7 @@ export function chief(_ctx: Ctx): Screen {
   function switchChief() {
     if (wallet.active?.playerId === id) return;
     id = wallet.active?.playerId;
-    look = readChief(id); saved = readLooks(id); past.length = future.length = 0;
+    look = readChief(id); saved = readLooks(id); locks = readLocks(id); group = 'Full look'; past.length = future.length = 0;
     dialog.close(); note.hidden = true; showSection();
   }
   const off = wallet.onChange(switchChief);

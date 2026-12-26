@@ -20,6 +20,7 @@ export interface Room {
 export interface Home extends Room {
   /** Friendships are cosmetic and never decay. */
   hearts: number[];
+  ribbons: number[];
   pastimes: number;
   record: number;
   stamps: string[];
@@ -31,7 +32,7 @@ export function newHome(): Home {
   return {
     title: 0, companion: 8, rug: 0, light: 0,
     items: [[4, 13, 66], [2, 86, 66], [5, 12, 84], [0, 84, 88]].map(([kind, x, y]) => ({ kind, x, y, flip: false, size: 1 })),
-    hearts: Array(16).fill(0), pastimes: 0, record: 0, stamps: [], hosts: {}, firstToss: undefined,
+    hearts: Array(16).fill(0), ribbons: [], pastimes: 0, record: 0, stamps: [], hosts: {}, firstToss: undefined,
   };
 }
 
@@ -59,6 +60,7 @@ export function normalizeHome(value: unknown): Home {
   const raw = value as Home;
   return {
     ...room,
+    ribbons: Array.isArray(raw.ribbons) ? [...new Set(raw.ribbons.filter(id => valid(id, 15, 1)))] : [],
     hearts: Array.from({ length: 16 }, (_, i) => int(raw.hearts?.[i], 9999)),
     pastimes: int(raw.pastimes, 99999), record: int(raw.record, 15),
     firstToss: valid(raw.firstToss?.kin, 15, 1) && valid(raw.firstToss?.score, 15)
@@ -134,6 +136,7 @@ function mergeHome(before: Home, edited: Home, latest: Home): Home {
     hearts: latest.hearts.map((n, i) => Math.min(9999, n + Math.max(0, edited.hearts[i] - before.hearts[i]))),
     pastimes: Math.min(99999, latest.pastimes + Math.max(0, edited.pastimes - before.pastimes)),
     record: Math.max(latest.record, edited.record),
+    ribbons: [...new Set([...latest.ribbons, ...edited.ribbons])],
     firstToss: latest.firstToss ?? edited.firstToss,
     stamps: [...new Set([...latest.stamps, ...edited.stamps])].slice(0, 60),
     hosts: { ...edited.hosts, ...latest.hosts },

@@ -115,10 +115,10 @@ env: { CI: true }
 ```
 
 `scripts/smoke.mjs` builds into its own temp directory and serves it the way a static host would.
-The CDP driver in `qa/lib/cdp.mjs` opens 17 routes in headless Chrome. It tests the title, Chief, Sticker Studio,
+The CDP driver in `qa/lib/cdp.mjs` opens 18 routes in headless Chrome. It tests the title, Chief, Sticker Studio, raid practice,
 Nook, Comics, Arcade and its five games, Hunt, Den, Prowl, Glow, Kin and Glyphs at desktop and phone sizes,
 first against the live testnet and again with the testnet unresolvable.
-The full run covers 68 cases. The quick run covers the 17 live desktop cases.
+The full run covers 72 cases. The quick run covers the 18 live desktop cases.
 Canvas checks sample actual painted colors, and the arcade cover sheet must decode.
 
 For deeper local checks, start a built preview on localhost and run the first two commands with its address.

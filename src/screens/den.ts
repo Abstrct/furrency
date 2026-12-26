@@ -1,7 +1,7 @@
 /* The Den: local play and confirmed memories sit alongside the live island.
  * Only real game actions pass through deed(). Visiting another den is read-only. */
 import './den.css';
-import { h, clear, toast, confirmBox, keepFocus, stable, modal } from '../core/dom';
+import { h, svg, clear, toast, confirmBox, keepFocus, stable, modal } from '../core/dom';
 import type { Ctx, Screen } from './types';
 import { mountStage } from '../art/stage';
 import { DenScene, type DenUnit, type FreeSlot } from '../scenes/den';
@@ -30,6 +30,8 @@ import { spendableAlpha } from '../game/funds';
 import { parseAlpha } from '../core/util';
 import { bondName, festival, homeKey, readHome, saveHome, watchHome, type Home } from '../game/home';
 import { kinLine, kinMemory, kinMood, recallDeeds, type BondCue, type KinCue, type KinMemory } from '../game/personality';
+import { beeLine, denHello, denHost } from '../game/den-welcome';
+import { denFrame } from '../scenes/den-layout';
 
 const flag = (k: string) => { try { return !!localStorage.getItem(k); } catch { return false; } };
 const mark = (key: string) => { try { localStorage.setItem(key, '1'); } catch { /* private browsing */ } };
@@ -79,7 +81,25 @@ export function den(ctx: Ctx): Screen {
   const omensEl = h('div', { class: 'omens', role: 'status' });
   const dockEl = h('nav', { class: 'dock', 'aria-label': 'Deeds' });
   const intro = h('section', { class: 'den-preview', 'aria-label': 'Den preview', hidden: true });
-  const el = h('div', { class: 'screen den-view' }, canvas, intro, packEl, cardEl, omensEl, dockEl);
+  // Sun Lion wasn't kidding about the bee. Let fingers and keyboards
+  // discover her, keeping the target still even while the wings flutter.
+  const bee = h('button', { type: 'button', class: 'den-bee', 'aria-label': 'Say hello to the bee',
+    title: 'Say hello to the bee', hidden: true, onclick: greetBee },
+    svg(`<svg viewBox="0 0 72 64" fill="#ffce19" stroke="#110d29" stroke-width="3" stroke-linejoin="round" aria-hidden="true">
+      <g class="den-wings" fill="#b1fbff">
+        <path d="M39 32C19 17 27 2 36 6Q45 9 39 32Z"/>
+        <path d="M38 32C43 4 64 6 61 19Q59 26 38 32Z"/>
+      </g>
+      <path d="M55 33L68 35L57 44Z" fill="#110d29"/>
+      <ellipse cx="37" cy="38" rx="23" ry="16"/>
+      <path d="M37 23Q44 39 36 53L46 52Q52 37 46 24Z" fill="#110d29"/>
+      <circle cx="21" cy="38" r="15"/>
+      <path d="M18 24Q14 14 9 17M24 23Q24 16 27 13" fill="none" stroke-linecap="round"/>
+      <path d="M14 34V37M25 34V37" stroke-width="4" stroke-linecap="round"/>
+      <path d="M16 42Q20 47 24 42" fill="none" stroke-width="2.5" stroke-linecap="round"/>
+      <path d="M10 41L13 41M27 41H30" stroke="#ff6968" stroke-linecap="round"/>
+    </svg>`));
+  const el = h('div', { class: 'screen den-view' }, canvas, intro, bee, packEl, cardEl, omensEl, dockEl);
 
   const scene = new DenScene();
   scene.onPick = (id) => {
@@ -89,14 +109,33 @@ export function den(ctx: Ctx): Screen {
   scene.onSlot = (s) => { const p = player(); if (p && mine()) callDialog(p, s); else if (!wallet.active?.playerId) ctx.pact(); };
   const stage = mountStage(canvas, scene, 'den');
 
-  let shown = 0;
   const guest = () => !player() && !watching && !wallet.active?.playerId && !enlisting.running;
 
   // The Nook's friendship follows the species. A personal memory belongs to
   // one specific pack member, even when two identical kin stand side by side.
   const memories = new Map<string, KinMemory>();
   let home = readHome();
-  let reply: { cue: KinCue; variant: number } | null = null;
+  const host = denHost(home, SHOWCASE.map(([type]) => type));
+  let shown = SHOWCASE.findIndex(([type]) => type === host);
+  let reply: { cue: KinCue; variant: number; line?: string } | null = null;
+  const visits = SHOWCASE.map(() => 0);
+  function greetBee() {
+    if (!guest()) return;
+    const type = SHOWCASE[shown][0];
+    reply = { cue: 'greet', variant: 0, line: beeLine(type, visits[shown]++) };
+    scene.buzz(type);
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      bee.getAnimations().forEach(a => a.cancel());
+      bee.animate([
+        { transform: 'translate(0) rotate(0)' },
+        { transform: 'translate(-70%, 24%) rotate(-23deg)', offset: .3 },
+        { transform: 'translate(-40%, -25%) rotate(18deg)', offset: .6 },
+        { transform: 'translate(0) rotate(0)' },
+      ], { duration: 850, easing: 'ease-in-out' });
+    }
+    audio.bell(870, .04, .14);
+    preview();
+  }
   let lastTouch = -1000;
   let knownKin = '';
   const memoryKey = (chief: string | null, id: string) => 'furrency.den.memory.v1.' + homeKey(chief) + '.' + id;
@@ -168,7 +207,8 @@ export function den(ctx: Ctx): Screen {
     const count = home.hearts[type] ?? (m.pet + m.play);
     const asleep = s && !s.online;
     const cue = asleep ? 'rest' : reply?.cue === 'rest' ? 'greet' : reply?.cue ?? 'greet';
-    const line = kinLine(type, cue, reply?.variant ?? (count ? 1 : 0));
+    const line = cue === 'greet' ? reply?.line ?? denHello(type, home, m) : kinLine(type, cue, reply?.variant ?? (count ? 1 : 0));
+    const friend = [bondName(count), count ? [glyph('fur', 14), count] : null];
     const button = (action: BondCue, icon: GlyphName, label: string) =>
       h('button', { type: 'button', class: 'den-' + action, onclick: () => bond(s?.id ?? null, type, action) }, glyph(icon, 18), label);
     return h('div', { class: 'den-bond', 'data-cue': cue },
@@ -176,11 +216,13 @@ export function den(ctx: Ctx): Screen {
         h('b', null, kinMood(type, cue)), h('span', null, line)),
       h('div', { class: 'den-social' },
         button('pet', 'fur', 'PET'), asleep ? null : button('play', 'arcade', 'PLAY'),
-        h('span', { title: 'Friendship on this device' }, bondName(count), count ? [glyph('fur', 14), count] : null)),
+        s && type <= 15 ? h('a', { class: 'den-pal', href: '#/nook', title: 'Visit your Nook · Friendship on this device' },
+          h('span', null, friend), h('small', null, 'NOOK', glyph('go', 13))) :
+          h('span', { title: 'Friendship on this device' }, friend)),
       m.deed ? h('small', { class: 'den-memory' }, glyph('book', 15), 'I remember ' + m.deed + '.') : null);
   }
   function preview() {
-    intro.hidden = !guest();
+    bee.hidden = intro.hidden = !guest();
     const [id, icon, role] = SHOWCASE[shown];
     scene.preview = intro.hidden ? null : id;
     if (intro.hidden) return;
@@ -197,7 +239,10 @@ export function den(ctx: Ctx): Screen {
             ...SHOWCASE.map(([type], i) => h('button', { type: 'button', 'aria-label': beastName(type) + (home.hearts[type] ? ', friend' : ''), 'aria-pressed': String(shown === i),
               onclick: () => { shown = i; reply = null; preview(); scene.react('preview', type, 'greet'); audio.click(); } },
             kinIcon(type, 84, { still: true, crown: type === 1, seedFrom: String(type) }), lore(type).role, home.hearts[type] ? glyph('fur', 18) : null))),
-          h('span', { class: 'den-challenge', role: 'status' }, met === SHOWCASE.length ? 'TRIO BEFRIENDED!' : 'PET OR PLAY WITH ALL 3', h('strong', null, met + '/3'))),
+          met === SHOWCASE.length ?
+            h('a', { class: 'den-challenge done', href: home.firstToss ? '#/book/toss' : '#/nook' },
+              h('span', null, home.firstToss ? 'READ COMIC' : 'PLAY CATCH', glyph('go', 13)), h('strong', null, '3/3')) :
+            h('span', { class: 'den-challenge', role: 'status' }, 'PET OR PLAY WITH ALL 3', h('strong', null, met + '/3'))),
         h('div', { class: 'den-join' },
           h('button', { type: 'button', class: 'cbtn yellow', onclick: () => ctx.pact() },
             glyph('paw', 20), wallet.state === 'locked' ? 'UNLOCK' : 'JOIN'),
@@ -264,6 +309,16 @@ export function den(ctx: Ctx): Screen {
     if (d.activation === 'no_ore') return d.kind === 'mine' ? 'DEN EMPTY' : 'NEEDS A SHARD';
     if (d.activation === 'under_raid') return 'UNDER PROWL';
     return 'NOT READY';
+  }
+  function wakeHelp(block: string) {
+    switch (block) {
+      case 'WAKING…': return 'Wake sent. Waiting for confirmation.';
+      case 'DONE TODAY': return 'Today’s work is done. Check back at 00:00 UTC.';
+      case 'DEN EMPTY': return 'Nothing left to dig here. Check Roam for a new Den.';
+      case 'NEEDS A SHARD': return 'Badger needs a shard. Dig with Mole or scout in Hunt.';
+      case 'UNDER PROWL': return 'Wait for the raid to end before waking this Kin.';
+      default: return 'This Kin can’t wake yet. Check the daily run for updates.';
+    }
   }
   function stateWord(s: OwnedStruct): [string, string] {
     if (!s.built) return ['CALLING', 'var(--cyan)'];
@@ -379,8 +434,9 @@ export function den(ctx: Ctx): Screen {
   function overview(p: PlayerState, card: HTMLElement) {
     const denName = worldLabel(p.planet?.Planet.name) || (watching ? playerName(p) + ' DEN' : 'MY DEN');
     const stat = (g: GlyphName, label: string, n: number) => h('span', null, glyph(g, 18), label, h('b', null, String(n)));
-    card.append(h('button', { type: 'button', class: 'x den-close-summary', 'aria-label': 'Close overview', onclick: () => pick(null) }, glyph('close', 18, '#FFF8E7')),
-      h('h2', { class: 'den-name' }, glyph('den', 25), denName.toUpperCase()),
+    card.append(h('div', { class: 'den-head' },
+      h('button', { type: 'button', class: 'x den-close-summary', 'aria-label': 'Close overview', onclick: () => pick(null) }, glyph('close', 18, '#FFF8E7')),
+      h('h2', { class: 'den-name' }, glyph('den', 25), denName.toUpperCase())),
       h('div', { class: 'den-reserves' },
         p.planet ? stat('dig', 'LEFT', num(p.planet.gridAttributes?.ore)) : null,
         stat('shard', 'SHARD', p.ore),
@@ -421,12 +477,11 @@ export function den(ctx: Ctx): Screen {
     const reach = [...new Set([...reachOf(t.primaryWeaponAmbits), ...reachOf(t.secondaryWeaponAmbits)])];
     const zone = totem ? 'TOTEM' : REALM_NAME[realmOf(s)];
     card.append(
-      // a way out that isn't "tap empty ground": ✕ here, and Escape (below)
-      h('button', { type: 'button', class: 'x', 'aria-label': 'Close', style: { position: 'absolute', top: '6px', right: '6px', zIndex: '2' }, onclick: () => pick(null) }, glyph('close', 18, '#FFF8E7')),
-      h('div', { class: 'row', style: { flexWrap: 'nowrap', alignItems: 'flex-start', gap: '12px' } },
+      h('div', { class: 'row den-head', style: { flexWrap: 'nowrap', alignItems: 'flex-start', gap: '10px' } },
+        h('button', { type: 'button', class: 'x', 'aria-label': 'Close', onclick: () => pick(null) }, glyph('close', 18, '#FFF8E7')),
         h('div', { class: 'den-portrait' }, kinIcon(s.typeId, 100, { seedFrom: s.id, crown: s.typeId === 1, asleep: s.built && !s.online, building: s.built ? null : buildProgress(s), hp: s.health / t.maxHealth })),
-        h('div', { style: { minWidth: '0' } },
-          h('div', { class: 'row', style: { gap: '6px', paddingRight: '36px' } }, h('span', { class: 'chip', style: { color: totem ? 'var(--yellow)' : REALM_COLOR[realmOf(s)] } }, zone), h('span', { class: 'chip', style: { color } }, st)),
+        h('div', { class: 'den-identity' },
+          h('div', { class: 'row', style: { gap: '4px' } }, h('span', { class: 'chip', style: { color: totem ? 'var(--yellow)' : REALM_COLOR[realmOf(s)] } }, zone), h('span', { class: 'chip', style: { color } }, st)),
           h('h3', { style: { fontSize: '30px', color: 'var(--yellow)', marginTop: '6px' } }, L.name),
           h('div', { class: 'boomtxt', style: { fontSize: '20px', color: 'var(--pink)' } }, L.role),
           h('div', { style: { marginTop: '4px' } }, hearts(s.health, t.maxHealth)))),
@@ -444,15 +499,18 @@ export function den(ctx: Ctx): Screen {
       glyph('wait', 19), h('span', { class: 'den-eta' }, cardWait(s))));
     else if (d) card.append(h('div', { class: 'den-eta' }, cardWait(s)));
     const acts = h('div', { class: 'acts' });
+    let blocked = '';
     if (!s.built) acts.append(h('a', { class: 'cbtn small yellow', href: '#/hunt' }, glyph('hunt', 20), 'SCOUT'));
     for (const v of verbsFor(p, s)) {
       const block = v.id === 'on' ? wakeBlock(s) : '';
-      acts.append(h('button', { type: 'button', class: `cbtn small ${VERB_COLOR[v.id] || ''}`, title: block || v.hint, disabled: !!block, onclick: async () => {
+      if (block) blocked = block;
+      acts.append(h('button', { type: 'button', class: `cbtn small ${VERB_COLOR[v.id] || ''}`, title: block || v.hint, disabled: !!block,
+        'aria-describedby': block ? 'den-wake-help' : null, onclick: async () => {
         if (v.danger && !(await confirmBox(`${v.label}?`, [beastName(s.typeId)], v.label))) return;
         if (v.id === 'off' && pow.rig(s.id)?.job && !(await confirmBox('STOP TODAY?', ['HOWL STARTS OVER'], 'NAP'))) return;
         if (v.id === 'off' && s.typeId === 1 && !(await confirmBox('KING NAP?', ['NO CALLS', 'NO PROWL'], 'NAP'))) return;
         deed(p, v.run, v.id !== 'off' && v.id !== 'cancel', s.id);
-      } }, glyph(VERB_GLYPH[v.id] || 'go', 20, v.id === 'cancel' ? '#FFF8E7' : '#0A0612'), v.label, v.cost ? h('span', { class: 'cost', 'aria-label': `Needs ${v.cost} pulse` }, glyph('pulse', 14), `${v.cost}+`) : null));
+      } }, glyph(VERB_GLYPH[v.id] || 'go', 20, block || v.id === 'cancel' ? '#FFF8E7' : '#0A0612'), v.label, v.cost ? h('span', { class: 'cost', 'aria-label': `Needs ${v.cost} pulse` }, glyph('pulse', 14), `${v.cost}+`) : null));
     }
     if (s.built && t.generatingRate > 0) acts.append(h('button', { type: 'button', class: 'cbtn small yellow', onclick: () => feedDialog(p, s) }, glyph('feed', 20, '#0A0612'), 'FEED'));
     if (s.built && !totem && s.typeId !== 1 && !s.protectedStructIndex) acts.append(h('button', { type: 'button', class: 'cbtn small', onclick: () => guardDialog(p, s) }, glyph('guard', 20, '#0A0612'), 'GUARD', h('span', { class: 'cost' }, `${t.defendChangeCharge}`)));
@@ -461,11 +519,15 @@ export function den(ctx: Ctx): Screen {
       if (await confirmBox('RELEASE?', [beastName(s.typeId), 'GONE FOR GOOD'], 'RELEASE')) deed(p, () => act.trash(p, s), true, s.id);
     } }, glyph('release', 18, '#0A0612'), 'RELEASE'));
     card.append(acts);
+    if (blocked) card.append(h('p', { class: 'den-wake-help', id: 'den-wake-help' },
+      glyph('wait', 18), wakeHelp(blocked)));
     if (s.typeId === 1 && s.built) {
       card.append(h('p', { class: 'tag', style: { margin: '14px 0 0', color: 'var(--cyan)' } }, `LEAP · ${t.moveCharge} PULSE`),
         h('div', { class: 'zones', role: 'group', 'aria-label': 'Leap' }, ...REALMS.map((r) => {
           const here = realmOf(s) === r;
-          return h('button', { type: 'button', class: here ? 'on' : '', 'aria-pressed': String(here), style: { '--c': REALM_COLOR[r] }, onclick: () => { if (!here) deed(p, () => act.move(p, s, 'fleet', AMBIT_OF_REALM[r], 0), true, s.id); } },
+          return h('button', { type: 'button', class: here ? 'on' : '', 'aria-pressed': String(here),
+            'aria-label': here ? REALM_NAME[r] + ', current zone' : 'Leap to ' + REALM_NAME[r], 'aria-disabled': here ? 'true' : null,
+            style: { '--c': REALM_COLOR[r] }, onclick: () => { if (!here) deed(p, () => act.move(p, s, 'fleet', AMBIT_OF_REALM[r], 0), true, s.id); } },
             glyph(r, 18, here ? '#0A0612' : REALM_COLOR[r]), REALM_NAME[r]);
         })));
     }
@@ -698,11 +760,17 @@ export function den(ctx: Ctx): Screen {
             why ? h('span', { class: 'why' }, why) : null);
         })));
     }
+    const block = buildBlock(p);
+    const help = block === 'LOW GLOW' || spare <= 0n ? 'Check Glow to see what’s drawing power.' :
+      block === 'PACK AWAY' ? 'Bring your pack home to call more Kin.' :
+      block === 'KING NAPS' ? 'Wake Sun Lion before calling more Kin.' :
+      block === 'NO KING' && kingGone ? 'Call Sun Lion first to lead your pack.' : '';
     const veil = dialog(slot ? `CALL · ${REALM_NAME[slot.zone]}` : 'CALL', 'var(--pink)', [
       h('div', { class: 'row', style: { marginBottom: '10px' } }, h('span', { class: 'chip fill', style: { '--c': 'var(--cyan)' } }, `GLOW ${spare < 0n ? '−' : ''}${fmtMana(spare < 0n ? -spare : spare)}`), h('span', { class: 'chip fill', style: { '--c': 'var(--paper)' } }, `PULSE ${ch >= 99 ? 'FULL' : ch}`)),
       h('p', { id: 'den-call-hint', class: 'den-call-wait' }, glyph('wait', 22),
         h('span', null, h('strong', null, 'Calls can take several minutes. '),
           pow.settings.enabled ? 'Keep this tab open. Scout dens in Hunt and check Howl for an estimate.' : 'Turn on Howl and keep this tab open to finish.')),
+      help ? h('p', { class: 'den-call-help' }, glyph('book', 18), help) : null,
       jumps.childElementCount > 1 ? jumps : null, box], true);
     veil.querySelector('[role="dialog"]')?.setAttribute('aria-describedby', 'den-call-hint');
   }
@@ -840,6 +908,11 @@ export function den(ctx: Ctx): Screen {
     if (!intro.hidden) {
       const card = intro.getBoundingClientRect();
       scene.inset = { l: stacked ? 0 : Math.min(c.width * .48, card.right - c.left), r: 0, b: stacked ? Math.max(0, c.bottom - card.top - (c.height < 510 ? 12 : 24)) : 0, t: 0 };
+      const { cx, span, field, land } = denFrame(c.width, c.height, scene.inset);
+      const s = Math.min(320, field * .365, span * .59);
+      const edge = bee.offsetWidth / 2 + 6;
+      bee.style.left = Math.min(c.width - edge, cx + s * .77 + 30) + 'px';
+      bee.style.top = Math.max(edge, land - s * 1.06) + 'px';
       return;
     }
     const pack = packEl.getBoundingClientRect(), card = cardEl.getBoundingClientRect();

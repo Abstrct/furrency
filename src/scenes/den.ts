@@ -72,6 +72,7 @@ export class DenScene implements Scene {
 
   /** Only used in the guest showcase. Preview taps never dispatch deeds. */
   preview: number | null = null;
+  private beeVisitor: { type: number; age: number } | null = null;
   private reaction: { id: string; type: number; cue: KinCue; age: number } | null = null;
   private sky = weather(new Date());
   private nextWeather = Date.now() + 60000;
@@ -87,7 +88,31 @@ export class DenScene implements Scene {
   }
 
   react(id: string, type: number, cue: KinCue) {
+    this.beeVisitor = null;
     this.reaction = this.still.matches ? null : { id, type, cue, age: 0 };
+  }
+
+  buzz(type: number) {
+    this.reaction = null;
+    this.beeVisitor = this.still.matches ? null : { type, age: 0 };
+  }
+
+  /** Keep feet and hit targets planted. The king jumps away from the bee,
+   * the mole ducks, and the badger leans over to hear the union news. */
+  private idle(c: CanvasRenderingContext2D, id: string, type: number, x: number, y: number, s: number, t: number) {
+    if (this.still.matches || this.reaction?.id === id) return;
+    const bee = id === 'preview' && this.beeVisitor?.type === type ? this.beeVisitor : null;
+    const phase = bee ? bee.age : (t + type * .71) % 7.5;
+    if (phase >= 1) return;
+    const k = Math.sin(phase * Math.PI) ** 2;
+    const recoil = bee && type === 1;
+    const hop = recoil ? Math.sin(Math.min(1, phase / .58) * Math.PI) * .1 : 0;
+    const tilt = bee ? type === 1 ? -.16 : type === 15 ? .14 : -.05 :
+      (type === 1 ? -.04 : type === 15 ? .07 : .05) * Math.sin(phase * Math.PI * 2);
+    c.translate(x - (recoil ? k * .14 * s : 0), y - hop * s);
+    c.rotate(tilt * k);
+    c.scale(1, 1 + k * (type === 14 ? bee ? -.23 : -.07 : type === 1 ? .035 : -.03));
+    c.translate(-x, -y);
   }
 
   /** Lean into a scritch, dodge a ball or bow. Keep the hit area planted
@@ -159,6 +184,7 @@ export class DenScene implements Scene {
     const age = still ? 1 : t - this.born;
     if (still) t = 0;
     if (this.reaction && (still || (this.reaction.age += dt) >= 1.35)) this.reaction = null;
+    if (this.beeVisitor && (still || !guest || (this.beeVisitor.age += dt) >= 1)) this.beeVisitor = null;
     if (Date.now() >= this.nextWeather) {
       this.sky = weather(new Date());
       this.nextWeather = Date.now() + 60000;
@@ -194,6 +220,7 @@ export class DenScene implements Scene {
         ctx.fillStyle = '#041c41a3';
         ctx.beginPath(); ctx.ellipse(cx, land, s * .48, s * 0.045, 0, 0, Math.PI * 2); ctx.fill();
         ctx.globalAlpha = k;
+        this.idle(ctx, 'preview', this.preview!, cx, land, s, t);
         this.pose(ctx, 'preview', cx, land, s);
         drawKin(ctx, this.preview!, cx, land - s * (1 - k) * 0.35, s, { t, seed: this.preview! * 11, crown: this.preview === 1 });
         ctx.restore();
@@ -243,6 +270,7 @@ export class DenScene implements Scene {
         if (intro <= 0) continue;
         ctx.save();
         if (intro < 1) { const k = 1 - Math.pow(1 - intro, 3); ctx.translate(p.x, p.y); ctx.scale(k, 0.6 + 0.4 * k); ctx.translate(-p.x, -p.y); }
+        if (!u.asleep && u.building == null && !fl && !lg) this.idle(ctx, u.id, u.type, p.x, p.y, p.s, t);
         this.pose(ctx, u.id, p.x, p.y, p.s);
         drawKin(ctx, u.type, p.x, p.y, p.s, { t, seed: seedOf(u.id), asleep: u.asleep, hidden: u.hidden, building: u.building, flash: fl, enemy: v.enemy, crown: u.king, hp: u.maxHp ? u.hp / u.maxHp : 1, lunge: still ? 0 : Math.sin(lg * Math.PI) });
         ctx.restore();
@@ -254,7 +282,7 @@ export class DenScene implements Scene {
           workRing(ctx, p.x - p.s * 0.42, p.y - p.s * 1.02, Math.max(8, p.s * 0.17), progress, word === 'CALL' ? '#46fff2' : '#ffda51', t, label);
         }
         if (u.guarding && !u.building) drawGlyph(ctx, 'guard', p.x - p.s * 0.48, p.y - p.s * 0.2, p.s * 0.26, PAPER, 3);
-        hits.push({ id: u.id, x: p.x, y: p.y - p.s * 0.6, r: Math.max(21, p.s * 0.62) });
+        hits.push({ id: u.id, x: p.x, y: p.y - p.s * 0.6, r: Math.max(22, p.s * 0.62) });
         if (sel || hov || (slot.room >= 120 && slot.row === 0 && field > 420)) {
           tagUnder(ctx, u, p.x, p.y, sel || hov);
         }
@@ -264,7 +292,7 @@ export class DenScene implements Scene {
         const slot = layout[i++], s = Math.min(60, slot.s * RING);
         const id = `free:${z}:${f.totem ? 'p' : 'f'}:${f.slot}`;
         freeRing(ctx, slot.x, slot.y, s, t, f.totem, this.hovered === id);
-        hits.push({ id, x: slot.x, y: slot.y - s * 0.45, r: Math.max(21, s * 0.5) });
+        hits.push({ id, x: slot.x, y: slot.y - s * 0.45, r: Math.max(22, s * 0.5) });
       }
       zoneLabel(ctx, frame, z);
       if (z === 'root') water(ctx, w, h, sea, t);

@@ -294,3 +294,63 @@
   .ch-head a svg { display: none; }
   .ch-head a { font-size: 15px; }
 }
+
+/* The lock panel changes how the dice behave, never the Chief's stored appearance. */
+.ch-sky .ch-locks {
+  position: absolute; top: 14px; right: 66px; min-width: 44px; width: auto;
+  font-size: 18px; padding: 0 10px; gap: 5px;
+}
+.ch-sky .ch-locks.active { background: var(--yellow); color: var(--ink); }
+.ch-export p { text-align: left; margin: 8px 0 12px; color: var(--ch-muted); font-size: 14px; font-weight: 750; }
+.ch-lock-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+.ch-lock-grid button {
+  display: flex; align-items: center; gap: 9px; padding: 6px 9px; min-height: 50px;
+  background: #2a244c; border: 2px solid #514877; color: #c6c2e5; border-radius: 10px;
+  font: 850 12px/1.2 var(--ui); text-align: left;
+}
+.ch-lock-grid button span { min-width: 0; }
+.ch-lock-grid b {
+  display: block; color: var(--paper); font: 900 15px/1.25 var(--ui); white-space: normal;
+  overflow-wrap: anywhere;
+}
+.ch-lock-grid svg { flex: none; opacity: .35; }
+.ch-lock-grid [aria-pressed=true] { color: var(--yellow); border-color: var(--yellow); background: #423450; }
+.ch-lock-grid [aria-pressed=true] svg { opacity: 1; }
+.ch-lock-grid [aria-pressed=true] b { color: var(--yellow); }
+.ch-lock-row { display: flex; gap: 8px; padding: 10px 0 5px; background: #1c193e; position: sticky; bottom: -10px; }
+.ch-lock-row button { flex: 1; gap: 4px; }
+.ch-lock-row .ch-random { flex: 1.25; }
+.ch-export:has(.ch-lock-grid) { max-height: 93dvh; scroll-padding-block: 60px; }
+.ch-export:has(.ch-lock-grid) .ch-export-head { background: #1c193e; position: sticky; top: -14px; z-index: 2; padding: 5px 0; }
+.ch-borrow {
+  display: flex; align-items: center; gap: 6px; justify-content: space-between; color: var(--ch-muted);
+  font: 900 14px/1.15 var(--ui); margin-bottom: 14px;
+}
+.ch-borrow select {
+  min-height: 44px; font: 800 16px var(--ui); color: var(--paper); cursor: pointer;
+  background: #0f0c27; border: 1px solid var(--ch-line); padding: 0 8px; border-radius: 10px;
+}
+.ch-slot .ch-choice { padding-top: 26px; }
+.ch-slot .ch-choice[aria-pressed=true]::after { top: 8px; }
+.ch-slot .ch-remove { min-width: 38px; min-height: 38px; }
+.ch-choice:focus-visible, .ch-swatch:focus-visible { box-shadow: 0 0 0 4px var(--cyan) !important; outline: 2px solid var(--ink); outline-offset: 0; }
+@container ((width < 740px) and (height > 444px)) or (width < 480px) or ((width < 870px) and (height > 790px)) {
+  .ch-sky .ch-locks { top: 6px; right: 47px; min-width: 36px; padding: 0 6px; font-size: 15px; border-radius: 9px; }
+}
+@container (height <= 444px) and (width >= 480px) {
+  .ch-sky .ch-locks { top: 43px; right: 4px; padding: 2px; min-width: 32px; font-size: 14px; }
+  .ch-sky .ch-locks:not(.active) span { display: none; }
+}
+@container (width < 366px) {
+  .ch-sky .ch-locks { right: 43px; padding: 0 4px; }
+  .ch-sky .ch-locks:not(.active) span { display: none; }
+}
+@media (max-width: 480px) {
+  .ch-export:has(.ch-lock-grid) { padding: 10px; }
+  .ch-export:has(.ch-lock-grid) .ch-export-head { top: -10px; }
+  .ch-export:has(.ch-lock-grid) h2 { font-size: 24px; }
+  .ch-lock-row button { font-size: 16px; }
+  .ch-lock-row svg { display: none; }
+  .ch-lock-grid button { padding: 4px; gap: 6px; }
+  .ch-lock-grid b { font-size: 13px; }
+}

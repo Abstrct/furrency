@@ -105,6 +105,31 @@ export function stickers(_ctx: Ctx): Screen {
     tabs.append(b);
     return sample;
   });
+  tabs.addEventListener('keydown', e => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    const cols = getComputedStyle(tabs).gridTemplateColumns.split(' ').length;
+    const target: Record<string, number> = {
+      ArrowRight: selected + 1, ArrowLeft: selected - 1, ArrowDown: selected + cols,
+      ArrowUp: selected - cols, Home: 0, End: pack.length - 1,
+    };
+    if (!Object.hasOwn(target, e.key)) return;
+    e.preventDefault();
+    const tile = samples[Math.max(0, Math.min(pack.length - 1, target[e.key]))].parentElement!;
+    tile.focus(); tile.click();
+  });
+  let start: PointerEvent | null = null;
+  preview.onpointerdown = e => {
+    if (e.isPrimary) { start = e; preview.setPointerCapture(e.pointerId); }
+  };
+  preview.onpointercancel = () => { start = null; };
+  preview.onpointerup = e => {
+    if (!start || e.pointerId !== start.pointerId) return;
+    const x = e.clientX - start.clientX, y = e.clientY - start.clientY;
+    start = null;
+    if (Math.abs(x) < 42 || Math.abs(y) > Math.abs(x) * .7) return;
+    const tile = samples[(selected + pack.length - Math.sign(x)) % pack.length].parentElement!;
+    tile.click(); tile.scrollIntoView({ block: 'nearest' });
+  };
   const button = (text: string, icon: GlyphName, click: () => void, cls = '') =>
     h('button', { type: 'button', class: 'st-button ' + cls, onclick: click }, glyph(icon, 18), text);
   const first = button('Classic', 'star', () => { alternate = false; words = true; refresh(true); });
@@ -136,6 +161,7 @@ export function stickers(_ctx: Ctx): Screen {
     quiet.setAttribute('aria-pressed', String(!words));
     samples.forEach((sample, i) => {
       const b = sample.parentElement!;
+      b.tabIndex = i === selected ? 0 : -1;
       b.setAttribute('aria-pressed', String(i === selected));
       b.setAttribute('aria-label', caption(i) || pack[i][0] + ' · ' + pack[i][1]);
       if (all) sticker(sample, look, i, caption(i));

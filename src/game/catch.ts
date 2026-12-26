@@ -10,3 +10,9 @@ export function catchScore(t: number, steady = false) {
   const offset = Math.abs(.78 - t);
   return offset <= .04 ? 3 : offset <= .095 ? 2 : offset <= (steady ? .21 : .15) ? 1 : 0;
 }
+export function catchFeedback(t: number, steady = false) {
+  const points = catchScore(t, steady);
+  if (points) return ['', 'Got it!', 'Nice catch!', 'Perfect!'][points] + '  +' + points;
+  if (t >= 1) return 'It got away! Tap as the yarn enters the ring.';
+  return t < .78 ? 'Early! Wait for the yarn to reach the ring.' : 'Late! Tap a beat sooner.';
+}

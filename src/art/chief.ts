@@ -11,6 +11,29 @@ function path(d: string) {
   return p;
 }
 
+// The same brow, muzzle and ear sockets fit these different skulls. Keeping the
+// sockets in one place means an accessory can be worn by any species.
+const faces: Record<string, string> = {
+  Foxes: 'M0 51Q65 46 77 102L90 95L84 112L101 106L87 134L98 128Q83 155 55 160Q39 178 0 187Q-39 178 -55 160Q-83 155 -98 128L-87 134L-101 106L-84 112L-90 95L-77 102Q-65 46 0 51Z',
+  'Wild dogs': 'M0 48L28 52L24 46Q66 53 79 94L96 80L90 104L105 99L91 135L105 132L79 159L83 166L44 173L46 181L0 188L-46 181L-44 173L-83 166L-79 159L-105 132L-91 135L-105 99L-90 104L-96 80L-79 94Q-66 53 -24 46L-28 52Z',
+  Cats: 'M0 45C60 44 80 77 82 109L91 102L87 120L96 117Q94 157 53 171Q30 180 0 180Q-30 180 -53 171Q-94 157 -96 117L-87 120L-91 102L-82 109C-80 77 -60 44 0 45Z',
+  'Big cats': 'M0 45Q70 41 82 88L96 77L88 98L101 93L95 124L104 120Q98 151 73 158L74 165Q39 189 0 188Q-39 189 -74 165L-73 158Q-98 151 -104 120L-95 124L-101 93L-88 98L-96 77L-82 88Q-70 41 0 45Z',
+  Bears: 'M0 49C54 46 94 70 94 120C97 178 50 190 0 190C-50 190 -97 178 -94 120C-94 70 -54 46 0 49Z',
+  Burrowers: 'M0 50Q60 50 74 97C110 112 111 161 69 174Q24 185 0 183Q-24 185 -69 174C-111 161 -110 112 -74 97Q-60 50 0 50Z',
+  'Long ears': 'M0 43Q62 43 70 108C92 127 83 165 56 172Q0 192 -56 172C-83 165 -92 127 -70 108Q-62 43 0 43Z',
+  Forest: 'M0 44C62 43 81 78 74 124Q69 148 47 162Q24 192 0 191Q-24 192 -47 162Q-69 148 -74 124C-81 78 -62 43 0 44Z',
+  Hills: 'M0 43C58 39 82 69 82 105L86 96L88 113Q92 155 67 173L69 166Q49 194 0 194Q-49 194 -69 166L-67 173Q-92 155 -88 113L-86 96L-82 105C-82 69 -58 39 0 43Z',
+  Pups: 'M0 46Q75 44 77 103Q94 134 77 157L72 155Q52 189 0 187Q-52 189 -72 155L-77 157Q-94 134 -77 103Q-75 44 0 46Z',
+  Garden: 'M0 51Q64 48 72 108Q85 147 47 168L38 179L31 174L18 185L12 181L0 189L-12 181L-18 185L-31 174L-38 179L-47 168Q-85 147 -72 108Q-64 48 0 51Z',
+  Night: 'M0 56L12 48L12 55Q80 54 80 98L94 93L81 123L87 119L78 139L82 137Q56 174 0 183Q-56 174 -82 137L-78 139L-87 119L-81 123L-94 93L-80 98Q-80 54 -12 55L-12 48Z',
+  Reef: 'M0 52Q74 52 83 107Q103 137 75 159Q57 184 0 184Q-57 184 -75 159Q-103 137 -83 107Q-74 52 0 52Z',
+  Pond: 'M0 64C77 55 104 102 96 142Q86 184 0 183Q-86 184 -96 142C-104 102 -77 55 0 64Z',
+  Scales: 'M0 62C27 61 32 48 55 57Q82 66 78 101Q102 153 61 169Q0 194 -61 169Q-102 153 -78 101Q-82 66 -55 57C-32 48 -27 61 0 62Z',
+  Sky: 'M0 43C51 38 77 74 79 122Q77 151 53 164L56 169L25 177L26 181L0 187L-26 181L-25 177L-56 169L-53 164Q-77 151 -79 122C-77 74 -51 38 0 43Z',
+  Owls: 'M0 55Q67 25 85 82L92 74Q100 90 93 120L100 116Q97 164 51 177L53 183L0 187L-53 183L-51 177Q-97 164 -100 116L-93 120Q-100 90 -92 74L-85 82Q-67 25 0 55Z',
+};
+const frog = 'M0 80C24 49 85 38 84 106C117 126 95 187 0 184C-95 187 -117 126 -84 106C-85 38 -24 49 0 80Z';
+
 export function drawChief(c: CanvasRenderingContext2D, l: ChiefLook, x: number, y: number, size: number, time = 0) {
   c.save();
   c.translate(x, y); c.scale(size / 267, size / 267); c.translate(0, -128);
@@ -20,6 +43,12 @@ export function drawChief(c: CanvasRenderingContext2D, l: ChiefLook, x: number, 
   const group = species.get(l.species)?.family;
   const bird = group === 'Sky' || group === 'Owls' || l.species === 'Griffin' || l.species === 'Hippogriff';
   const smooth = group === 'Pond' || group === 'Scales' || group === 'Reef';
+  const shark = /shark/i.test(l.species);
+  const aquatic = shark || l.species === 'Orca' || l.species === 'Dolphin';
+  const amphibian = l.species.endsWith('frog');
+  const feline = group === 'Cats' || group === 'Big cats';
+  const rabbit = group === 'Long ears' || l.species === 'Jackalope';
+  const canine = group === 'Wild dogs' || group === 'Pups';
   const breath = Math.sin(time * 2.25);
   const both = (fn: (side: number) => void) => {
     for (const side of [-1, 1]) { c.save(); c.scale(side, 1); fn(side); c.restore(); }
@@ -83,13 +112,21 @@ export function drawChief(c: CanvasRenderingContext2D, l: ChiefLook, x: number, 
   // Shoulders and collar. The seams stay anchored while the chest breathes.
   c.save(); c.translate(0, 239); c.scale(1, 1 + .023 * breath); c.translate(0, -239);
   const suit = l.outfit, plain = suit === 'Fluff', hoodie = suit === 'Hoodie' || suit === 'Sweater';
-  const base = hoodie || suit === 'Bandana' ? accent : suit === 'Sailor' ? cream : '#3b3865';
+  const base = hoodie || suit === 'Bandana' || suit === 'Racer' ? accent : suit === 'Sailor' ? cream : '#3b3865';
   const torso = shape('M-39 156Q-81 165 -84 211Q-76 231 -49 232L-40 228L-38 238Q0 248 38 238L40 228L49 232Q76 231 84 211Q81 165 39 156Z', plain ? fur : base, 5);
   c.save(); c.clip(torso);
   shape('M-90 196Q-65 226 -47 213L-40 229Q-4 238 41 226L49 211Q74 223 87 194V250H-90Z', plain ? low : '#260f3844');
   both(() => {
     stroke('M43 209L39 228', 4);
-    if (suit === 'Knight') {
+    if (suit === 'Dandy') {
+      shape('M0 181H37L0 232Z', cream, 3);
+      shape('M21 171L55 178L38 192L45 197L8 231Z', accent, 3);
+      dot(20, 229, 3.5, gold);
+    } else if (suit === 'Racer') {
+      shape('M9 160H50L40 250H28Z', ink);
+      stroke('M39 189L35 242M57 185L90 175', 5, cream);
+      shape('M1 192L20 192L6 211L17 210L0 234Z', gold, 2.5);
+    } else if (suit === 'Knight') {
       shape('M32 171L69 156L86 195L60 211L41 204Z', '#becbdc', 4);
       shape('M48 181L77 166L82 187L63 198L53 194Z', accent, 2);
     } else if (suit === 'Pilot') {
@@ -125,7 +162,18 @@ export function drawChief(c: CanvasRenderingContext2D, l: ChiefLook, x: number, 
     if (suit !== 'Sailor') shape('M33 188Q65 171 87 173L79 189L102 206Q50 207 33 188Z', accent, 4);
     if (suit === 'Sailor') shape('M-5 199L-25 230L-1 222L16 232L8 199Z', accent, 3);
   }
-  if (!plain && !hoodie) {
+  if (suit === 'Dandy') {
+    both(() => {
+      shape('M0 198Q31 169 31 193V201Q31 219 0 198Z', accent, 3);
+      stroke('M7 198L22 200', 3, seam);
+    });
+    dot(0, 198, 7, silk, 7, 2);
+  } else if (suit === 'Poncho') {
+    shape('M-69 170L-82 204L-55 211L-32 213L-6 232L0 226L5 233L40 211L84 204L69 170Z', accent, 4);
+    stroke('M-75 194L-36 200L-1 220L32 198L75 191', 7, seam);
+    stroke('M-70 186L-39 191L-26 188L-21 198L0 204L19 197L29 185L38 190L69 184', 5, cream);
+    dot(0, 195, 8, gold, 8, 2);
+  } else if (!plain && !hoodie && suit !== 'Racer') {
     dot(0, 198, 13, gold, 13, 3); dot(0, 198, 8, accent, 8, 2); star(-2, 195, 5);
   }
   c.restore();
@@ -134,8 +182,17 @@ export function drawChief(c: CanvasRenderingContext2D, l: ChiefLook, x: number, 
   c.translate(0, 1.75 * breath);
   pivot(0, 142, (l.pose === 'Tilt' ? .12 : l.pose === 'Shy' ? -.065 : -.022) + .015 * Math.sin(time * 1.8));
   const ear = l.ears;
+  if (l.species === 'Lion') {
+    shape('M0 33L25 15L51 35L85 26L88 60L111 67L104 105L124 121L93 160L98 184L62 187L48 203L20 191L1 201L-20 191L-48 203L-62 187L-98 184L-93 160L-124 121L-104 105L-111 67L-88 60L-85 26L-51 35L-25 15Z', low, 5);
+    both(() => shape('M45 57L100 78L87 121L114 117L86 145L60 145L48 162Z', fur));
+  }
+  if (aquatic) shape('M-38 68Q-19 28 34 17Q17 27 24 65Z', low, 5);
   both((side) => {
     pivot(50, 84, Math.pow(Math.max(0, Math.sin(time * 2.4 + side * .8)), 12) * .05);
+    c.save();
+    if (l.mood === 'Dream' && ear === 'Pointed') pivot(47, 81, .31);
+    if (ear === 'Round' && group === 'Burrowers') { c.translate(-5, -13); c.scale(1.2, 1.13); }
+    if (ear === 'Round' && group === 'Bears') { c.translate(18, 14); c.scale(.8, .8); }
     if (ear === 'Gills') {
       for (let i = 0; i < 3; i++) {
         c.save(); pivot(68, 110, (i - 1) * .72 - .36);
@@ -174,6 +231,7 @@ export function drawChief(c: CanvasRenderingContext2D, l: ChiefLook, x: number, 
       shape('M44 75L61 54L60 66L76 60L66 84Z', cream);
       stroke('M39 55Q54 39 69 33', 4, high);
     }
+    c.restore();
     if (l.horns === 'Ram') {
       shape('M46 75C53 10 110 23 97 62C88 87 63 71 74 54Q91 62 82 47Q65 43 68 79Z', gold, 4);
       stroke('M57 44L69 51M69 33L75 43M84 32L83 43M96 45L87 49', 2.4, '#b86826');
@@ -187,9 +245,8 @@ export function drawChief(c: CanvasRenderingContext2D, l: ChiefLook, x: number, 
   });
 
   // Face silhouette and independent markings, all clipped under the same outline.
-  const face = smooth || bird || group === 'Bears' || group === 'Burrowers'
-    ? 'M0 50C56 47 86 76 85 122Q85 183 0 184Q-85 183 -85 122C-86 77 -55 48 0 50Z'
-    : 'M0 50Q72 47 78 104L91 97L85 121L99 114L88 140L98 139Q88 159 64 165L72 168Q52 181 0 184Q-53 181 -72 168L-64 165Q-88 159 -98 139L-88 140L-99 114L-85 121L-91 97L-78 104Q-73 46 0 50Z';
+  const face = amphibian ? frog : faces[group ?? '']
+    ?? 'M0 50Q72 47 78 104L91 97L85 121L99 114L88 140L98 139Q88 159 64 165L72 168Q52 181 0 184Q-53 181 -72 168L-64 165Q-88 159 -98 139L-88 140L-99 114L-85 121L-91 97L-78 104Q-73 46 0 50Z';
   c.save(); c.clip(shape(face, fur));
   shape('M-91 115Q-73 39 23 42Q71 52 80 103Q53 79 36 80L42 86Q-20 57 -91 115', high);
   if (l.pattern === 'Split') shape('M0 46H109V177H31Q4 139 13 103L4 110Z', dark);
@@ -205,10 +262,21 @@ export function drawChief(c: CanvasRenderingContext2D, l: ChiefLook, x: number, 
       shape('M15 105Q31 69 71 80L63 85L75 87Q55 97 54 123Z', cream);
       shape('M9 119Q42 87 66 100L45 142L49 167L19 146Z', dark);
     }
+    if (l.pattern === 'Dapple') {
+      shape('M24 99Q67 22 89 82L78 111Q61 109 60 130L28 127Z', low);
+      dot(45, 83, 8, cream); dot(63, 91, 4, cream); dot(70, 104, 6, high);
+    }
+    if (l.pattern === 'Bolts') shape('M28 85L81 67L63 90L88 84L68 119L73 97L53 104L61 84Z', cream);
     if (l.pattern === 'Mask' || group === 'Owls')
       shape('M-1 120Q18 77 50 90L90 80L75 120L80 118Q54 165 30 145L-1 142Z', group === 'Owls' ? cream : dark);
-    if (!smooth) shape('M-1 142Q39 143 91 116L80 130L103 127V186H-1Z', cream);
+    if (!smooth || aquatic) shape('M-1 142Q39 143 91 116L80 130L103 127V196H-1Z', cream);
+    if (aquatic) stroke('M68 116L73 125M75 111L80 120', 2.4, low);
+    if (group === 'Scales' || l.species === 'Dragon') {
+      shape('M37 83L49 73L60 78L49 87ZM60 92L66 84L73 88L68 95Z', low);
+      stroke('M39 83L49 76L55 78', 2.5, cream);
+    }
   });
+  if (l.pattern === 'Heart') shape('M0 86C-16 69 -34 87 0 111C34 87 16 69 0 86Z', pink, 2.5, cream);
   if (l.pattern === 'Moon') {
     dot(0, 89, 13, cream); dot(5, 84, 12, fur);
     star(14, 94, 5);
@@ -217,7 +285,10 @@ export function drawChief(c: CanvasRenderingContext2D, l: ChiefLook, x: number, 
   c.restore(); stroke(face, 5);
 
   // Fringe, highlights and the accessory layer.
-  if (!smooth && !bird && l.hat !== 'Beanie') {
+  if (group === 'Hills' && l.hat !== 'Beanie') {
+    shape('M-62 88Q-58 54 -24 46L-29 29L-3 37L25 26L23 39Q64 48 63 90L45 79L43 93L29 82L14 99L13 84L-16 102L-12 83L-40 95L-36 79Z', low, 4);
+    shape('M-50 69L-23 53L-15 47L-1 52L16 41L15 53L45 68L31 64L22 79L16 64L-1 83L4 63L-27 78L-20 63Z', fur);
+  } else if (!smooth && !bird && l.hat !== 'Beanie') {
     shape('M-48 80Q-42 57 -23 51L-42 37Q-24 32 -6 44Q5 29 27 30L20 43L43 43L55 63Q43 70 13 68L16 76L0 71L-22 86L-20 72Z', fur, 4);
     shape('M-43 82L-21 59L-25 47L-2 54L20 37L11 48L33 47L24 55L44 65L15 72L-21 66Z', high);
     shape('M-47 81L-19 67L-23 84L-1 65Q29 76 54 63L38 82L23 76L14 82L2 74L-18 89Z', fur);
@@ -228,6 +299,23 @@ export function drawChief(c: CanvasRenderingContext2D, l: ChiefLook, x: number, 
   }
   c.save(); pivot(0, 53, -.12);
   switch (l.hat) {
+    case 'Witch':
+      shape('M-59 72Q-77 58 -31 49Q-20 9 26 13L48 35L20 30L31 49Q74 54 58 71Q-1 58 -59 72Z', '#4b3b73', 5);
+      shape('M-31 49L-26 39Q0 32 26 40L31 49Q0 44 -31 49Z', accent, 2.5);
+      star(-7, 42, 11, gold); star(20, 56, 5); break;
+    case 'Top hat':
+      shape('M-55 64Q-55 57 -32 53L-39 15Q1 8 39 15L32 53Q56 56 56 64Q1 73 -55 64Z', '#413963', 4);
+      shape('M-31 54L-33 42H34L33 54Z', accent, 2);
+      stroke('M-22 21H-3', 4, '#aaa4de'); dot(19, 48, 5, gold, 5, 2); break;
+    case 'Headphones':
+      pivot(0, 53, .12);
+      stroke('M-85 117C-78 11 75 10 85 117', 13);
+      stroke('M-85 117C-78 11 75 10 85 117', 6, accent);
+      both(() => {
+        dot(87, 121, 18, seam, 26, 4);
+        dot(94, 120, 12, accent, 20, 3);
+        stroke('M89 118L93 123L99 113', 3, cream);
+      }); break;
     case 'Goggles':
       stroke('M-74 79Q-3 44 75 80', 13);
       both(() => {
@@ -266,6 +354,15 @@ export function drawChief(c: CanvasRenderingContext2D, l: ChiefLook, x: number, 
 
   // Eyes have individually posed lids, reflected light and pupils.
   both(side => {
+    c.save();
+    if (amphibian) c.translate(11, -19);
+    else if (group === 'Owls' || group === 'Garden') {
+      c.translate(36, 114); c.scale(1.15, 1.15); c.translate(-36, -119);
+    } else if (feline) c.translate(3, -3);
+    if (amphibian || group === 'Owls') {
+      dot(36, 119, 31, amphibian ? high : low, 32);
+      dot(36, 119, 28, amphibian ? low : cream, 29);
+    }
     const smile = l.mood === 'Joy' || (l.mood === 'Wink' && side === 1);
     const asleep = l.mood === 'Dream' || (time > 0 && (time + .5) % 4.1 < .12);
     dot(58, 142, 12, '#ff708c99', 6);
@@ -274,11 +371,14 @@ export function drawChief(c: CanvasRenderingContext2D, l: ChiefLook, x: number, 
     if (smile || asleep) {
       const lid = smile ? 'M18 124Q34 100 53 122L61 115' : 'M16 120Q34 139 54 119L61 119';
       stroke(lid, 8, '#fff8ea80'); stroke(lid, 6);
+      if (l.mood === 'Joy') star(57, 110, 5, cream);
     } else {
       const angry = l.mood === 'Grumpy';
       c.save();
       if (angry) c.clip(path('M10 115L63 93V150H10Z'));
       dot(36, 119, 23, '#fffbf4', 23, 3.8);
+      if (l.mood === 'Amazed') { c.translate(12, 36); c.scale(.65, .67); }
+      else if (l.mood === 'Blep') c.translate(4 * side, -2);
       dot(33, 119, 18, ink, 22);
       dot(33, 121, 15, iris, 18);
       dot(33, 115, 15, '#3c266696', 13);
@@ -290,25 +390,36 @@ export function drawChief(c: CanvasRenderingContext2D, l: ChiefLook, x: number, 
       c.restore();
       shape(angry ? 'M11 110L65 88L58 100L13 118Z' : 'M11 119Q11 90 42 94L67 91L57 101L65 102L58 111Q34 83 11 119Z', ink);
       if (angry) stroke('M16 104L42 87', 4);
+      if (l.mood === 'Amazed') stroke('M20 88Q30 81 39 86', 3);
+      if (feline) shape('M44 94L56 88L53 97Z', ink);
     }
-    if (!smooth && !bird && group !== 'Hills') {
+    c.restore();
+    if (feline) {
+      stroke('M62 141L99 131M63 147L103 150M63 152L92 164', 2.4);
+    } else if (!smooth && !bird && !rabbit && group !== 'Hills' && group !== 'Forest') {
       stroke('M73 144L87 142M70 149L85 154', 1.8, dark);
     }
   });
 
   if (bird) {
-    shape('M-18 140Q-2 120 18 140L0 161Z', gold, 4);
-    shape('M-12 141L0 155L4 140Z', '#ef7532'); dot(-3, 134, 2.5, cream);
+    const chirp = l.mood === 'Blep' || l.mood === 'Amazed' || l.mood === 'Joy' || l.mood === 'Grin';
+    if (chirp) {
+      shape('M-17 140Q-2 124 17 140Q0 187 -17 140Z', '#62213c', 4);
+      dot(0, 154, 6, pink, l.mood === 'Blep' ? 10 : 5);
+    }
+    shape(chirp ? 'M-18 140Q-2 119 18 140L0 144Z' : 'M-18 140Q-2 120 18 140L0 161Z', gold, 4);
+    if (!chirp) shape('M-12 141L0 155L4 140Z', '#ef7532');
+    dot(-3, 134, 2.5, cream);
   } else {
     if (!smooth) {
-      dot(0, 148, 28, cream, 18);
+      dot(0, 148, canine || group === 'Bears' ? 33 : 28, cream, canine || group === 'Bears' ? 24 : 18);
       if (group === 'Hills') {
         dot(0, 139, 20, pink, 12, 3);
         both(() => dot(8, 139, 3, dark, 4));
       } else {
-        const nose = group === 'Bears' || l.species === 'Koala' ? 1.32 : group === 'Cats' || group === 'Long ears' ? .73 : 1;
+        const nose = canine || group === 'Bears' || l.species === 'Koala' ? 1.32 : group === 'Cats' || rabbit ? .73 : 1;
         c.save(); c.translate(0, 136); c.scale(nose, nose);
-        shape('M-11 -3Q-10 -10 0 -9Q10 -10 11 -3Q9 2 0 6Q-9 2 -11 -3Z', ink);
+        shape('M-11 -3Q-10 -10 0 -9Q10 -10 11 -3Q9 2 0 6Q-9 2 -11 -3Z', rabbit || feline ? pink : ink, 1.8);
         dot(-4, -5, 3.6, '#ffffffb0', 1.7); c.restore();
         stroke('M0 140V147', 2.5);
       }
@@ -320,10 +431,15 @@ export function drawChief(c: CanvasRenderingContext2D, l: ChiefLook, x: number, 
       shape('M-22 146Q0 154 22 146Q16 168 0 168Q-16 168 -22 146Z', '#5c2845', 3);
       shape('M-13 161Q0 151 13 161Q0 172 -13 161', pink);
       both(() => shape('M9 150L17 149L14 155Z', '#fff'));
+      if (shark) both(() => shape('M0 151H8L4 157Z', cream));
     } else {
       if (l.mood === 'Blep') shape('M-7 149V159Q0 170 7 159V149Z', pink, 2.6);
       stroke('M-15 146Q-10 155 0 147Q10 155 15 146', 3);
-      if (l.mood !== 'Dream' && !smooth) shape('M7 152L14 149L12 156Z', '#fff', 1.6);
+      if (l.mood !== 'Dream' && l.mood !== 'Blep') {
+        if (rabbit || group === 'Burrowers') shape('M-6 152L0 149L6 152V159H-6ZM0 150V159', '#fff', 1.6);
+        else if (shark || group === 'Night') both(() => shape('M6 152L14 149L10 160Z', '#fff', 1.8));
+        else if (!smooth && !canine) shape('M7 152L14 149L12 156Z', '#fff', 1.6);
+      }
     }
   }
   c.restore();

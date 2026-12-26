@@ -10,6 +10,7 @@ import { creditOf } from './pow/work';
 import { txq } from './wallet/queue';
 import { resumeEnlist } from './game/enlist';
 import { h, toast } from './core/dom';
+import { playCovered } from './core/play-focus';
 import { audio, ambience } from './core/audio';
 import { beastName, tag } from './lore';
 import { openPact } from './ui/pact';
@@ -36,6 +37,7 @@ const MAKERS: Record<string, () => Promise<(ctx: Ctx) => Screen>> = {
   rush: () => import('./screens/rush').then((m) => m.rush),
   den: () => import('./screens/den').then((m) => m.den),
   hunt: () => import('./screens/hunt').then((m) => m.hunt),
+  practice: () => import('./screens/practice').then((m) => m.practice),
   prowl: () => import('./screens/prowl').then((m) => m.prowl),
   glow: () => import('./screens/glow').then((m) => m.glow),
   kin: () => import('./screens/kin').then((m) => m.kin),
@@ -183,7 +185,8 @@ async function boot() {
   const keys = ['den', 'hunt', 'prowl', 'glow', 'kin', 'glyphs'];
   document.addEventListener('keydown', (e) => {
     const tgt = e.target as HTMLElement;
-    if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(tgt?.tagName) || document.querySelector('.veil')) return;
+    if (e.defaultPrevented || e.repeat || e.metaKey || e.ctrlKey || e.altKey || tgt?.isContentEditable ||
+        /INPUT|TEXTAREA|SELECT/.test(tgt?.tagName) || playCovered()) return;
     const i = Number(e.key) - 1;
     if (i >= 0 && i < keys.length) location.hash = `#/${keys[i]}`;
   });

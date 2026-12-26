@@ -1,7 +1,8 @@
 import { ok, done } from './check';
 import {
   asSpecies, chiefName, choices, defaultChief, MAX_LOOKS, normalizeChief, randomChief, readChief, readLooks,
-  saveChief, saveLooks, sessionOnly, species, welcomeChief, type ChiefLook,
+  borrowLook, parts, readLocks, saveChief, saveLocks, saveLooks, sessionOnly, shuffleChief,
+  species, welcomeChief, type ChiefLook,
 } from '../src/game/chief';
 
 const same = (a: ChiefLook, b: ChiefLook) => JSON.stringify(a) === JSON.stringify(b);
@@ -17,6 +18,18 @@ ok([0, .42, .999].every(n => {
   const random = randomChief(() => n);
   return same(random, normalizeChief(random)) && species.has(random.species);
 }), 'shuffle stays inside the catalog');
+ok(parts.every(part => {
+  const locks = new Set(parts.filter(k => k !== part));
+  const next = shuffleChief(defaultChief, locks, () => 0);
+  return next[part] !== defaultChief[part] && [...locks].every(k => next[k] === defaultChief[k]) &&
+    same(next, normalizeChief(next));
+}), 'single unlocked part always changes and all locked parts survive shuffling');
+ok(same(shuffleChief(bilby, new Set(parts)), bilby), 'locking every part disables randomization');
+const prism: ChiefLook = { ...bilby, hat: 'Witch', outfit: 'Poncho', pattern: 'Dapple', pose: 'Tilt' };
+ok(same(borrowLook(defaultChief, prism, 'Wardrobe'), { ...defaultChief, hat: prism.hat, outfit: prism.outfit }) &&
+  same(borrowLook(defaultChief, prism, 'Pose'), { ...defaultChief, pose: prism.pose }) &&
+  same(borrowLook(defaultChief, prism, 'Colors'), { ...defaultChief, coat: prism.coat, pattern: prism.pattern }) &&
+  same(borrowLook(defaultChief, prism, 'Full look'), prism), 'saved looks mix without replacing unrelated parts');
 
 const data = new Map<string, string>();
 Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
@@ -24,9 +37,14 @@ Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
   setItem: (k: string, v: string) => data.set(k, v),
 } });
 saveChief(bilby);
+saveLocks(new Set(['name', 'coat']));
+ok(readLocks().size === 2 && !readLocks('1-9').size && !('locks' in readChief()), 'locks stay out of public looks and other accounts');
 saveLooks(Array(MAX_LOOKS + 3).fill(bilby));
 ok(same(readChief(), bilby) && same(readChief('1-9'), defaultChief) && readLooks().length === MAX_LOOKS, 'guest and player storage are separate and bounded');
 welcomeChief('1-9');
+ok(readLocks('1-9').has('coat'), 'the new Chief inherits guest locks');
+data.set('furrency.chief.v1.1-9.locks', '["bogus","hat","hat",null]');
+ok(readLocks('1-9').size === 1 && readLocks('1-9').has('hat'), 'lock preferences reject unknown fields and duplicates');
 ok(same(readChief('1-9'), bilby) && readLooks('1-9').length === MAX_LOOKS, 'new Chief can carry guest presets forward');
 saveChief(defaultChief, '1-9');
 welcomeChief('1-9');
