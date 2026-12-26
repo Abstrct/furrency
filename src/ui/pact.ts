@@ -290,6 +290,9 @@ export function openPact(start?: unknown) {
             busy = false; paint();
           } }, glyph('paw', 40, '#0A0612'), h('span', null, busy ? 'MAKING…' : 'NEW PAW', h('small', null, 'Create a key on this browser'))),
           h('button', { type: 'button', class: 'choice', disabled: busy, onclick: () => { mode = 'speak'; paint(); } }, glyph('words', 40, '#0A0612'), h('span', null, 'I HAVE WORDS', h('small', null, 'Bring back my Paw')))),
+        h('button', { type: 'button', class: 'choice pact-guest', disabled: busy, onclick: () => {
+          close(); location.hash = '#/nook';
+        } }, glyph('nook', 40, '#472a74'), h('span', null, 'PLAY AS GUEST', h('small', null, 'Meet a pal and earn your first comic without a Paw'))),
         h('div', { class: 'pact-foot' }, h('span', null, NET === 'MAINNET' ? 'MAINNET' : NET + ' · NO MONEY'),
           h('a', { href: '#/den', onclick: close }, 'PEEK AT A DEN', glyph('go', 15))),
         errLine());

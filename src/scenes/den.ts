@@ -6,6 +6,7 @@ import { drawKin } from '../art/totem';
 import { Fx } from '../art/fx';
 import { layer, type Hit, type Scene } from '../art/stage';
 import { drawGlyph } from '../ui/glyphs';
+import type { KinCue } from '../game/personality';
 import { REALM_COLOR, beastName, type Realm } from '../lore';
 import { KING, RING, ZONE_ORDER, denFrame, placeZone, zoneOf, type Spot, type Place, type DenFrame } from './den-layout';
 
@@ -71,8 +72,9 @@ export class DenScene implements Scene {
 
   /** Only used in the guest showcase. Preview taps never dispatch deeds. */
   preview: number | null = null;
-  private guestPos = { x: 0, y: 0, s: 0 };
-  private jump = 0;
+  private reaction: { id: string; type: number; cue: KinCue; age: number } | null = null;
+  private sky = weather(new Date());
+  private nextWeather = Date.now() + 60000;
   private layers = new Map<string, HTMLCanvasElement>();
   private horizon = new Image();
   private occupants = '';
@@ -84,15 +86,67 @@ export class DenScene implements Scene {
     this.horizon.src = import.meta.env.BASE_URL + 'sky-isles.webp';
   }
 
-  greet() {
-    if (this.jump > 0.5) return;
-    const { x, y, s } = this.guestPos;
-    if (!s) return;
-    this.jump = 1;
-    if (this.still.matches) return;
-    this.fx.sparks(x, y - s * 0.4, 14, '#ffdb47', Math.min(400, s * 1.5));
-    const sound = this.preview === 1 ? 'ROAR!' : this.preview === 14 ? 'DIG!' : 'CLANG!';
-    this.fx.word(sound, x + s * 0.52, Math.max(48, y - s * 1.31), PAPER, Math.max(26, s * 0.19), '#ff4960');
+  react(id: string, type: number, cue: KinCue) {
+    this.reaction = this.still.matches ? null : { id, type, cue, age: 0 };
+  }
+
+  /** Lean into a scritch, dodge a ball or bow. Keep the hit area planted
+   * and the sprite resolution fixed, even when a ferret does a full flip. */
+  private pose(c: CanvasRenderingContext2D, id: string, x: number, y: number, s: number) {
+    const a = this.reaction;
+    if (!a || a.id !== id || a.cue === 'rest') return;
+    const play = a.cue === 'play';
+    const k = Math.max(0, Math.min(1, play ? (a.age - .22) / .54 : a.age / .78));
+    const lift = 4 * k * (1 - k);
+    const light = a.type === 3 || a.type === 5 || a.type === 7;
+    const hop = a.cue === 'pet' ? 0 : light ? .31 : a.type === 14 ? -.09 : a.type === 8 || a.type === 9 ? .045 : .12;
+    const tilt = a.cue === 'pet' ? -.13 : a.type === 1 ? -.055 : a.type === 15 ? .14 : .08;
+    c.translate(x, y - lift * hop * s);
+    c.rotate(play && a.type === 5 ? 2 * Math.PI * k : tilt * Math.sin(k * Math.PI * 2) * lift);
+    c.translate(-x, -y);
+  }
+
+  private flourish(c: CanvasRenderingContext2D, id: string, x: number, y: number, s: number) {
+    const a = this.reaction;
+    if (!a || a.id !== id) return;
+    const k = a.age / 1.35;
+    c.save();
+    c.globalAlpha *= Math.min(1, k * 12, (1 - k) * 4);
+    if (a.cue === 'play') {
+      // One toss to the kin, then a lower return arc with a little last bounce.
+      const dist = Math.min(s * .9, this.w - x - 15, x - 15);
+      const bounce = k < .36 ? k / .36 : k < .8 ? (k - .36) / .44 : (k - .8) / .2;
+      const height = k < .36 ? 1.1 : k < .8 ? .66 : .14;
+      const rise = height * 4 * bounce * (1 - bounce);
+      const radius = Math.max(8, Math.min(28, s * .12));
+      const bx = x + dist * (k < .36 ? 1 - .85 * bounce : .15 - 1.78 * (k - .36));
+      c.translate(bx, y - radius - rise * s);
+      c.rotate(-k * 11);
+      c.scale(radius, radius);
+      // A skein of yarn wound in bands.
+      c.fillStyle = '#ff4f81'; c.strokeStyle = INK; c.lineWidth = .14;
+      c.beginPath(); c.arc(0, 0, 1, 0, Math.PI * 2); c.fill(); c.stroke();
+      c.strokeStyle = '#ffd7a6'; c.lineWidth = .105;
+      c.beginPath(); c.moveTo(-.85, -.35); c.quadraticCurveTo(.18, -.21, .43, .8);
+      c.moveTo(-.91, 0); c.quadraticCurveTo(-.2, .1, .1, .9);
+      c.moveTo(-.59, -.72); c.quadraticCurveTo(.17, -.55, .58, -.73);
+      c.moveTo(.08, -.47); c.quadraticCurveTo(.44, -.34, .84, -.38); c.stroke();
+    } else {
+      const count = a.cue === 'win' ? 9 : a.cue === 'greet' ? 2 : 3;
+      for (let i = 0; i < count; i++) {
+        const side = i % 2 ? -1 : 1;
+        const px = x + side * s * (.41 + .09 * i + .18 * k);
+        const py = y - s * (.72 + .65 * k - (i % 3) * .19);
+        const size = Math.max(14, s * (.14 + .03 * Math.sin(10 * k + i)));
+        if (a.cue === 'pet' && a.type === 8) daisy(c, px, py, size * .5);
+        else {
+          const icon = a.cue === 'rest' ? 'nap' : a.cue === 'pet' ? 'fur' : a.type === 1 ? 'king' : 'star';
+          drawGlyph(c, icon, px, py, size, INK, 6);
+          drawGlyph(c, icon, px, py, size, icon === 'fur' ? '#ff7ba3' : icon === 'nap' ? '#acebff' : '#ffe748', 3);
+        }
+      }
+    }
+    c.restore();
   }
 
   draw(ctx: CanvasRenderingContext2D, w: number, h: number, t: number, dt: number, hits: Hit[]) {
@@ -104,11 +158,16 @@ export class DenScene implements Scene {
     const still = this.still.matches;
     const age = still ? 1 : t - this.born;
     if (still) t = 0;
+    if (this.reaction && (still || (this.reaction.age += dt) >= 1.35)) this.reaction = null;
+    if (Date.now() >= this.nextWeather) {
+      this.sky = weather(new Date());
+      this.nextWeather = Date.now() + 60000;
+    }
     // The mountain ridges, crystal grotto and hundreds of little ink marks cost one copy per frame.
-    const version = [l, r, land, sea, v.enemy, v.ground > 0, v.ward > 0, guest, this.horizon.naturalWidth].join('|');
+    const version = [l, r, land, sea, v.enemy, v.ground > 0, v.ward > 0, guest, this.horizon.naturalWidth, this.sky.tint, this.sky.month].join('|');
     layer(ctx, this.layers, 'den', w, h, (c) => {
-      landscape(c, w, h, frame, v.enemy, this.horizon);
-      island(c, frame, v.enemy, guest || v.ground > 0);
+      landscape(c, w, h, frame, v.enemy, this.horizon, this.sky.tint);
+      island(c, frame, v.enemy, guest || v.ground > 0, this.sky);
       if (v.ward > 0) dome(c, frame);
       if (guest) {
         // Bake the shade behind the menu into the scenery. A separate
@@ -116,30 +175,29 @@ export class DenScene implements Scene {
         water(c, w, h, sea, 0);
         const shade = l ? c.createLinearGradient(0, 0, w, 0) : c.createLinearGradient(0, h, 0, 0);
         shade.addColorStop(l ? 0 : .05, l ? '#0c0c30f5' : '#0b0b26');
-        shade.addColorStop(l ? .24 : .32, l ? '#100f36cc' : '#10102fea');
-        shade.addColorStop(l ? .58 : .57, '#11092900');
+        shade.addColorStop(l ? .415 : .32, l ? '#100f36bb' : '#10102fea');
+        shade.addColorStop(l ? .63 : .57, '#11092900');
         c.fillStyle = shade;
         c.fillRect(0, 0, w, h);
       }
     }, version);
     nightLights(ctx, guest ? span : w, land, t, guest ? l : 0);
-    fireflies(ctx, l, r, land, t);
+    seasonDrift(ctx, l, r, land, t, this.sky.season);
     if (v.ward > 0) shimmer(ctx, frame, t);
     if (v.howl) howlWaves(ctx, cx, land + field * 0.05, t, span);
 
     if (v.ghost) {
       if (guest) {
         const s = Math.min(320, field * 0.365, span * 0.59);
-        this.guestPos = { x: cx, y: land, s };
-        this.jump = Math.max(0, this.jump - dt * 2.3);
-        const spring = still ? 0 : Math.sin(this.jump * Math.PI);
         const k = 1 - (1 - Math.min(1, age * 2.4)) ** 3;
         ctx.save();
         ctx.fillStyle = '#041c41a3';
-        ctx.beginPath(); ctx.ellipse(cx, land, s * (0.48 - spring * 0.08), s * 0.045, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(cx, land, s * .48, s * 0.045, 0, 0, Math.PI * 2); ctx.fill();
         ctx.globalAlpha = k;
-        drawKin(ctx, this.preview!, cx, land - s * (spring * 0.096 + (1 - k) * 0.35), s, { t, seed: this.preview! * 11, crown: this.preview === 1 });
+        this.pose(ctx, 'preview', cx, land, s);
+        drawKin(ctx, this.preview!, cx, land - s * (1 - k) * 0.35, s, { t, seed: this.preview! * 11, crown: this.preview === 1 });
         ctx.restore();
+        this.flourish(ctx, 'preview', cx, land, s);
         hits.push({ id: 'preview', x: cx, y: land - s * 0.62, r: s * 0.69 });
       }
       if (!guest) water(ctx, w, h, sea, t);
@@ -185,8 +243,10 @@ export class DenScene implements Scene {
         if (intro <= 0) continue;
         ctx.save();
         if (intro < 1) { const k = 1 - Math.pow(1 - intro, 3); ctx.translate(p.x, p.y); ctx.scale(k, 0.6 + 0.4 * k); ctx.translate(-p.x, -p.y); }
+        this.pose(ctx, u.id, p.x, p.y, p.s);
         drawKin(ctx, u.type, p.x, p.y, p.s, { t, seed: seedOf(u.id), asleep: u.asleep, hidden: u.hidden, building: u.building, flash: fl, enemy: v.enemy, crown: u.king, hp: u.maxHp ? u.hp / u.maxHp : 1, lunge: still ? 0 : Math.sin(lg * Math.PI) });
         ctx.restore();
+        this.flourish(ctx, u.id, p.x, p.y, p.s);
         const progress = u.building ?? (u.asleep ? null : u.work);
         if (progress != null) {
           const word = u.building != null ? 'CALL' : u.workKind === 'dig' ? 'DIG' : 'FORGE';
@@ -227,9 +287,25 @@ export function seedOf(id: string) { let s = 7; for (const ch of id) s = (s * 31
 
 /* ── painting helpers ─────────────────────────────────────────────── */
 
+// Local light, with the same UTC months as the Nook's festivals.
+function weather(date: Date) {
+  const hour = date.getHours(), month = date.getUTCMonth();
+  const season = Math.floor(((month + 1) % 12) / 3);
+  const tint = hour < 5 || hour >= 20 ? '#0e17696e' : hour < 9 ? '#ffbb872c' : hour >= 17 ? '#e6426329' : '#2dcaff12';
+  return { tint, season, month };
+}
+function daisy(c: CanvasRenderingContext2D, x: number, y: number, radius: number) {
+  c.fillStyle = PAPER;
+  for (let i = 0; i < 5; i++) {
+    const a = i * Math.PI * .4;
+    c.beginPath(); c.arc(x + Math.cos(a) * radius * .58, y + Math.sin(a) * radius * .58, radius * .42, 0, Math.PI * 2); c.fill();
+  }
+  c.fillStyle = '#ffac13'; c.beginPath(); c.arc(x, y, radius * .38, 0, Math.PI * 2); c.fill();
+}
+
 /** Cover the sky without stretching the distant islands. At phone widths keep the
  * sun in view on the right. One cached copy, swapped in when the art is ready. */
-function landscape(c: CanvasRenderingContext2D, w: number, h: number, f: DenFrame, enemy: boolean, horizon: HTMLImageElement) {
+function landscape(c: CanvasRenderingContext2D, w: number, h: number, f: DenFrame, enemy: boolean, horizon: HTMLImageElement, tint: string) {
   const { land, sea } = f;
   const waterline = land + (sea - land) * .59;
   if (horizon.naturalWidth > 0) {
@@ -251,9 +327,10 @@ function landscape(c: CanvasRenderingContext2D, w: number, h: number, f: DenFram
     c.fillStyle = i % 2 ? '#d2fffa52' : '#061d4f44';
     c.fillRect(w * ((i * .3772) % 1), waterline + (h - waterline) * Math.cos(i * .33) ** 4, 16 + (i % 7) * 6, 2);
   }
+  if (!enemy) { c.fillStyle = tint; c.fillRect(0, 0, w, h); }
 }
 
-function island(c: CanvasRenderingContext2D, f: DenFrame, enemy: boolean, crystals: boolean) {
+function island(c: CanvasRenderingContext2D, f: DenFrame, enemy: boolean, crystals: boolean, sky: ReturnType<typeof weather>) {
   const { cx, span, land, sea } = f;
   const half = Math.min(span * .46, 650);
   const depth = sea - land;
@@ -296,19 +373,31 @@ function island(c: CanvasRenderingContext2D, f: DenFrame, enemy: boolean, crysta
       const scale = Math.min(half * .08, depth * .19) * (i === 1 ? 1.7 : .92);
       c.save(); c.translate(side * half * (.72 + .086 * i), 0); c.scale(scale, scale);
       const tree = new Path2D('M0 -2.6 L-.62 -1.35 L-.32 -1.39 L-.86 -.66 L-.53 -.67 L-1 0 H1 L.56 -.67 L.86 -.66 L.32 -1.39 L.62 -1.35 Z');
-      c.fillStyle = enemy ? '#802352' : '#12705e'; c.fill(tree);
+      c.fillStyle = enemy ? '#802352' : ['#276783', '#178770', '#12705e', '#d66342'][sky.season]; c.fill(tree);
       c.lineWidth = .13; c.strokeStyle = INK; c.stroke(tree);
       c.fillStyle = '#06182d70'; c.fill(new Path2D('M0 -2.6 L.62 -1.35 L.32 -1.39 L.86 -.66 L.56 -.67 L1 0 H0Z'));
+      if (!enemy && sky.season === 0) {
+        c.fillStyle = '#ceffff';
+        c.fill(new Path2D('M0 -2.51 L.38 -1.65 L.08 -1.76 L-.04 -1.55 L-.21 -1.7 L-.38 -1.6 Z'));
+        if (sky.month === 11 && i === 1) {
+          c.fillStyle = '#ffe85a'; c.fill(shape(spikes(0, -2.52, .17, .32, 5), true, 0));
+          for (let j = 0; j < 6; j++) {
+            c.fillStyle = ['#ff5973', '#ffe84e', '#38ecff'][j % 3];
+            c.beginPath(); c.arc(Math.sin(j * 2) * .4, -1.46 + .22 * j, .09, 0, Math.PI * 2); c.fill();
+          }
+        }
+      }
       c.restore();
     }
   }
   const turf: P[] = [[-half - 3, 0, true], ...zig(-half, lip, half, lip, Math.round(half / 14), -lip * .61), [half + 3, 0, true], [half * .66, -lip * .9], [0, -lip], [-half * .68, -lip * .9]];
-  paint(c, shape(turf, true, 0), enemy ? '#ff6d7c' : '#ebf871', { lw: 4, shadow: lip * .76, shadowColor: enemy ? '#be355c' : '#7cb95b' });
+  paint(c, shape(turf, true, 0), enemy ? '#ff6d7c' : ['#ddfaff', '#b4fc85', '#ebf871', '#ffc760'][sky.season], { lw: 4, shadow: lip * .76, shadowColor: enemy ? '#be355c' : ['#68b3d4', '#64bc70', '#7cb95b', '#c76546'][sky.season] });
   for (let i = 0; i < half / 10; i++) {
     const px = (i * 19.6) - half + 9;
     const py = lip * Math.sin(i * 2.4) * .35;
     c.fillStyle = i % 2 ? '#fff8b0' : '#10264654';
     c.beginPath(); c.moveTo(px, py); c.lineTo(px + 5, py - 2); c.lineTo(px + 9, py); c.fill();
+    if (!enemy && sky.season === 1 && i % 3 === 0) daisy(c, px, py - lip, lip * .68);
   }
   c.restore();
 }
@@ -325,15 +414,18 @@ function nightLights(c: CanvasRenderingContext2D, w: number, land: number, t: nu
   c.restore();
 }
 
-function fireflies(c: CanvasRenderingContext2D, l: number, r: number, land: number, t: number) {
+function seasonDrift(c: CanvasRenderingContext2D, l: number, r: number, land: number, t: number, season: number) {
   c.save();
+  const fireflies = season === 2;
+  const petals = season === 1 || season === 3;
+  const color = ['#e2ffff', '#ffbcd2', '#fff8c3', '#ffb43a'][season];
   for (let i = 0; i < 16; i++) {
-    const k = (t * (.047 + (i % 5) * .002) + i * .137) % 1;
-    const x = l + ((i * .376) % 1) * (r - l) + Math.sin(t * .9 + i) * 18;
-    const y = land * (1 - k * .58);
+    const k = (t * (.073 + (i % 5) * .009) + i * .137) % 1;
+    const x = l + ((i * .376) % 1) * (r - l) + Math.sin(t * .9 + i) * (petals ? 31 : 16);
+    const y = land * (fireflies ? 1 - k * .58 : k);
     c.globalAlpha = Math.sin(k * Math.PI);
-    c.fillStyle = i % 3 ? '#fff8c3' : '#64ffea';
-    c.beginPath(); c.arc(x, y, 1.5 + i % 2, 0, Math.PI * 2); c.fill();
+    c.fillStyle = fireflies && !(i % 3) ? '#64ffea' : color;
+    c.beginPath(); c.ellipse(x, y, petals ? 5 : 1.5 + i % 2, 1.5 + i % 2, t * 1.3 + i * 2, 0, Math.PI * 2); c.fill();
   }
   c.restore();
 }

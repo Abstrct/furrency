@@ -12,12 +12,14 @@ import { txq, type TxJob } from '../wallet/queue';
 import { enlisting } from '../game/enlist';
 import { worldLabel, fmtAlpha, fmtMana, short, tag } from '../lore';
 import { audio } from '../core/audio';
+import { offlineControl } from './offline';
 import { soundControls } from './audio-controls';
 import { grass } from '../grass/grass';
 import { clan } from '../net/clan';
 import { spendableAlpha } from '../game/funds';
 
 const PLACES: [string, string, GlyphName, string][] = [
+  ['nook', 'NOOK', 'nook', '#ff90b6'],
   ['den', 'DEN', 'den', 'var(--yellow)'],
   ['hunt', 'HUNT', 'hunt', 'var(--cyan)'],
   ['prowl', 'PROWL', 'prowl', 'var(--pink)'],
@@ -48,10 +50,13 @@ export function mountShell(app: HTMLElement, pact: () => void): Shell {
     rail.append(a);
   }
   const moreMenu = h('div', { class: 'panel dark more-menu', hidden: true, 'aria-label': 'More' },
-    h('a', { class: 'more-item', href: '#/rush' }, glyph('arcade', 24, 'var(--cyan)'), h('span', null, 'SHARD RUSH', h('small', null, 'SOLO ARCADE'))),
+    h('a', { class: 'more-item', href: '#/chief' }, glyph('shirt', 24, '#ff91ca'), h('span', null, 'MY CHIEF', h('small', null, 'LOOKS & OUTFITS'))),
+    h('a', { class: 'more-item', href: '#/book' }, glyph('book', 24, 'var(--yellow)'), h('span', null, 'COMICS', h('small', null, 'YOUR STORY'))),
+    h('a', { class: 'more-item', href: '#/arcade' }, glyph('arcade', 24, 'var(--cyan)'), h('span', null, 'ARCADE', h('small', null, 'SOLO & CHALLENGES'))),
+    h('a', { class: 'more-item more-glow', href: '#/glow' }, glyph('glow', 24, 'var(--green)'), h('span', null, 'GLOW')),
     h('a', { class: 'more-item', href: '#/glyphs' }, glyph('glyph', 22, '#B89BFF'), h('span', null, 'GLYPHS', h('small', null, 'HOW TO PLAY'))),
     h('a', { class: 'more-item', href: '#/' }, glyph('home', 22, '#FF2E88'), h('span', null, 'TITLE', h('small', null, 'BE THE ALPHA'))));
-  moreMenu.append(mobileSound.el);
+  moreMenu.append(offlineControl(), mobileSound.el);
   const moreBtn = h('button', { type: 'button', class: 'rail-more', 'aria-label': 'More', 'aria-expanded': 'false', onclick: (e: Event) => { e.stopPropagation(); setMore(!!moreMenu.hidden); } }, glyph('more', 30, 'currentColor', 4), 'MORE');
   const setMore = (open: boolean) => { moreMenu.hidden = !open; moreBtn.setAttribute('aria-expanded', String(open)); if (open) { mobileSound.refresh(); (moreMenu.querySelector('a') as HTMLElement | null)?.focus(); } else sound.refresh(); };
   document.addEventListener('click', (e) => { if (!moreMenu.hidden && !moreMenu.contains(e.target as Node)) setMore(false); });
@@ -195,6 +200,7 @@ export function mountShell(app: HTMLElement, pact: () => void): Shell {
     toggleHowl,
     setRoute(name: string) {
       setMore(false);
+      if (['visit','book','chief'].includes(name)) name = 'nook';
       toggleHowl(false);
       sound.refresh();
       for (const [k, a] of links) { a.classList.toggle('on', k === name); if (k === name) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }

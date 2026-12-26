@@ -1,0 +1,98 @@
+.ac-hall, .ac-game {
+  background:var(--dots) 0 0 / 13px 13px, radial-gradient(ellipse at 62% 5%,#43247b,transparent 58%),#14112e;
+  container-type:size;
+}
+.ac-wall { width:min(100%,1030px); margin:auto; padding:20px 24px 28px; }
+.ac-hall header { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:14px; }
+.ac-hall h1 { font:clamp(30px,5cqw,54px)/1 var(--title); text-shadow:4px 5px var(--ink); margin:0; transform:rotate(-2deg); color:var(--yellow); }
+.ac-hall h1, .ac-hall header a, .ac-back { display:flex; align-items:center; gap:10px; text-decoration:none; }
+.ac-hall header a, .ac-back { background:#171229dd; padding:9px 14px; border:1px solid #ffffff49; border-radius:28px; font-weight:850; }
+.ac-hall header a:hover, .ac-back:hover { color:var(--yellow); }
+.ac-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; }
+.ac-poster, .ac-cover { background-image:url('/arcade.webp'); background-size:201% 201%; }
+.ac-img0 { background-position:0 0; }
+.ac-img1 { background-position:100% 0; }
+.ac-img2 { background-position:0 100%; }
+.ac-img3 { background-position:100% 100%; }
+.ac-poster,.ac-rush {
+  position:relative; text-decoration:none; border:3px solid var(--ink); border-radius:22px; box-shadow:0 5px 0 var(--ink);
+  overflow:hidden; transition:transform .16s;
+}
+.ac-poster { aspect-ratio:1.56; background-color:#44347b; container-type:inline-size; }
+.ac-poster:hover, .ac-rush:hover { transform:translateY(-3px); border-color:var(--tone,var(--yellow)); }
+.ac-poster>small, .ac-poster>span {
+  position:absolute; top:4%; left:3%; font:bold clamp(10px,3.2cqw,15px)/1 var(--ui); padding:6px 9px; border-radius:10px;
+  background:var(--ink); color:var(--tone); text-transform:uppercase; letter-spacing:.035em;
+}
+.ac-poster>span { left:auto; right:3%; color:#fff; }
+.ac-poster>div { position:absolute; bottom:0; width:100%; background:linear-gradient(transparent,#0c0826db 38%,#08051ffc); padding:11% 15% 3% 4%; }
+.ac-poster b,.ac-poster strong { display:block; line-height:1; text-shadow:1px 2px 1px var(--ink); }
+.ac-poster b { color:var(--tone); font:5cqw/1.1 var(--boom); letter-spacing:.04em; }
+.ac-poster strong { font:7.8cqw/1.1 var(--boom); letter-spacing:.02em; }
+.ac-img0 strong { font-size:6.75cqw; }
+.ac-poster svg { position:absolute; bottom:6%; right:3%; color:var(--ink); width:11%; height:auto; padding:2.4%; border-radius:50%; background:var(--tone); }
+.ac-rush { margin:20px 0; display:flex; align-items:center; gap:12px; padding:6px 16px; background:linear-gradient(110deg,#692997,#382888); }
+.ac-rush>div { flex:1; }
+.ac-rush b { font:32px/1 var(--boom); letter-spacing:.04em; color:var(--yellow); display:block; }
+.ac-rush small { font-weight:800; }
+.ac-hall footer,.ac-info footer { text-align:center; font-size:14px; color:#cec9e4; }
+.ac-card { display:grid; place-items:safe center; position:absolute; inset:0; padding:12px; }
+.ac-paper { border:4px solid var(--ink); border-radius:24px; box-shadow:0 6px var(--ink); overflow:hidden; width:min(100%,450px); background:var(--night2); }
+.ac-cover { position:relative; width:100%; aspect-ratio:1.6; }
+.ac-back { position:absolute; top:8px; left:8px; font-size:14px; min-height:42px; }
+.ac-info { display:grid; text-align:center; justify-items:center; padding:14px 18px 20px; gap:12px; }
+.ac-info small { font:22px/1.1 var(--boom); color:var(--cyan); letter-spacing:.04em; }
+.ac-info h1 { margin:0; font:clamp(32px,5cqw,44px)/1 var(--boom); text-shadow:3px 3px 0 var(--ink); }
+.ac-info p { margin:0; text-wrap:balance; font-weight:750; }
+.ac-info .cbtn { width:100%; white-space:normal; font-size:26px; }
+.ac-info b { color:var(--yellow); }
+.ac-invite { width:100%; display:grid; gap:9px; }
+.ac-invite input { width:100%; padding:6px; font-size:16px; }
+.ac-board { height:100%; width:min(100%,590px); margin:auto; display:grid; grid-template-rows:auto minmax(0,1fr) auto; background:#121029; border-inline:2px solid var(--ink); }
+.ac-hud { display:flex; justify-content:space-between; align-items:center; padding:8px 12px; }
+.ac-hud span { text-transform:uppercase; color:#c2bcea; letter-spacing:.075em; font-size:12px; font-weight:900; text-align:center; }
+.ac-hud b { display:block; font:27px/1 var(--boom); color:var(--yellow); }
+.ac-hud b.ac-low { color:#ff6780; }
+.ac-window { position:relative; overflow:hidden; }
+.ac-window canvas { cursor:pointer; }
+.ac-controls { display:flex; gap:4px; padding:8px 6px 0; }
+.ac-controls button { flex:1; flex-direction:column; padding:6px 0 8px; gap:2px; font-size:clamp(18px,6cqw,27px); letter-spacing:.015em; touch-action:manipulation; }
+.ac-controls b { font-weight:400; }
+.ac-controls span { font:900 clamp(10px,3cqw,14px)/1 var(--ui); }
+.ac-hint { text-align:center; font-weight:800; color:#ece5ff; font-size:clamp(12px,3.6cqw,15px); margin:9px 6px; }
+@container (width < 720px) {
+  .ac-wall { padding:14px 12px 18px; max-width:500px; }
+  .ac-grid { grid-template-columns:1fr; gap:14px; }
+  .ac-rush { gap:6px; padding:4px 9px; }
+  .ac-rush small { font-size:12px; }
+  .ac-hall header a { padding:10px 12px; font-size:14px; }
+}
+@container (height < 610px) {
+  .ac-info { gap:7px; padding:10px; font-size:14px; }
+  .ac-info h1 { font-size:28px; }
+  .ac-info small { font-size:18px; }
+  .ac-cover { aspect-ratio:2.05; }
+  .ac-hud { padding:2px 12px; }
+  .ac-hud b { font-size:21px; }
+  .ac-hint { margin:6px 3px; }
+}
+@container (height < 440px) and (width > 480px) {
+  .ac-paper { width:min(100%,780px); display:grid; grid-template-columns:40% 1fr; }
+  .ac-cover { height:100%; aspect-ratio:auto; }
+  .ac-board { width:min(100%,720px); grid-template-columns:1fr min(34%,200px); grid-template-rows:auto 1fr; }
+  .ac-window { grid-area:1/1/3/2; }
+  .ac-hud { padding:2px 4px; }
+  .ac-hud span { font-size:9px; }
+  .ac-controls { flex-direction:column; }
+  .ac-controls button { flex-flow:row wrap; min-height:42px; gap:7px; padding:3px; font-size:19px; }
+  .ac-controls span { font-size:11px; }
+  .ac-foot { overflow:auto; }
+  .ac-hint { font-size:11px; }
+}
+/* Keep the cover art in proportion, even on a short landscape display. */
+.ac-cover { container-type:size; overflow:hidden; background-image:none; }
+.ac-cover::before {
+  content:''; position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+  width:max(100cqw,150cqh); height:max(100cqh,66.67cqw);
+  background-image:url('/arcade.webp'); background-size:201% 201%; background-position:inherit;
+}

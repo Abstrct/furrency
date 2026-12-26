@@ -1,6 +1,5 @@
-/* The Den: your island, read live from the chain. Every beast and totem is a struct you own; every
- * button signs a real transaction through the deed queue. `#/den/<playerId>` peeks at another
- * chief's den, read-only. */
+/* The Den: local play and confirmed memories sit alongside the live island.
+ * Only real game actions pass through deed(). Visiting another den is read-only. */
 import './den.css';
 import { h, clear, toast, confirmBox, keepFocus, stable, modal } from '../core/dom';
 import type { Ctx, Screen } from './types';
@@ -29,6 +28,8 @@ import { roster } from '../net/roster';
 import { touchedIds } from '../game/empire';
 import { spendableAlpha } from '../game/funds';
 import { parseAlpha } from '../core/util';
+import { bondName, festival, homeKey, readHome, saveHome, watchHome, type Home } from '../game/home';
+import { kinLine, kinMemory, kinMood, recallDeeds, type BondCue, type KinCue, type KinMemory } from '../game/personality';
 
 const flag = (k: string) => { try { return !!localStorage.getItem(k); } catch { return false; } };
 const mark = (key: string) => { try { localStorage.setItem(key, '1'); } catch { /* private browsing */ } };
@@ -81,48 +82,139 @@ export function den(ctx: Ctx): Screen {
   const el = h('div', { class: 'screen den-view' }, canvas, intro, packEl, cardEl, omensEl, dockEl);
 
   const scene = new DenScene();
-  scene.onPick = (id) => { if (id === 'preview') greet(); else if (!scene.view.ghost) pick(id); };
+  scene.onPick = (id) => {
+    if (id === 'preview') bond(null, SHOWCASE[shown][0], 'pet');
+    else if (!scene.view.ghost) pick(id);
+  };
   scene.onSlot = (s) => { const p = player(); if (p && mine()) callDialog(p, s); else if (!wallet.active?.playerId) ctx.pact(); };
   const stage = mountStage(canvas, scene, 'den');
 
   let shown = 0;
-  let lastGreet = -1000;
   const guest = () => !player() && !watching && !wallet.active?.playerId && !enlisting.running;
-  function greet() {
+
+  // The Nook's friendship follows the species. A personal memory belongs to
+  // one specific pack member, even when two identical kin stand side by side.
+  const memories = new Map<string, KinMemory>();
+  let home = readHome();
+  let reply: { cue: KinCue; variant: number } | null = null;
+  let lastTouch = -1000;
+  let knownKin = '';
+  const memoryKey = (chief: string | null, id: string) => 'furrency.den.memory.v1.' + homeKey(chief) + '.' + id;
+  function memory(chief: string | null, id: string, refresh = false) {
+    const key = memoryKey(chief, id);
+    let value = memories.get(key);
+    if (!value || refresh) {
+      let raw = null;
+      try { raw = JSON.parse(localStorage.getItem(key) || 'null'); } catch { /* keep playing in memory */ }
+      const latest = kinMemory(raw);
+      if (!value) value = latest;
+      else {
+        value.pet = Math.max(value.pet, latest.pet);
+        value.play = Math.max(value.play, latest.play);
+        if (latest.height > value.height) { value.height = latest.height; value.deed = latest.deed; }
+      }
+      memories.set(key, value);
+    }
+    return value;
+  }
+  function remember(chief: string | null, id: string) {
+    const key = memoryKey(chief, id);
+    try { localStorage.setItem(key, JSON.stringify(memory(chief, id, true))); } catch { /* in memory */ }
+  }
+  function recall(p: PlayerState, jobs: TxJob[]) {
+    const changed = new Set<string>();
+    const ownedMemory = (id: string) => p.structs.has(id) ? memory(p.playerId, id) : null;
+    for (const j of jobs) for (const id of recallDeeds(j, p.playerId, ownedMemory)) changed.add(id);
+    for (const id of changed) remember(p.playerId, id);
+    return changed;
+  }
+  const pals = () => SHOWCASE.filter(([id]) => home.hearts[id] > 0).length;
+  function bond(id: string | null, type: number, cue: BondCue) {
+    const p = player(), kin = id ? p?.structs.get(id) : null;
+    if (id ? (!mine() || !kin?.built || kin.destroyed || kin.typeId !== type || id !== sel) : (!guest() || SHOWCASE[shown][0] !== type)) return;
     const now = performance.now();
-    if (now - lastGreet < 300) return;
-    lastGreet = now;
-    scene.greet();
-    if (shown === 0) audio.howl(.045);
-    if (shown === 1) audio.dig();
-    if (shown === 2) audio.forge();
+    if (now - lastTouch < 230) return;
+    lastTouch = now;
+    const chief = p?.playerId ?? null, key = id ?? String(type);
+    const m = memory(chief, key, true);
+    const asleep = kin && !kin.online;
+    if (asleep && cue === 'play') return;
+    reply = { cue: asleep ? 'rest' : cue, variant: m[cue]++ };
+    remember(chief, key);
+    home = readHome(chief);
+    const before = pals();
+    if (type < home.hearts.length) {
+      home.hearts[type] = Math.min(9999, home.hearts[type] + 1);
+      saveHome(home, chief);
+    }
+    const metAll = !id && before < SHOWCASE.length && pals() === SHOWCASE.length;
+    if (metAll) reply = { cue: 'win', variant: 0 };
+    scene.react(id ?? 'preview', type, reply.cue);
+    if (metAll) audio.bell();
+    else if (cue === 'pet') audio.pop();
+    else if (type === 1) audio.howl(.045);
+    else if (type === 14) audio.dig();
+    else if (type === 15) audio.forge();
+    else audio.bell(520 + type * 20, .065, .3);
+    if (id) stable(cardEl, (b) => paintCard(livePlayer, b));
+    else preview();
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const target = id ? cardEl.querySelector('.den-portrait canvas') : intro.querySelector('.den-quote');
+      target?.animate([{ transform: 'scale(.94)' }, { transform: 'scale(1.04) rotate(-2deg)' }, { transform: 'none' }], { duration: 260 });
+    }
+  }
+  function hangout(type: number, s?: OwnedStruct) {
+    const m = memory(player()?.playerId ?? null, s?.id ?? String(type));
+    const count = home.hearts[type] ?? (m.pet + m.play);
+    const asleep = s && !s.online;
+    const cue = asleep ? 'rest' : reply?.cue === 'rest' ? 'greet' : reply?.cue ?? 'greet';
+    const line = kinLine(type, cue, reply?.variant ?? (count ? 1 : 0));
+    const button = (action: BondCue, icon: GlyphName, label: string) =>
+      h('button', { type: 'button', class: 'den-' + action, onclick: () => bond(s?.id ?? null, type, action) }, glyph(icon, 18), label);
+    return h('div', { class: 'den-bond', 'data-cue': cue },
+      h('div', { class: 'den-quote', role: 'status', 'aria-atomic': 'true' },
+        h('b', null, kinMood(type, cue)), h('span', null, line)),
+      h('div', { class: 'den-social' },
+        button('pet', 'fur', 'PET'), asleep ? null : button('play', 'arcade', 'PLAY'),
+        h('span', { title: 'Friendship on this device' }, bondName(count), count ? [glyph('fur', 14), count] : null)),
+      m.deed ? h('small', { class: 'den-memory' }, glyph('book', 15), 'I remember ' + m.deed + '.') : null);
   }
   function preview() {
     intro.hidden = !guest();
     const [id, icon, role] = SHOWCASE[shown];
     scene.preview = intro.hidden ? null : id;
     if (intro.hidden) return;
+    const met = pals();
     stable(intro, (box) => {
       clear(box);
       box.append(
-        h('div', { class: 'den-eyebrow' }, glyph('den', 20), 'DEN PREVIEW'),
+        h('div', { class: 'den-eyebrow' }, glyph('den', 20), 'DEN PREVIEW · ' + festival().name.toUpperCase()),
         h('div', { class: 'den-star', 'aria-live': 'polite' },
           h('h1', null, beastName(id)), h('p', null, glyph(icon, 22), role)),
-        h('div', { class: 'den-switch', role: 'group', 'aria-label': 'Meet the kin' },
-          ...SHOWCASE.map(([type], i) => h('button', { type: 'button', 'aria-label': beastName(type), 'aria-pressed': String(shown === i),
-            onclick: () => { shown = i; preview(); greet(); } },
-          kinIcon(type, 84, { still: true, crown: type === 1, seedFrom: String(type) }), lore(type).role))),
+        hangout(id),
+        h('div', { class: 'den-meet' },
+          h('div', { class: 'den-switch', role: 'group', 'aria-label': 'Meet the kin' },
+            ...SHOWCASE.map(([type], i) => h('button', { type: 'button', 'aria-label': beastName(type) + (home.hearts[type] ? ', friend' : ''), 'aria-pressed': String(shown === i),
+              onclick: () => { shown = i; reply = null; preview(); scene.react('preview', type, 'greet'); audio.click(); } },
+            kinIcon(type, 84, { still: true, crown: type === 1, seedFrom: String(type) }), lore(type).role, home.hearts[type] ? glyph('fur', 18) : null))),
+          h('span', { class: 'den-challenge', role: 'status' }, met === SHOWCASE.length ? 'TRIO BEFRIENDED!' : 'PET OR PLAY WITH ALL 3', h('strong', null, met + '/3'))),
         h('div', { class: 'den-join' },
           h('button', { type: 'button', class: 'cbtn yellow', onclick: () => ctx.pact() },
-            glyph('paw', 24), wallet.state === 'locked' ? 'UNLOCK' : 'JOIN'),
-          h('a', { class: 'cbtn paper', href: '#/hunt' }, glyph('hunt', 22), 'HUNT')));
+            glyph('paw', 20), wallet.state === 'locked' ? 'UNLOCK' : 'JOIN'),
+          h('a', { class: 'cbtn cyan', href: '#/nook', title: 'Decorate your Nook' }, glyph('home', 20), 'NOOK'),
+          h('a', { class: 'cbtn paper', href: '#/hunt' }, glyph('hunt', 20), 'HUNT')));
     });
   }
 
   function pick(id: string | null, overview = false) {
+    reply = null;
     summary = overview;
     sel = id; scene.selected = id;
-    if (id) audio.click();
+    if (id) {
+      audio.click();
+      const kin = player()?.structs.get(id);
+      if (kin?.built && mine()) scene.react(id, kin.typeId, kin.online ? 'greet' : 'rest');
+    }
     paint();
     cardEl.scrollTop = 0;
   }
@@ -309,6 +401,9 @@ export function den(ctx: Ctx): Screen {
       }
     }
     card.append(h('a', { class: 'den-tips', href: watching ? '#/glyphs/prowl' : '#/glyphs/dig' }, glyph('glyph', 18), watching ? 'PEEK ONLY · PROWL GUIDE' : 'HOW TO DIG & FORGE', glyph('go', 16)));
+    if (mine()) card.append(h('div', { class: 'den-home' },
+      h('a', { href: '#/nook' }, glyph('home', 18), 'MY NOOK'),
+      h('a', { href: '#/chief' }, glyph('kin', 18), 'MY LOOK')));
   }
   function paintCard(p: PlayerState | null, card: HTMLElement = cardEl) {
     clear(card);
@@ -379,10 +474,48 @@ export function den(ctx: Ctx): Screen {
       card.append(h('div', { class: 'row', role: 'alert', style: { marginTop: '12px' } }, h('span', { class: 'refusal', title: tag(n.text) }, tag(n.text)),
         n.again ? h('button', { type: 'button', class: 'cbtn small yellow', onclick: () => { note = null; n.again!(); } }, 'AGAIN') : null));
     }
+    // Local interactions follow the game controls. A changing line of dialogue
+    // must never shift the target of a tap on a real action.
+    if (s.built) card.append(hangout(s.typeId, s));
+  }
+
+  // A first trip starts with a read-only look at Hunt. Dismissing the
+  // invitation and actually sending a pack are intentionally separate.
+  const skippedTrips = new Set<string>();
+  const skipKey = (chief: string) => 'furrency.path.skip.' + chief;
+  let briefing: { chief: string; veil: HTMLElement } | null = null;
+  function dismissTrip(chief: string) {
+    skippedTrips.add(chief);
+    mark(skipKey(chief));
+    paint();
+    dockEl.querySelector<HTMLElement>('a[href="#/hunt"]')?.focus({ preventScroll: true });
+  }
+  function firstTrip(chief: string) {
+    const p = player();
+    if (!p || p.playerId !== chief || !mine() || hasProwled(p) || briefing?.veil.isConnected) return;
+    const step = (type: number, title: string, words: string) => h('li', null,
+      kinIcon(type, 74, { crown: type === 1, still: true, seedFrom: 'first-trip' }),
+      h('div', null, h('strong', null, title), h('p', null, words)));
+    const guide = h('div', { class: 'den-trip' },
+      h('p', { class: 'den-trip-intro' }, glyph('king', 26),
+        'Sun Lion is awake. Scout now, even before your first dig.'),
+      h('ol', null,
+        step(3, '1 · Find a shard', 'In Hunt, filter by Shard. Look for “No king on guard”. Plan Raid previews the matchup.'),
+        step(1, '2 · Decide whether to go', 'Send Pack takes your king and fighters away. Shards at home are then at risk.'),
+        step(8, '3 · Watch their king', 'King on guard? Check your odds and Pounce. Leap changes zones. Pulse refills as you wait.'),
+        step(14, '4 · Stay for the snatch', 'No king on guard? Keep this tab open with Howl and auto claim on. Wait for the result.')),
+      h('p', { class: 'den-trip-foot' }, 'Friendship and arcade scores never change live loot.'),
+      h('div', { class: 'den-trip-actions' },
+        h('a', { class: 'cbtn yellow', href: '#/hunt' }, glyph('hunt', 21), 'SCOUT NOW'),
+        h('button', { type: 'button', class: 'cbtn paper', onclick: () => dismissTrip(chief) }, 'HIDE TIP')));
+    const veil = dialog('FIRST PROWL', 'var(--yellow)', [guide]);
+    veil.classList.add('den-trip-dialog');
+    briefing = { chief, veil };
   }
 
   function paintOmens(p: PlayerState | null, omens: HTMLElement = omensEl) {
     clear(omens);
+    let invited: string | null = null;
     const list: { rank: number; c: string; text: string; g: GlyphName; act?: [string, () => void] }[] = [];
     const add = (rank: number, c: string, g: GlyphName, text: string, a?: [string, () => void]) => list.push({ rank, c, g, text, act: a });
     if (!p) {
@@ -446,12 +579,22 @@ export function den(ctx: Ctx): Screen {
       if (m) {
         const done = [...p.structs.values()].find((s) => s.typeId === 14 && !s.destroyed && dayOf(s)?.solvedToday);
         if (done && dayOf(done)?.progress) add(3, 'var(--cyan)', 'dig', `DIG ${stepsOf(done)} DONE · NEXT 00:00 UTC`, ['GUIDE', () => ctx.go('#/glyphs/dig')]);
-        if (!hasProwled(p) && ready && p.planetId && !raiders.length && !lost.length) {
-          omens.append(h('a', { class: 'path', href: '#/hunt' },
-            h('b', null, glyph('prowl', 19), 'FIRST PROWL'),
-            h('span', null, 'Scout a den with shards'), glyph('go', 18)));
+        if (!hasProwled(p) && ready && p.planetId && !raiders.length && !lost.length &&
+            !skippedTrips.has(p.playerId) && !flag(skipKey(p.playerId))) {
+          const chief = p.playerId;
+          invited = chief;
+          omens.append(h('div', { class: 'path' },
+            h('button', { type: 'button', class: 'den-trip-open', 'aria-haspopup': 'dialog', 'aria-label': 'First prowl guide',
+              onclick: () => firstTrip(chief) }, glyph('book', 18), 'FIRST PROWL'),
+            h('a', { href: '#/hunt' }, 'Scout for shards', glyph('go', 16)),
+            h('button', { type: 'button', class: 'den-trip-hide', 'aria-label': 'Dismiss first prowl tip',
+              onclick: () => dismissTrip(chief) }, glyph('close', 16))));
         }
       }
+    }
+    if (briefing && (!briefing.veil.isConnected || briefing.chief !== invited)) {
+      briefing.veil.remove();
+      briefing = null;
     }
     list.sort((a, b) => a.rank - b.rank);
     for (const o of list.slice(0, 2)) omens.append(h('div', { class: 'omen', style: { '--c': o.c } }, glyph(o.g, 24, '#0A0612'), h('span', null, o.text), o.act ? h('button', { type: 'button', class: 'cbtn small ink', onclick: o.act[1] }, o.act[0]) : null));
@@ -601,6 +744,13 @@ export function den(ctx: Ctx): Screen {
   const onLanded = txq.onSettled((j) => {
     const p = player();
     if (j.status !== 'success' || !p || j.playerId !== p.playerId) return;
+    if (mine()) {
+      const changed = recall(p, [j]);
+      if (sel && changed.has(sel)) {
+        reply = { cue: 'win', variant: j.height ?? 0 };
+        stable(cardEl, (b) => paintCard(livePlayer, b));
+      }
+    }
     const urls = j.msgs.map((m) => m.typeUrl).join();
     const v = j.msgs[0]?.value as Record<string, unknown>;
     const sid = String(v?.structId || v?.operatingStructId || '');
@@ -642,10 +792,27 @@ export function den(ctx: Ctx): Screen {
   }
 
   let shownFor: string | null = null;
-  let hatched = false;
+  function updateHome(next: Home) {
+    home = next;
+    if (guest()) preview();
+    else if (mine() && sel) keepFocus(el, () => stable(cardEl, b => paintCard(livePlayer, b)));
+  }
+  let stopHome = watchHome(shownFor, updateHome);
+  let hatched = false, gone = false;
   function paint() {
+    if (gone) return;
     const p = player();
-    if ((p?.playerId ?? null) !== shownFor) { shownFor = p?.playerId ?? null; sel = null; scene.selected = null; summary = false; raiders = []; raidCheckAt = 0; }
+    if ((p?.playerId ?? null) !== shownFor) {
+      stopHome();
+      shownFor = p?.playerId ?? null;
+      stopHome = watchHome(shownFor, updateHome);
+      sel = null; scene.selected = null; summary = false; raiders = []; raidCheckAt = 0;
+      reply = null; home = readHome(shownFor); knownKin = '';
+    }
+    if (p && mine()) {
+      const ids = [...p.structs.keys()].join('|');
+      if (ids !== knownKin) { knownKin = ids; recall(p, txq.jobs); }
+    }
     if (p && sel && (!p.structs.has(sel) || p.structs.get(sel)?.destroyed)) { sel = null; scene.selected = null; }
     checkRaiders();
     if (!p || !intro.hidden) preview();
@@ -672,7 +839,7 @@ export function den(ctx: Ctx): Screen {
     el.classList.toggle('den-stacked', stacked);
     if (!intro.hidden) {
       const card = intro.getBoundingClientRect();
-      scene.inset = { l: stacked ? 0 : c.width * .39, r: 0, b: stacked ? Math.max(0, c.bottom - card.top - 24) : 0, t: 0 };
+      scene.inset = { l: stacked ? 0 : Math.min(c.width * .48, card.right - c.left), r: 0, b: stacked ? Math.max(0, c.bottom - card.top - (c.height < 510 ? 12 : 24)) : 0, t: 0 };
       return;
     }
     const pack = packEl.getBoundingClientRect(), card = cardEl.getBoundingClientRect();
@@ -712,12 +879,13 @@ export function den(ctx: Ctx): Screen {
     const next = txq.active.map((j) => j.id).join();
     if (next !== queued) { queued = next; paint(); }
   }
-  const offAll = [() => geometry.disconnect(), offEsc, losses.onChange(paint), empire.onChange(paint), wallet.onChange(paint), enlisting.onChange(paint), live.onState(() => { if (!player()) paint(); }), pow.onChange(paintDay), txq.onChange(paintQueue), offBeat, onLanded, offTx];
+  const offAll = [() => geometry.disconnect(), () => stopHome(), offEsc, losses.onChange(paint), empire.onChange(paint), wallet.onChange(paint), enlisting.onChange(paint), live.onState(() => { if (!player()) paint(); }), pow.onChange(paintDay), txq.onChange(paintQueue), offBeat, onLanded, offTx];
   paint();
 
   return {
     el, title: watching ? 'PEEK' : 'DEN', enter: resize,
     leave: () => {
+      gone = true;
       clearInterval(timer);
       offAll.forEach((f) => f()); offs.forEach((f) => f()); pending.forEach(releaseClaim);
       stage.dispose(); if (watching) empire.unwatch(watching);

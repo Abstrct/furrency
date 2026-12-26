@@ -9,6 +9,7 @@ import { audio } from '../core/audio';
 import { grass } from '../grass/grass';
 import { roster } from '../net/roster';
 import { soundControls } from '../ui/audio-controls';
+import { readHome } from '../game/home';
 import { enlisting } from '../game/enlist';
 import './gate.css';
 
@@ -67,13 +68,15 @@ export function gate(ctx: Ctx): Screen {
   function paintMenu() {
     stable(menu, (box) => {
       const sworn = !!wallet.active?.playerId && wallet.unlocked;
-      const text = sworn ? 'Enter den' : wallet.state === 'locked' ? 'Unlock paw' : enlisting.running ? 'Joining…' : wallet.unlocked ? 'Continue' : 'Play now';
+      const guest = wallet.state === 'empty' && !enlisting.running ? readHome() : null;
+      const returning = !!guest && (guest.pastimes > 0 || guest.hearts.some(n => n > 0) || guest.stamps.length > 0);
+      const text = returning ? 'Continue' : sworn ? 'Enter den' : wallet.state === 'locked' ? 'Unlock paw' : enlisting.running ? 'Joining…' : wallet.unlocked ? 'Continue' : 'Play now';
       const play = svg('<svg viewBox="0 0 34 36" aria-hidden="true"><path fill="#fff9de" stroke="#160e29" stroke-linejoin="round" stroke-width="4" d="M5 4Q5 1 9 3L30 16Q33 18 30 20L9 33Q5 35 5 31Z"/></svg>');
       box.append(
-        h('button', { type: 'button', class: 'gate-play', onclick: () => { audio.pop(); if (sworn) ctx.go('#/den'); else ctx.pact(); } }, play, text),
+        h('button', { type: 'button', class: 'gate-play', onclick: () => { audio.pop(); if (returning) ctx.go('#/nook'); else if (sworn) ctx.go('#/den'); else ctx.pact(); } }, play, text),
         h('div', { class: 'gate-links' },
-          h('a', { href: '#/hunt' }, glyph('roam', 26, 'var(--cyan)'), sworn ? 'Hunt' : 'Explore'),
-          h('a', { href: '#/kin' }, glyph('kin', 26, 'var(--yellow)'), 'Kin guide')));
+          h('a', { href: '#/chief' }, glyph('shirt', 26, 'var(--cyan)'), sworn || returning ? 'My Chief' : 'Make a Chief'),
+          returning ? h('button', { type: 'button', onclick: () => ctx.pact() }, glyph('paw',24,'#ff93bb'), 'Join live') : h('a', { href: '#/nook' }, glyph('nook', 26, '#ff93bb'), 'My Nook')));
     });
   }
   const branding = h('div', { class: 'gate-brand' },
@@ -82,7 +85,7 @@ export function gate(ctx: Ctx): Screen {
   const activity = h('div', { class: 'gate-news' });
   const foot = h('footer', { class: 'gate-foot' }, activity,
     h('a', { href: '#/glyphs', class: 'gate-help', 'aria-label': 'How to play' }, glyph('book', 23), h('span', null, 'How to play')),
-    h('a', { href: '#/rush', class: 'gate-rush' }, glyph('arcade', 26, 'var(--yellow)'), 'Shard Rush', glyph('go', 16)));
+    h('a', { href: '#/arcade', class: 'gate-rush' }, glyph('arcade', 26, 'var(--yellow)'), 'Arcade', glyph('go', 16)));
   const el = h('div', { class: 'screen gate' }, hero, glints, h('header', null, info, tools),
     h('div', { class: 'gate-main' }, branding, menu), roar, foot);
 

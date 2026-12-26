@@ -5,6 +5,9 @@
  * Signup goes through the guild API (POST /api/auth/signup with a signature over
  * `GUILD{guildId}ADDRESS{address}NONCE{proxyNonce}`); the guild's transaction agent then
  * broadcasts MsgGuildMembershipJoinProxy. The new player id appears on chain a block or few later. */
+import { welcomeChief } from './chief';
+import { welcomeHome } from './home';
+import { welcomeCards } from './postcards';
 import { wallet } from '../wallet/wallet';
 import { txq } from '../wallet/queue';
 import { lcd, num } from '../chain/lcd';
@@ -50,9 +53,20 @@ export async function guildApi<T = unknown>(guildId: string, path: string, init:
 export async function joinGuild(index: number, guildId: string, username: string, onStep: (s: string) => void = () => {}): Promise<string> {
   const acct = wallet.account(index);
   if (!acct) throw new Error('No such account');
+  // setAccount notifies mounted rooms synchronously. Prepare the first Paw's
+  // guest inventory before those rooms read it or accept another pet / edit.
+  function joined(playerId: string) {
+    if (index === 0 && !acct?.playerId && wallet.account(index)?.address === acct?.address) {
+      for (const copy of [welcomeHome, welcomeChief, welcomeCards]) {
+        try { copy(playerId); } catch { /* Cosmetic storage cannot fail a signup. */ }
+      }
+    }
+    wallet.setAccount(index, { playerId });
+    return playerId;
+  }
   onStep('READ');
   const known = await lcd.address(acct.address).catch(() => null);
-  if (known?.playerId && known.playerId !== '1-0') { wallet.setAccount(index, { playerId: known.playerId }); return known.playerId; }
+  if (known?.playerId && known.playerId !== '1-0') return joined(known.playerId);
   // A fresh address has proxyNonce 0; the chain checks the nonce it holds.
   const message = `GUILD${guildId}ADDRESS${acct.address}NONCE0`;
   const sig = wallet.signMessage(index, message);
@@ -74,7 +88,7 @@ export async function joinGuild(index: number, guildId: string, username: string
     await sleep(gap);
     const a = await lcd.address(acct.address).catch(() => null);
     if (a?.playerId && a.playerId !== '1-0') {
-      wallet.setAccount(index, { playerId: a.playerId });
+      joined(a.playerId);
       onStep(`CHIEF ${a.playerId}`);
       return a.playerId;
     }

@@ -35,6 +35,15 @@ const BASE = (SITE ? new URL(SITE + '/').pathname : '/');
  * The phone title keeps a status light in place of the full beat counter. */
 const ROUTES = [
   { hash: '#/', online: /BEAT\s*#[\d,]+/, desktopOnly: true, press: '.gate-play', opens: '.pact-panel .choice' },
+  { hash: '#/nook', online: null, press: '.nk-actions .rose', opens: '.nk-pal strong[aria-label="1 heart"]' },
+  { hash: '#/chief', online: null },
+  { hash: '#/stickers', online: null },
+  { hash: '#/book', online: null, press: '.book-page', opens: '.book-zoom[open]' },
+  { hash: '#/arcade', online: null, press: '.ac-img3', opens: '.ac-start' },
+  { hash: '#/arcade/lunch', online: null, press: '.ac-start', opens: '.ac-board:not([hidden])' },
+  { hash: '#/arcade/mole', online: null, press: '.ac-start', opens: '.ac-board:not([hidden])' },
+  { hash: '#/flowers', online: null, press: '.fl-buttons button', opens: '.fl-order' },
+  { hash: '#/delivery', online: null, press: '.dl-menu button', opens: '.dl-hud:not([hidden])' },
   { hash: '#/rush', online: null, press: '.rush-menu button', opens: '.rush-hud:not([hidden])' },
   { hash: '#/hunt', online: /[\d,]+ DENS/ },
   { hash: '#/den', online: null },
@@ -115,7 +124,28 @@ async function run({ route, view, mode }) {
       const slot = document.querySelector('.screen-slot');
       const boot = document.getElementById('boot');
       const canvas = [...document.querySelectorAll('canvas')].filter((c) => c.clientWidth && c.clientHeight && c.width > 40 && c.height > 40).sort((a, b) => b.width * b.height - a.width * a.height)[0];
-      const png = canvas ? await new Promise((r) => requestAnimationFrame(() => r(canvas.toDataURL('image/png').length))) : -1;
+      // Check actual painted colors. A 70px portrait can legitimately compress
+      // to fewer bytes than a large, completely empty stage.
+      let colors = -1;
+      if (canvas) {
+        await new Promise(resolve => requestAnimationFrame(resolve));
+        const thumb = document.createElement('canvas');
+        thumb.width = thumb.height = 64;
+        const ctx = thumb.getContext('2d');
+        ctx.drawImage(canvas, 0, 0, 64, 64);
+        const pixels = ctx.getImageData(0, 0, 64, 64).data;
+        const palette = new Set();
+        for (let i = 0; i < pixels.length; i += 4) {
+          if (pixels[i+3] > 100) palette.add((pixels[i]>>4)*256+(pixels[i+1]>>4)*16+(pixels[i+2]>>4));
+        }
+        colors = palette.size;
+      }
+      const poster = document.querySelector('.ac-poster');
+      if (poster) {
+        const art = new Image();
+        art.src = getComputedStyle(poster).backgroundImage.slice(5,-2);
+        await art.decode();
+      }
       const W = innerWidth + 1, wide = [];
       for (const el of document.querySelectorAll('body *')) {
         if (el.closest('#about, #boot, #signs')) continue;
@@ -134,7 +164,7 @@ async function run({ route, view, mode }) {
         mounted: !!(slot && slot.children.length),
         booting: !!(boot && boot.isConnected && getComputedStyle(boot).display !== 'none' && getComputedStyle(boot).opacity !== '0'),
         sideways: document.scrollingElement.scrollWidth > W,
-        wide, png, live: (document.querySelector('.gate-status') || document.querySelector('.live span'))?.textContent.toUpperCase() || '',
+        wide, colors, live: (document.querySelector('.gate-status') || document.querySelector('.live span'))?.textContent.toUpperCase() || '',
         text: document.body.innerText,
       };
     })()`);
@@ -149,7 +179,7 @@ async function run({ route, view, mode }) {
     if (/structs/i.test(v.text)) problems.push('a network name reached the game copy');
     if (v.booting) problems.push('boot screen never lifted');
     if (v.sideways || v.wide.length) problems.push('runs past the right edge: ' + (v.wide.join(', ') || 'page scrolls sideways'));
-    if (v.png >= 0 && v.png < 8000) problems.push(`stage looks blank (${v.png} B png)`);
+    if (v.colors >= 0 && v.colors < 12) problems.push(`stage looks blank (${v.colors} colors)`);
     if (mode === 'online') {
       if (v.live !== 'LIVE') problems.push(`chain not live (sign says "${v.live}"; is the testnet up?)`);
       if (route.online && !(route.desktopOnly && view.mobile) && !route.online.test(v.text)) problems.push(`no chain data shown (expected ${route.online})`);

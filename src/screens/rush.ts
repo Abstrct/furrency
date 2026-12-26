@@ -115,7 +115,7 @@ export function rush(ctx: Ctx): Screen {
         : h('p', null, 'Catch gems with Comet Fox for 30 seconds. Dodge the red thorns. Every four catches in a row boosts your combo.'),
       done ? null : h('p', { class: 'rush-in' }, 'Tap a lane, drag or use ← →'),
       go, h('small', null, 'Best ' + best + ' · Arcade points stay on this device.'),
-      h('a', { href: '#/' }, glyph('back', 17), 'Title screen')));
+      h('a', { href: '#/arcade' }, glyph('back', 17), 'Arcade')));
     if (mode !== 'start') go.focus({ preventScroll: true });
   }
   function steer(e: PointerEvent) {
@@ -127,7 +127,7 @@ export function rush(ctx: Ctx): Screen {
   canvas.onpointermove = (e) => { if (e.buttons) steer(e); };
   function keys(e: KeyboardEvent) {
     if (document.querySelector('.veil')) return;
-    if (e.key === 'Escape' && !stage) { ctx.go('#/'); return; }
+    if (e.key === 'Escape' && !stage) { ctx.go('#/arcade'); return; }
     if (!stage) return;
     if (e.key === 'Escape' || e.key === 'p') freeze();
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {

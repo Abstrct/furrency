@@ -4,13 +4,19 @@
 
 Lead a pack of cyber beasts from a floating den. Wake a Dig Mole to earn a shard, guard it until a Forge Badger turns it into Alpha, or take the pack out to snatch a rival’s haul. Your Sun Lion goes with you. Who’s watching the den?
 
-Furrency has its own art, names and rules of thumb. The public ledger decides what happens. Chiefs from other clients share the same dens, production windows, power, combat and loot. A Paw signs live actions locally. Scouting, the guest Den, matchup previews and Shard Rush are safe to try without joining.
+Furrency has its own art, names and rules of thumb. The public ledger decides what happens. Chiefs from other clients share the same dens, production windows, power, combat and loot. A Paw signs live actions locally. Play as a guest to meet a pal, make a comic, try the Arcade or scout a Den. Joining a clan opens live play.
 
-- **Play now** creates or restores a Paw through the join panel. Keep the recovery words private.
-- **Explore** opens the live Hunt. Choose a clan sun, zoom into a group or find a chief by name. Peek before you prowl.
-- **Kin guide** compares fighters with the same reach and damage calculations as a live pounce.
-- **How to play** explains the first moves, daily steps, fights, Glow and the game's signs.
-- **Shard Rush** is a 30-second solo arcade game. Tap, drag or use the arrow keys. Its score stays in this browser and has no effect on the shared world.
+## Your first afternoon
+
+- **Play now → Play as guest** takes you into your Nook. Pick one of 15 pals, pet them, then play five throws of Yarn Toss. Even a zero earns a comic starring that pal. Open this month’s parcel for a second story.
+- **My Chief** lets you mix ears, tails, colors, masks and outfits. Keep favorite looks, export a portrait or make a sticker sheet. Choose **Nook → Decor** to arrange your room, then tap the camera for a photo.
+- **Post** makes a link to a snapshot. Choose a greeting and optionally attach a cave challenge. Visitors can play catch, pin the room or reply with a new link. The link contains curated appearance and room settings plus any attached moves. Anyone with it can see that picture. It carries no account identifier or authority.
+- **Arcade** offers five games. Deliver parcels, arrange bouquets, stack lunch, catch gems or dig through the daily cave. Race your best route or trade replay links with a friend. Pin a postcard with a challenge to add it to your private score table in Post. A new cave opens at midnight UTC. Scores belong to this browser.
+- **New Paw** creates a key for the live world. Keep the recovery words private. Choose a clan to claim your Den. The first Paw brings along this browser’s guest look, room and pinned visits.
+- **Hunt** lets you scout a rival. **Prowl** compares available attacks, counterattacks and costs. The tactical preview lets you select an attack before confirming it. A successful raid gets a page in **Comics**, even if the rival’s hoard was empty.
+- **More → Offline play** saves a copy of the built game on supported browsers over HTTPS or localhost. Wait for **Offline ready** before disconnecting. Reopen the same site to draw, decorate, play the Arcade or read saved comics. Reconnect for the live world. Tap **Offline ready** to remove downloaded game files.
+
+Cosmetics, friendships, pinned snapshots and the illustrated shelf are local to the browser and profile. Clearing site data can erase them. A Paw restores access to the live account only. Local games never pay live loot or issue orders. Export photos, stickers or comics to keep a copy.
 
 ## Play
 

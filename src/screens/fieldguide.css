@@ -176,6 +176,9 @@
   .fg-head h1 { font-size: clamp(32px, 8vw, 43px); gap: 9px; }
   .fg-tabs { display: grid; grid-template-columns: repeat(12, 1fr); gap: 5px; margin-bottom: 16px; }
   .fg-tabs button { grid-column: span 3; padding: 7px 2px; gap: 4px; }
+  .fg-help .fg-tabs { grid-template-columns:repeat(5, minmax(0, 1fr)); }
+  .fg-help .fg-tabs button { grid-column:auto; font-size:clamp(14px,4.2vw,18px); }
+  .fg-help .fg-tabs .gl { display:none; }
   .fg-tabs .gl { width: 16px; }
   .fg-gallery { gap: 12px; }
   .fg-wrap:not(.fg-help) .fg-tabs button:nth-child(-n + 3) { grid-column: span 4; }

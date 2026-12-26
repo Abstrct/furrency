@@ -86,3 +86,71 @@
   .raid-banner.prize { grid-template-columns:auto minmax(0, 1fr) auto; }
   .raid-banner.prize .row { grid-column:auto; }
 }
+
+.raid-banner .raid-choices:has(.pink) {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); width:100%; max-width:340px;
+}
+.raid-choices:has(.pink) .raid-link { min-height:42px; }
+@media (orientation:landscape) and (max-height:570px) {
+  .raid-banner.prize .raid-choices:has(.pink) { grid-column:1 / -1; max-width:100%; grid-template-columns:repeat(4,auto); }
+}
+
+/* A short list of live forecasts. Selecting a pairing is a preview only. */
+.tactic-row { display:flex; gap:10px; align-items:center; justify-content:center; }
+.tactic-open {
+  display:flex; align-items:center; gap:6px; padding:4px 12px; min-height:43px; border:2px solid var(--cyan);
+  background:#112343; color:var(--cyan); border-radius:9px; font:20px/1 var(--boom); letter-spacing:.04em;
+}
+.tactic-open:hover { background:var(--cyan); color:var(--ink); }
+.tactic-sheet {
+  width:min(94vw, 495px); max-height:94dvh; padding:16px; background:#14122f;
+  color:var(--paper); border:2px solid #806bc7; border-radius:16px; overscroll-behavior:contain;
+  box-shadow:0 8px 0 3px var(--ink); scrollbar-width:thin; margin:auto;
+}
+.tactic-sheet::backdrop { background:#05051dcc; }
+.tactic-sheet header { display:flex; align-items:center; gap:10px; color:var(--cyan); font:19px/1 var(--boom); }
+.tactic-sheet h2 {
+  margin:0; font:40px/1 Comic,var(--boom); color:var(--yellow); letter-spacing:.04em;
+  -webkit-text-stroke:5px var(--ink); paint-order:stroke fill; text-shadow:2px 4px var(--ink); transform:rotate(-3deg);
+}
+.tactic-sheet .ibtn { margin-left:auto; color:var(--paper); }
+.tactic-sheet p { margin:10px 2px 12px; font:750 14px/1.35 var(--ui); color:#d5d2f3; }
+.tactic-sheet p:last-child { margin:12px 2px 0; font-size:13px; }
+.tactic-options { display:flex; flex-direction:column; gap:9px; }
+.tactic-choice {
+  padding:8px 10px; color:var(--paper); background:linear-gradient(110deg,#2f295b,#231f43);
+  border:2px solid #413a70; border-radius:12px; display:grid; gap:7px;
+}
+.tactic-choice:hover { border-color:var(--paper); }
+.tactic-choice[aria-pressed=true] { border-color:var(--cyan); background:linear-gradient(110deg,#18416b,#222548); }
+.tactic-match { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:5px; }
+.tactic-kin { display:flex; align-items:center; gap:6px; color:var(--yellow); text-align:left; }
+.tactic-kin:last-child { flex-direction:row-reverse; color:#ff91ac; text-align:right; }
+.tactic-kin b { font:20px/1 var(--title); }
+.tactic-kin small, .tactic-stats small { display:block; font:900 11px/1.2 var(--ui); letter-spacing:.03em; color:#d0d3ef; }
+.tactic-block { display:flex; align-items:center; gap:3px; justify-content:center; color:#e1baff; font:16px/1 var(--boom); }
+.tactic-stats { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); border-radius:6px; background:#0d102caa; padding:7px 0; }
+.tactic-stats b { font:21px/1 var(--title); }
+.tactic-stats span:nth-child(2) b { color:var(--cyan); }
+.tactic-stats span:nth-child(4) b { color:#ffb573; }
+.tactic-stats span:nth-child(5) b { color:var(--yellow); }
+@media (max-width:700px), (max-height:570px) {
+  .tactic-open { padding:3px 6px; min-height:36px; font-size:16px; gap:3px; }
+  .tactic-row { gap:6px; }
+  .tactic-sheet { padding:10px; }
+}
+@media (max-width:450px) {
+  .tactic-choice { padding:6px; gap:5px; }
+  .tactic-kin { gap:3px; }
+  .tactic-kin b { font-size:17px; }
+  .tactic-kin small, .tactic-stats small { font-size:10px; }
+  .tactic-kin canvas { width:36px !important; height:36px !important; }
+  .tactic-stats b { font-size:19px; }
+  .tactic-sheet header { font-size:16px; gap:7px; }
+  .tactic-sheet h2 { font-size:32px; }
+}
+@media (max-width:359px) {
+  .tactic-kin b { font-size:15px; }
+  .tactic-kin small { font-size:9px; }
+  .tactic-kin canvas { width:29px !important; height:29px !important; }
+}

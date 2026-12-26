@@ -33,6 +33,11 @@ const chapters: Chapter[] = [
     [22, 'sun', 'FEED A SUN', 'Feed Alpha to a clan sun to raise your Glow. Check the sun’s cut first. A feed to a den totem is permanent.'],
     [2, 'pull', 'PULL WITH CARE', 'You can pull Alpha back from a sun. Your Glow drops right away, but the Alpha takes time to return.'],
   ] },
+  { id: 'nook', name: 'NOOK', icon: 'nook', link: ['#/nook', 'MY NOOK'], steps: [
+    [8, 'shirt', 'MAKE YOUR CHIEF', 'Choose a species, colors, ears and outfit in My Chief. Make stickers with your new look. Your Chief can play here without a Paw.'],
+    [3, 'fur', 'MAKE A FRIEND', 'Bring a pal to your Nook, pet them and play five tosses. Your first game becomes a comic. Open a new festival gift every month.'],
+    [5, 'letter', 'SEND A POSTCARD', 'Pick a greeting in Post and share your room link. Visitors can play catch and send a picture back. All of this stays separate from live raids.'],
+  ] },
 ];
 
 type Entry = [GlyphName, string, string];

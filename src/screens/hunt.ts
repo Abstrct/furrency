@@ -14,6 +14,7 @@ import { guilds, type GuildEntry } from '../guild/directory';
 import { empire, type PlayerState } from '../game/empire';
 import { wallet } from '../wallet/wallet';
 import { alive, guardsOf, reach, wyrmOf } from '../game/war';
+import { currentRaid, fleetUnknown, raidReadiness } from '../game/tactics';
 import { beastName, beatsAsTime, clanColor, clanName, short } from '../lore';
 import { audio } from '../core/audio';
 
@@ -98,6 +99,7 @@ export function hunt(ctx: Ctx): Screen {
   let lastIdleCheck = 0;
   let page = 0, freeze = false, order: HuntDen[] = [];
   let scouted: string | null = null;
+  let rechecking = '';
   let returnFocus: HTMLElement | null = null;
   const isMine = (id: string) => !!wallet.byPlayer(id);
   const selected = () => sel ? dens.get(sel) : undefined;
@@ -116,9 +118,29 @@ export function hunt(ctx: Ctx): Screen {
     scouted = id;
     if (id && !isMine(id)) empire.watch(id);
   }
+  async function retryReport(id: string) {
+    if (rechecking || id !== sel) return;
+    rechecking = id; stable(cardEl, paintCard);
+    try {
+      await empire.refresh(id);
+      const p = empire.commander;
+      if (!gone && p && fleetUnknown(p)) await empire.refresh(p.playerId);
+    } finally {
+      rechecking = '';
+      if (!gone) stable(cardEl, paintCard);
+    }
+  }
+  // Peeking and planning leave Hunt. Back should return to this den without
+  // adding one browser-history entry for every roll of the scout dice.
+  function remember(id: string | null) {
+    if (!/^#\/hunt(?:\/|$)/.test(location.hash)) return;
+    const url = id ? '#/hunt/' + encodeURIComponent(id) : '#/hunt';
+    if (url !== location.hash) history.replaceState(history.state, '', url);
+  }
   function choose(id: string | null, fly = true) {
     if (id && !sel && left.contains(document.activeElement)) returnFocus = document.activeElement as HTMLElement;
     sel = id;
+    remember(id);
     scout(sel);
     paint();
     if (id) {
@@ -141,6 +163,7 @@ export function hunt(ctx: Ctx): Screen {
     reset();
   }
   function reset() {
+    if (sel) remember(null);
     sel = null; returnFocus = null; scout(null); page = 0; freeze = false; list.scrollTop = 0;
     scene.frame(); paint();
   }
@@ -185,7 +208,7 @@ export function hunt(ctx: Ctx): Screen {
       dens.set(id, { id, name, clan, ore, nap, mine });
     }
     readNames();
-    if (sel && !selected() && !partial && r.source !== 'cache') { sel = null; scout(null); }
+    if (sel && !selected() && !partial && r.source !== 'cache') { sel = null; remember(null); scout(null); }
     if (scope && !clans.has(scope)) scope = null;
     stable(headline, (menu) => {
       menu.append(h('option', { value: '' }, 'CLAN SUNS'));
@@ -259,7 +282,7 @@ export function hunt(ctx: Ctx): Screen {
     const f = empire.players.get(d.id), me = empire.commander;
     const king = f ? wyrmOf(f) : null;
     const home = f?.fleet?.status !== 'away';
-    const unknown = !f || (!!f.fleetId && !f.fleet) || (home && !!f.fleet?.commandStruct && !king);
+    const unknown = !f || (home && fleetUnknown(f));
     const kingWord = unknown ? '…' : !home ? 'AWAY' : !king || !alive(king) ? 'DOWN' : !king.online ? 'NAP' : 'HOME';
     const guards = kingWord === 'HOME' && king && f ? guardsOf(king, f).length : 0;
     const pack = f ? [...f.structs.values()].filter((s) => alive(s) && s.type!.category === 'fleet' && s.typeId !== 1) : [];
@@ -274,8 +297,19 @@ export function hunt(ctx: Ctx): Screen {
       h('div', null, h('dt', null, glyph(icon, 15), label), h('dd', { style: { color } }, value));
     const full = skyFull(f?.planet, me);
     const ward = f?.planet?.planetAttributes?.planetaryShield;
-    const tip = !f ? 'SCOUTING…' : full ? full + ' · WAIT' : !f.ore ? 'NO SHARDS TO SNATCH'
-      : unknown ? 'KING UNKNOWN' : kingWord !== 'HOME' ? 'NO KING ON GUARD'
+    const ready = raidReadiness(me, f);
+    const fighting = me && f && (me.fleet?.status === 'away' ? me.fleet.locationId === f.planetId :
+      f.fleet?.status === 'away' && f.fleet.locationId === me.planetId);
+    const tip = !f || ready === 'unknown' ?
+      h('button', { type: 'button', disabled: !!rechecking, onclick: () => retryReport(d.id) },
+        rechecking ? 'CHECKING…' : f ? 'INCOMPLETE · RETRY' : 'SCOUTING… · RETRY') :
+      fighting && me?.fleet?.status !== 'away' ? 'PROWLERS AT YOUR DEN' :
+      !fighting && me && ready === 'elsewhere' ?
+      h('a', { href: currentRaid(me) }, 'RETURN TO RAID', glyph('go', 15)) :
+      !fighting && (ready === 'missing' || ready === 'sleeping') ?
+        h('a', { href: '#/den' }, ready === 'missing' ? 'CALL A KING IN DEN' : 'WAKE YOUR KING IN DEN', glyph('go', 15)) :
+      full ? full + ' · WAIT' : !f.ore ? 'NO SHARDS TO SNATCH'
+      : kingWord !== 'HOME' ? 'NO KING ON GUARD'
       : !me ? 'KING ON GUARD' : reachers ? reachers + ' KIN CAN REACH KING' : 'KING OUT OF REACH';
     const again = button('Scout another rival', 'dice', randomRival);
     again.className = 'cbtn small cyan hunt-again';

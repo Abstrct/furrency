@@ -9,6 +9,7 @@
  *   dom/s        DOM mutations per second (childList + attributes + text), and nodes added per second
  *   canvas+/s    canvases created per second (portraits redrawn from scratch)
  *   layouts/s    forced layouts and style recalcs per second
+ * --play starts the local games for a short active sample (use --secs 4).
  * --join makes a fresh chief first (devnet only: the app must point at a local chain).
  * --cpu-canvas paints canvases in the page's own thread (a stand-in for Firefox's software canvas).
  * --gpu uses the machine's real GPU (default: software, which exaggerates painting cost); --headed shows the window.
@@ -21,6 +22,15 @@ const APP = opt('--app', 'http://127.0.0.1:5196');
 const SECS = Number(opt('--secs', 6));
 const CPU = Number(opt('--cpu', 1));
 const DPR = Number(opt('--dpr', 1));
+const PLAY = args.includes('--play');
+const games = {
+  '#/nook': ['[aria-label="Play catch"]', '.nk-catch', 780],
+  '#/arcade/mole': ['.ac-start', '.ac-controls button:nth-child(2)', 650],
+  '#/arcade/lunch': ['.ac-start', '.ac-controls button', 945],
+  '#/flowers': ['.fl-buttons button', '.fl-garden button', 520],
+  '#/delivery': ['.dl-menu button'],
+  '#/rush': ['.rush-menu button'],
+};
 const ROUTES = String(opt('--routes', '#/,#/den,#/hunt,#/prowl,#/glow,#/kin,#/glyphs,#/rush')).split(',');
 const W = Number(opt('--w', 1440)), H = Number(opt('--h', 900));
 
@@ -60,7 +70,13 @@ const metrics = async () => Object.fromEntries((await p.send('Performance.getMet
 const rows = [];
 for (const r of ROUTES) {
   await p.eval(`location.hash = ${JSON.stringify(r)}`);
-  await sleep(3500);   // the wipe, the first paint, the first chain answers
+  await sleep(PLAY && games[r] ? 1100 : 3500);   // the wipe, the first paint, the first chain answers
+  if (PLAY && games[r]) {
+    const [start, input, ms] = games[r];
+    await p.waitFor('!!document.querySelector('+JSON.stringify(start)+')', {timeout:5000});
+    await p.eval('document.querySelector('+JSON.stringify(start)+').click()');
+    if (input) await p.eval('window.playTimer=setInterval(()=>document.querySelector('+JSON.stringify(input)+')?.click(),'+ms+')');
+  }
   await p.eval(`(() => {
     window.__perf = { frames: 0, mut: 0, added: 0, canv: 0, top: {} };
     const f = () => { window.__perf.frames++; window.__perf.raf = requestAnimationFrame(f); }; window.__perf.raf = requestAnimationFrame(f);
@@ -78,6 +94,7 @@ for (const r of ROUTES) {
   const m0 = await metrics();
   await sleep(SECS * 1000);
   const m1 = await metrics();
+  if (PLAY) await p.eval('clearInterval(window.playTimer)');
   const s = await p.eval(`(() => { const x = window.__perf; cancelAnimationFrame(x.raf); x.mo.disconnect(); return { frames: x.frames, mut: x.mut, added: x.added, canv: x.canv, top: Object.entries(x.top).sort((a, b) => b[1] - a[1]).slice(0, 4) }; })()`);
   const d = (k) => (m1[k] || 0) - (m0[k] || 0);
   const fr = Math.max(1, s.frames);
@@ -90,7 +107,7 @@ for (const r of ROUTES) {
     busiest: s.top.map(([k, n]) => `${k}:${Math.round(n / SECS)}`).join(' '),
   });
 }
-console.log(`perf · ${APP} · ${W}x${H}@${DPR}x · cpu ${CPU}x · ${SECS}s idle per place`);
+console.log(`perf · ${APP} · ${W}x${H}@${DPR}x · cpu ${CPU}x · ${SECS}s ${PLAY ? 'in play' : 'idle'} per place`);
 console.table(rows);
 await b.close();
 process.exit(0);

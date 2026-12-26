@@ -9,7 +9,7 @@ import { pow } from './pow/pow';
 import { creditOf } from './pow/work';
 import { txq } from './wallet/queue';
 import { resumeEnlist } from './game/enlist';
-import { toast } from './core/dom';
+import { h, toast } from './core/dom';
 import { audio, ambience } from './core/audio';
 import { beastName, tag } from './lore';
 import { openPact } from './ui/pact';
@@ -21,8 +21,17 @@ import type { Screen, Ctx } from './screens/types';
 import { grass } from './grass/grass';
 import { startAlarms, watchAway } from './ui/alarms';
 import { clan } from './net/clan';
+import { startBook } from './game/book';
 
 const MAKERS: Record<string, () => Promise<(ctx: Ctx) => Screen>> = {
+  chief: () => import('./screens/chief').then((m) => m.chief),
+  stickers: () => import('./screens/stickers').then((m) => m.stickers),
+  book: () => import('./screens/book').then((m) => m.book),
+  nook: () => import('./screens/nook').then((m) => m.nook),
+  visit: () => import('./screens/nook').then((m) => m.nook),
+  arcade: () => import('./screens/arcade').then((m) => m.arcade),
+  flowers: () => import('./screens/flowers').then((m) => m.flowers),
+  delivery: () => import('./screens/delivery').then((m) => m.delivery),
   '': () => import('./screens/gate').then((m) => m.gate),
   rush: () => import('./screens/rush').then((m) => m.rush),
   den: () => import('./screens/den').then((m) => m.den),
@@ -49,10 +58,28 @@ function parse(): { name: string; param?: string; path: string } {
   return { name: Object.hasOwn(MAKERS, name) ? name : '', param, path: '#/' + (Object.hasOwn(MAKERS, name) ? name : '') };
 }
 
+/** A new deployment can replace an unopened chapter while a tab is still
+ * running. Let the player choose when to reload. Never retry a live action. */
+function missingChapter(): Screen {
+  return {
+    title: 'Lost trail',
+    el: h('section', { class: 'screen scrolls missing-chapter', role: 'alert' },
+      h('div', null,
+        h('h1', null, 'Lost the trail!'),
+        h('p', null, 'This part of the game couldn’t load. Check your connection and reload to pick up the latest game files.'),
+        h('button', { class: 'cbtn yellow', onclick: () => location.reload() }, 'Reload game'),
+        h('a', { href: '#/' }, 'Back to title'))),
+    leave() {},
+  };
+}
+
 async function route() {
   const my = ++routing;
   const r = parse();
-  const make = await MAKERS[r.name]();
+  const make = await MAKERS[r.name]().catch((error) => {
+    console.warn('[chapter] load failed', r.name, error);
+    return missingChapter;
+  });
   if (my !== routing) return;
   // a comic panel wipes across between places; the new place appears under it
   if (current && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -124,6 +151,8 @@ async function boot() {
   bootStep.textContent = 'PAW';
   await Promise.race([wallet.restore(), new Promise((r) => setTimeout(r, 5000))])
     .catch((e) => toast(tag((e as Error).message), 'enemy', 9000, { label: 'PAW', run: () => openPact() }));
+  // Recover stories from confirmed receipts, even when the player never opened Prowl.
+  startBook();
   wallet.onChange(resumeEnlist); resumeEnlist();
   void empire; void pow;
   if (wallet.state === 'locked' && txq.active.length) toast(`${txq.active.length} DEEDS · UNLOCK`, 'warn', 6000, { label: 'UNLOCK', run: () => openPact() });
@@ -154,7 +183,7 @@ async function boot() {
   const keys = ['den', 'hunt', 'prowl', 'glow', 'kin', 'glyphs'];
   document.addEventListener('keydown', (e) => {
     const tgt = e.target as HTMLElement;
-    if (e.metaKey || e.ctrlKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(tgt?.tagName) || document.querySelector('.veil')) return;
+    if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(tgt?.tagName) || document.querySelector('.veil')) return;
     const i = Number(e.key) - 1;
     if (i >= 0 && i < keys.length) location.hash = `#/${keys[i]}`;
   });

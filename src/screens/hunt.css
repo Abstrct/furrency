@@ -192,3 +192,5 @@
 }
 @container chart (max-height: 320px) { .hunt-note { display: none; } }
 @container chart (max-height: 170px) { .hunt-bar { top: 2px; } .hunt-signal > svg { display: none; } }
+.hunt-reach a { display: inline-flex; align-items: center; gap: 2px; text-underline-offset: 3px; }
+.hunt-reach button { font: inherit; padding: 4px 0; color: inherit; border: 0; background: none; text-decoration: underline; text-underline-offset: 3px; }

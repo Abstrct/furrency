@@ -17,6 +17,8 @@ import { wallet } from '../wallet/wallet';
 import { txq, type TxJob } from '../wallet/queue';
 import { live } from '../chain/live';
 import { raidResult, recentRaid } from '../game/raid-result';
+import { onBookChange, readBook } from '../game/book';
+import { currentRaid, fleetUnknown, raidReadiness, tacticalChoices } from '../game/tactics';
 import { howlEtaWord, howlProgress } from '../pow/howl';
 import { pow } from '../pow/pow';
 import { claimJob, releaseClaim } from '../core/claims';
@@ -35,6 +37,8 @@ export function prowl(ctx: Ctx): Screen {
   // No target yet. Give the player a way into a real hunt or a safe practice matchup.
   const welcome = h('section', { class: 'prowl-start', hidden: true });
   const el = h('div', { class: 'screen prowl-view' }, canvas, warbarEl, strikeEl, fray, welcome);
+  const tactics = h('dialog', { class: 'tactic-sheet', 'aria-label': 'Compare moves' });
+  el.append(tactics);
   let introMode = '';
   function intro(p: PlayerState | null) {
     const mode = p ? 'scout' : wallet.active?.playerId ? 'waiting' : 'guest';
@@ -68,10 +72,20 @@ export function prowl(ctx: Ctx): Screen {
   const offs: (() => unknown)[] = [];
   const claims = new Set<string>();
   let left = false;
+  let rechecking = false;
   let checkedTrip = '', won: { seized: number; height: number } | null = null;
 
   const me = () => empire.commander;
   const foe = (): PlayerState | null => (targetPid ? empire.players.get(targetPid) ?? null : null);
+  async function recheck() {
+    if (rechecking) return;
+    rechecking = true; paint();
+    try {
+      if (targetPid) await empire.refresh(targetPid);
+      const p = me();
+      if (!left && p) await empire.refresh(p.playerId);
+    } finally { rechecking = false; if (!left) paint(); }
+  }
 
   let raidLook = 0;
   async function resolveTarget() {
@@ -129,6 +143,41 @@ export function prowl(ctx: Ctx): Screen {
     const p = me(), f = foe(), a = p?.structs.get(id), t = f?.structs.get(mark || '');
     if (a && (!t || !reach(a, t).weapon)) { const best = allMoves().find((m) => m.a.id === id); if (best) mark = best.t.id; }
     paint();
+  }
+
+  function compare() {
+    if (left || fightOn || won || pendingStrike()) return;
+    const choices = tacticalChoices(allMoves());
+    const p = me(), f = foe();
+    if (!p || !f || !choices.length) { toast('No shots in reach.', 'warn'); return; }
+    const picked = (m: Move) => m.a.id === atk && m.t.id === mark;
+    const select = (m: Move) => {
+      tactics.close();
+      if (left || fightOn || won || pendingStrike() || p.playerId !== me()?.playerId || f.playerId !== foe()?.playerId) return;
+      const legal = allMoves().some(x => x.a.id === m.a.id && x.t.id === m.t.id);
+      if (!legal) { toast('That pairing changed. Check tactics again.', 'warn'); return; }
+      atk = m.a.id; mark = m.t.id; chose = true; note = ''; armed = null; paint();
+    };
+    const fighter = (unit: OwnedStruct, enemy: boolean) => h('span', { class: 'tactic-kin' },
+      kinIcon(unit.typeId, 44, { still: true, crown: isWyrm(unit), enemy }), h('span', null,
+        h('b', null, beastName(unit.typeId)), h('small', null, inRealm(unit.ambit), ' · ', unit.health, ' HP')));
+    const route = choices.some(m => m.goal) ? 'KING & GUARDS' : 'IN REACH';
+    const metric = (label: string, value: string | number) => h('span', null, h('small', null, label), h('b', null, value));
+    tactics.replaceChildren(h('header', null,
+      h('h2', null, 'TACTICS'), h('span', null, route),
+      h('button', { type: 'button', class: 'ibtn', 'aria-label': 'Close tactics', onclick: () => tactics.close() }, glyph('close', 20))),
+      h('p', null, 'Choose a preview. ', inFight() ? 'Pounce separately to attack.' : 'Your pack stays put.'),
+      h('div', { class: 'tactic-options' }, ...choices.map(m => {
+        const { dmg, guard, arm, lost, fell, backMax } = m.f;
+        return h('button', { type: 'button', class: 'tactic-choice', 'aria-pressed': String(picked(m)), onclick: () => select(m) },
+          h('span', { class: 'tactic-match' }, fighter(m.a, false), glyph('go', 18), fighter(m.t, true)),
+          guard ? h('span', { class: 'tactic-block' }, glyph('guard', 15), beastName(guard.typeId), ' TAKES THE HIT') : null,
+          h('span', { class: 'tactic-stats' }, metric('DAMAGE', dmg.min === dmg.max ? dmg.max : dmg.min + '–' + dmg.max),
+            metric('FELL', pct(fell)), metric('BACK', backMax), metric('RISK', pct(lost)), metric('PULSE', arm.charge)));
+      })),
+      h('p', null, 'Back is the most damage your Kin could take. Risk is the chance your Kin falls.'));
+    tactics.showModal();
+    tactics.scrollTop = 0;
   }
 
   /* ── deeds ── */
@@ -375,20 +424,24 @@ export function prowl(ctx: Ctx): Screen {
     let at = 0, tone = 'var(--yellow)';
     let line = '', btn: [string, () => void, string] | null = null;
     const myK = wyrmOf(p);
+    const ready = raidReadiness(p, f);
     if (!p) { line = wallet.active?.playerId ? 'READING…' : 'NO CHIEF'; if (!wallet.active?.playerId) btn = ['JOIN', () => ctx.pact(), 'pink']; }
     else if (won) { at = 4; tone = 'var(--green)'; line = 'RAID WON'; }
     else if (!targetPid) { line = 'PICK PREY'; btn = ['HUNT', () => ctx.go('#/hunt'), 'cyan']; }
-    else if (!f) { line = 'SNIFFING…'; }
+    else if (!f) { line = 'SNIFFING…'; btn = [rechecking ? 'CHECKING…' : 'RETRY', recheck, 'cyan']; }
     else if (defending()) { at = 2; tone = 'var(--pink)'; line = 'PROWLERS! · FELL THEIR KING'; }
-    else if (!abroad() && (!myK || !alive(myK) || !myK.online)) { at = 1; tone = 'var(--orange)'; line = !myK || !alive(myK) ? 'NO KING' : 'KING NAPS'; btn = ['DEN', () => ctx.go('#/den'), 'yellow']; }
+    else if (!abroad() && ready === 'elsewhere') { at = 1; tone = 'var(--orange)'; line = 'PACK AWAY'; btn = ['CURRENT RAID', () => ctx.go(currentRaid(p)), 'cyan']; }
+    else if (!abroad() && (ready === 'missing' || ready === 'sleeping')) { at = 1; tone = 'var(--orange)'; line = ready === 'missing' ? 'NO KING' : 'KING NAPS'; }
+    else if (!abroad() && ready === 'unknown') { at = 1; tone = 'var(--orange)'; line = 'INCOMPLETE REPORT'; btn = [rechecking ? 'CHECKING…' : 'RETRY', recheck, 'cyan']; }
     else if (!abroad()) { at = 1; line = f.ore > 0 ? `PROWL · ${shards(f.ore)}` : 'PROWL'; }
     else if (wardKeeper(f)) { at = 2; tone = 'var(--pink)'; line = 'POUNCE THEIR KING'; btn = ['HOME', goHome, 'paper']; }
+    else if (fleetUnknown(f) && !snatch(p, f)) { at = 2; tone = 'var(--orange)'; line = 'KING UNKNOWN'; btn = ['RETREAT', goHome, 'paper']; }
     else { at = 3; tone = 'var(--green)'; line = snatch(p, f) ? 'HOLD THE SKY' : 'SKY OPEN'; btn = ['RETREAT', goHome, 'paper']; }
     if (p && targetPid && innerWidth >= 850 && innerHeight > 570) warbar.append(...steps.map(([w, g], i) => h('span', { class: 'chip', style: { '--c': i < at ? 'var(--green)' : i === at ? tone : 'rgba(255,248,231,.5)', color: i < at ? 'var(--green)' : i === at ? tone : 'rgba(255,248,231,.5)', background: 'var(--ink)' } }, glyph(i < at ? 'done' : g, 14, 'currentColor'), w)));
     warbar.append(h('span', { class: 'chip', style: { background: tone, color: 'var(--ink)', borderColor: 'var(--ink)', fontSize: '16px', fontFamily: 'var(--boom)' } }, line));
     if (btn) warbar.append(h('button', { type: 'button', disabled: !!(p && btn[1] === goHome && (traveling(p) || f && snatch(p, f)?.status === 'submitting')), class: `cbtn small ${btn[2]}`, onclick: btn[1] }, btn[0]));
     const w = myK;
-    const g = w && alive(w) && p && !won && !traveling(p) && !guardAttempted && (at === 2 || at === 1) && f ? guardFor(p, w) : null;
+    const g = w && alive(w) && w.online && p && !won && !traveling(p) && !guardAttempted && (at === 2 || at === 1) && f ? guardFor(p, w) : null;
     if (g && w) warbar.append(h('button', { type: 'button', class: 'cbtn small cyan', disabled: guarding, title: beastName(g.typeId) + ' guards the king', onclick: () => guardKing(g, w) }, glyph('guard', 16, '#0A0612'), guarding ? '…' : innerWidth < 500 ? 'GUARD KING' : `GUARD KING · ${beastName(g.typeId)}`));
   }
 
@@ -416,16 +469,20 @@ export function prowl(ctx: Ctx): Screen {
     if (again && !left && won?.height === height) { won = null; chose = false; paint(); }
   }
 
-  function paintStrike(p: PlayerState | null, a?: OwnedStruct, t?: OwnedStruct, fc?: Forecast | null, strike: HTMLElement = strikeEl) {
+  function paintStrike(p: PlayerState | null, a: OwnedStruct | undefined, t: OwnedStruct | undefined, fc: Forecast | null, canCompare: boolean, strike: HTMLElement) {
     clear(strike);
     const f = foe();
     if (!p || !f) return;
     if (won) {
-      const prize = prizeLabel(won.seized);
+      const { height, seized } = won;
+      const prize = prizeLabel(seized);
+      // A live result can beat our local settlement. Link only to a saved issue.
+      const printed = readBook(p.playerId).some(m => m.kind === 'raid' && m.height === height && m.seized === seized);
       strike.append(h('section', { class: 'raid-banner prize', role: 'status' },
         h('strong', null, glyph('shard', 36, '#FF4480'), prize),
         h('span', null, playerName(f) + ' · ' + (abroad() ? 'Returning…' : 'Pack home') + ' · #' + won.height.toLocaleString()),
-        h('div', { class: 'row center' },
+        h('div', { class: 'row center raid-choices' },
+          printed ? h('a', { class: 'cbtn pink', href: '#/book/raid-' + height }, glyph('book', 19), 'READ COMIC') : null,
           h('a', { class: 'cbtn yellow', href: '#/den' }, glyph('den', 20), 'MY DEN'),
           h('a', { class: 'cbtn cyan', href: '#/hunt' }, glyph('hunt', 20), 'HUNT'),
           h('button', { class: 'raid-link', type: 'button', onclick: () => review(p, f) }, 'RAID LOG'))));
@@ -433,18 +490,21 @@ export function prowl(ctx: Ctx): Screen {
     }
     if (wardOpen() && !keepFighting) {
       const task = snatch(p, f);
+      const incomplete = !task && (!f.planet || fleetUnknown(f));
       const off = !pow.settings.enabled, manual = !pow.settings.autoSubmit;
       const sending = task?.status === 'submitting';
       const queued = f.planet?.Planet.locationListStart && f.planet.Planet.locationListStart !== p.fleetId;
       const status = traveling(p) ? 'RETURNING…' : sending ? 'CLAIMING…' : off ? 'HOWL OFF' : manual ? 'AUTO CLAIM OFF'
         : task ? 'SNATCH · ' + (task.waits || howlEtaWord(task) || 'WAIT') : queued ? 'IN LINE' : 'CHECKING THE SKY…';
       const hint = traveling(p) ? 'Your pack is heading home.' : off || manual ? 'Enable Howl and auto claim to finish the raid.'
+        : incomplete ? 'Some den or pack details are missing. Check again before choosing a target.'
         : !task && queued ? 'Another pack is first. Wait here for your turn.' : 'Keep this tab open. Your pack will grab the loot and return home.';
       const pct = Math.round(howlProgress(task) * 100);
       strike.append(h('section', { class: 'raid-banner', role: 'status' },
         h('strong', null, glyph('snatch', 28, '#FFE53B'), status),
         task && !off ? h('progress', { value: String(pct), max: '100', 'aria-label': 'Snatch' }) : null,
         h('span', null, hint),
+        incomplete && !traveling(p) ? h('button', { type: 'button', class: 'cbtn small cyan', disabled: rechecking, onclick: recheck }, rechecking ? 'CHECKING…' : 'RETRY') : null,
         (off || manual) && !sending ? h('button', { type: 'button', class: 'cbtn small yellow', onclick: () => { pow.save({ enabled: true, autoSubmit: true }); paint(); } }, 'ENABLE HOWL + AUTO CLAIM') : null,
         !sending && !traveling(p) && theirKin(f).length ? h('button', { type: 'button', class: 'raid-link', onclick: () => { keepFighting = true; paint(); } }, 'OTHER TARGETS') : null));
       return;
@@ -458,6 +518,7 @@ export function prowl(ctx: Ctx): Screen {
         glyph('go', 22, '#FFF8E7', 3.4),
         h('button', { type: 'button', class: 'chip fill', 'data-key': 'next-theirs', 'aria-label': `Their kin: ${beastName(t.typeId)}. Next`, style: { '--c': 'var(--pink)', color: 'var(--paper)', fontSize: '15px', cursor: 'pointer' }, onclick: () => cycle(theirKin(f), t.id, chooseMark) }, beastName(t.typeId), ' ⇄')));
     }
+    const options = h('div', { class: 'tactic-row' });
     if (fc) {
       const odds = h('div', { class: 'odds' },
         h('span', { style: { '--c': 'var(--cyan)' } }, `HIT ${pct(fc.land)}`),
@@ -466,22 +527,34 @@ export function prowl(ctx: Ctx): Screen {
         fc.backMax ? h('span', { style: { '--c': 'var(--orange)' } }, `BACK −${fc.backMax}`) : null,
         fc.guard && !fc.verdict.text.endsWith(' GUARDS') ? h('span', { style: { '--c': 'var(--violet)' } }, `${beastName(fc.guard.typeId)} BLOCKS`) : null);
       const toneC = { good: 'var(--green)', fair: 'var(--yellow)', risky: 'var(--orange)', deadly: 'var(--pink)', futile: 'var(--violet)' }[fc.verdict.tone];
-      strike.append(odds, h('div', { class: 'verdict', style: { '--c': toneC } }, fc.verdict.text));
+      strike.append(odds);
+      options.append(h('div', { class: 'verdict', style: { '--c': toneC } }, fc.verdict.text));
     } else if (r && !r.weapon && inFight()) {
-      strike.append(h('div', { class: 'verdict', style: { '--c': 'var(--orange)' } }, r.why));
+      options.append(h('div', { class: 'verdict', style: { '--c': 'var(--orange)' } }, r.why));
     }
+    if (canCompare && !fightOn && !pendingStrike()) options.append(h('button', {
+      type: 'button', class: 'tactic-open', 'aria-haspopup': 'dialog', onclick: compare,
+    }, glyph('hunt', 17), 'TACTICS'));
+    if (options.childNodes.length) strike.append(options);
     // the big button
     const job = pendingStrike();
     const ch = empire.charge(p);
     const cost = fc?.arm.charge ?? 0;
     let word = 'POUNCE', sub = cost ? `PULSE ${Math.min(ch, cost)}/${cost}` : '', color = 'yellow', fill = cost ? Math.min(1, ch / cost) : 1;
+    const readiness = raidReadiness(p, f);
+    const needKing = readiness === 'missing' || readiness === 'sleeping';
     if (!inFight()) {
       const king = wyrmOf(p);
       const guard = king && guardsOf(king, p)[0];
-      const hint = guard ? beastName(guard.typeId) + ' guards your king.' : !king || !alive(king) || !king.online ? 'Wake or call a king in your den.'
-        : !wardKeeper(f) ? 'No king on guard. Hold the sky to snatch.' : 'Your king travels too. Beat their king to snatch.';
+      const hint = readiness === 'unknown' ? 'Some den or pack details are missing. Retry to check them.'
+        : readiness === 'elsewhere' ? 'Sending your pack here leaves its current target.'
+        : readiness === 'full' ? 'Another pack holds the sky. Wait for a spot.'
+        : needKing ? 'Wake or call a king in your den.'
+        : readiness === 'open' ? 'No king on guard. Hold the sky to snatch.'
+        : guard ? beastName(guard.typeId) + ' guards your king.' : 'Your king travels too. Beat their king to snatch.';
       strike.append(h('span', { class: 'raid-hint' }, hint));
       if (traveling(p) || guarding) { word = guarding ? 'GUARDING…' : 'TRAVELING…'; sub = ''; color = 'paper'; fill = 0; }
+      else if (needKing) { word = 'GO TO DEN'; sub = ''; color = 'yellow'; fill = 1; }
       else if (skyFull(f.planet, p)) { word = skyFull(f.planet, p)!; sub = 'PACK THERE · WAIT'; color = 'paper'; fill = 0; }
       else { word = 'SEND PACK'; sub = f.ore ? shards(f.ore) : 'NO SHARDS'; color = 'pink'; fill = 1; }
     } else if (job && ['queued', 'waiting'].includes(job.status)) { word = 'CANCEL'; sub = job.waitReason ? tag(job.waitReason) : 'PULSE'; color = 'paper'; }
@@ -489,7 +562,8 @@ export function prowl(ctx: Ctx): Screen {
     else if (r && !r.weapon && r.soar && a) { word = `LEAP ${REALM_NAME[realmOf({ ...a, ambit: r.soar } as OwnedStruct)]}`; color = 'cyan'; sub = `${a.type!.moveCharge} PULSE`; }
     if (inFight() && traveling(p)) { word = 'RETURNING…'; sub = ''; color = 'paper'; fill = 0; }
     if (armed && armed.key === `${atk}>${mark}`) { word = 'SURE? AGAIN'; color = 'pink'; }
-    const btn = h('button', { type: 'button', 'data-key': 'big', class: `cbtn big ${color}`, style: { position: 'relative', overflow: 'hidden' }, onclick: press, disabled: !inFight() ? !!(guarding || traveling(p) || skyFull(f.planet, p)) : !!(traveling(p) || job && word !== 'CANCEL') },
+    const btn = word === 'GO TO DEN' ? h('a', { class: 'cbtn big yellow', href: '#/den' }, glyph('den', 28), word) :
+      h('button', { type: 'button', 'data-key': 'big', class: `cbtn big ${color}`, style: { position: 'relative', overflow: 'hidden' }, onclick: press, disabled: !inFight() ? !!(guarding || traveling(p) || skyFull(f.planet, p)) : !!(traveling(p) || job && word !== 'CANCEL') },
       h('span', { style: { position: 'absolute', left: '0', bottom: '0', height: '8px', width: `${fill * 100}%`, background: 'var(--ink)' } }),
       glyph(word === 'SEND PACK' ? 'prowl' : word.startsWith('SKY') || word === 'CANCEL' ? 'wait' : word.startsWith('GUARD') ? 'guard' : word.startsWith('LEAP') ? 'leap' : 'pounce', 36, color === 'pink' ? '#FFF8E7' : '#0A0612'),
       h('span', null, word), sub ? h('span', { class: 'cost' }, sub) : null);
@@ -525,11 +599,13 @@ export function prowl(ctx: Ctx): Screen {
     const starting = !won && (!p || !targetPid);
     welcome.hidden = !starting;
     canvas.hidden = warbarEl.hidden = strikeEl.hidden = starting;
-    if (starting) { intro(p); return; }
+    if (starting) { if (tactics.open) tactics.close(); intro(p); return; }
     if (introMode) { introMode = ''; welcome.replaceChildren(); }
     const resting = won || (wardOpen() && !keepFighting);
+    const list = resting ? [] : allMoves();
+    if (tactics.open && (resting || !f)) tactics.close();
     if (resting) { atk = mark = null; chose = false; }
-    else settle(allMoves());
+    else settle(list);
     const a = p?.structs.get(atk || ''), t = f?.structs.get(mark || '');
     const r = a && t ? reach(a, t) : null;
     const fc = a && t && r?.weapon ? forecast(a, t, r.weapon, f) : null;
@@ -540,7 +616,7 @@ export function prowl(ctx: Ctx): Screen {
       abroad: abroad(), defending: defending(), snatch: abroad() && !wardKeeper(f) && task ? howlProgress(task) : null, noFoe: !f,
     });
     stable(warbarEl, (b) => paintWarbar(p, f, b));
-    stable(strikeEl, (b) => paintStrike(p, a, t, fc, b));
+    stable(strikeEl, (b) => paintStrike(p, a, t, fc, list.some(m => m.f.dmg.max > 0), b));
   }
 
   // the lanes live between the war bar and the strike panel, whatever size those take on this screen
@@ -551,11 +627,11 @@ export function prowl(ctx: Ctx): Screen {
   };
   const fit = new ResizeObserver(resize);
   [warbarEl, strikeEl, canvas].forEach((part) => fit.observe(part));
-  offs.push(empire.onChange(paint), wallet.onChange(paint), txq.onChange(() => paint()), live.onBlock(() => { fightTick(); paint(); }), pow.onChange(() => { if (abroad()) paint(); }), offTx);
+  offs.push(onBookChange(() => { if (won) paint(); }), empire.onChange(paint), wallet.onChange(paint), txq.onChange(() => paint()), live.onBlock(() => { fightTick(); paint(); }), pow.onChange(() => { if (abroad()) paint(); }), offTx);
   paint();
 
   return {
     el, title: 'PROWL',
-    leave: () => { left = true; fit.disconnect(); offs.forEach((f) => f()); claims.forEach(releaseClaim); for (const w of watched) empire.unwatch(w); stage.dispose(); },
+    leave: () => { left = true; tactics.close(); fit.disconnect(); offs.forEach((f) => f()); claims.forEach(releaseClaim); for (const w of watched) empire.unwatch(w); stage.dispose(); },
   };
 }
