@@ -1274,6 +1274,171 @@
    },
    "raw": "CoIDCqcBCiEvc3RydWN0cy5zdHJ1Y3RzLk1zZ1JlYWN0b3JEZWZ1c2USgQEKLnN0cnVjdHMxbnA4NHFyNHV2ZG5kbDVmc2gwZGNteTU3cjN1NTA2a3ZxcDBjd2YaNXN0cnVjdHN2YWxvcGVyMXVsOHNkN25rNTczYXcyZ3l6enduMmFoeHF6cnEwcWc3ZjhnN3QyIhEKBnVhbHBoYRIHMjAwMDAwMCoFMS0yNDYK0AEKIS9zdHJ1Y3RzLnN0cnVjdHMuTXNnUmVhY3RvckRlZnVzZRKqAQouc3RydWN0czFucDg0cXI0dXZkbmRsNWZzaDBkY215NTdyM3U1MDZrdnFwMGN3ZhIuc3RydWN0czFucDg0cXI0dXZkbmRsNWZzaDBkY215NTdyM3U1MDZrdnFwMGN3Zho1c3RydWN0c3ZhbG9wZXIxdWw4c2Q3bms1NzNhdzJneXp6d24yYWh4cXpycTBxZzdmOGc3dDIiEQoGdWFscGhhEgcxMDAwMDAwGLi+zQESZwpRCkYKHy9jb3Ntb3MuY3J5cHRvLnNlY3AyNTZrMS5QdWJLZXkSIwohA8HtbVksgRh4PiUZVWAkrXcnPOnfeLy8ZNXnty2eARQjEgQKAggBGNcBEhIKCwoGdWFscGhhEgEwEIDaxAkaQPB4td6hkyddUuYls4MglK99k9nvm2mHMemYLxd9bHnwDTROTo3ilrJhYnl3ss6cFVgcEpKvjpJBfUIQ02Ef9V8=",
    "accountNumber": "342"
+  },
+  {
+   "action": "MsgStructOreMinerComplete (v0.24.0)",
+   "json": {
+    "body": {
+     "messages": [
+      {
+       "@type": "/structs.structs.MsgStructOreMinerComplete",
+       "creator": "structs1pudwukadva79kk89dlp6sflhjjrp9c935856lf",
+       "structId": "5-1192371",
+       "proof": "000000000fc5f52947259bb5193716c6f3583d5de681fc5dc298e443528a6f2b",
+       "nonce": "7106618450"
+      }
+     ],
+     "memo": "",
+     "timeout_height": "0",
+     "unordered": false,
+     "timeout_timestamp": null,
+     "extension_options": [],
+     "non_critical_extension_options": []
+    },
+    "auth_info": {
+     "signer_infos": [
+      {
+       "public_key": {
+        "@type": "/cosmos.crypto.secp256k1.PubKey",
+        "key": "AyAteBzu6LyB6NH/aDJWA+uwchXkjapb6dwazzWDiS+q"
+       },
+       "mode_info": {
+        "single": {
+         "mode": "SIGN_MODE_DIRECT"
+        }
+       },
+       "sequence": "65"
+      }
+     ],
+     "fee": {
+      "amount": [
+       {
+        "denom": "ualpha",
+        "amount": "0"
+       }
+      ],
+      "gas_limit": "500000",
+      "payer": "",
+      "granter": ""
+     },
+     "tip": null
+    },
+    "signatures": [
+     "Fo8e7vOBk3GHRSO1bv+MSlIb+rc/Tygv+eZkkcFqvU984P7K3QMkC94k+ff36/E6f6cGpI7Q29oM8xdr8Z8PLA=="
+    ]
+   },
+   "raw": "CrsBCrgBCiovc3RydWN0cy5zdHJ1Y3RzLk1zZ1N0cnVjdE9yZU1pbmVyQ29tcGxldGUSiQEKLnN0cnVjdHMxcHVkd3VrYWR2YTc5a2s4OWRscDZzZmxoampycDljOTM1ODU2bGYSCTUtMTE5MjM3MRpAMDAwMDAwMDAwZmM1ZjUyOTQ3MjU5YmI1MTkzNzE2YzZmMzU4M2Q1ZGU2ODFmYzVkYzI5OGU0NDM1MjhhNmYyYiIKNzEwNjYxODQ1MBJlClAKRgofL2Nvc21vcy5jcnlwdG8uc2VjcDI1NmsxLlB1YktleRIjCiEDIC14HO7ovIHo0f9oMlYD67ByFeSNqlvp3BrPNYOJL6oSBAoCCAEYQRIRCgsKBnVhbHBoYRIBMBCgwh4aQBaPHu7zgZNxh0UjtW7/jEpSG/q3P08oL/nmZJHBar1PfOD+yt0DJAveJPn39+vxOn+nBqSO0NvaDPMXa/GfDyw=",
+   "accountNumber": "7316"
+  },
+  {
+   "action": "MsgStructOreRefineryComplete (v0.24.0)",
+   "json": {
+    "body": {
+     "messages": [
+      {
+       "@type": "/structs.structs.MsgStructOreRefineryComplete",
+       "creator": "structs107hwkylry4t2dg9kkwaph4qr6rcvtnzmnsd73t",
+       "structId": "5-1176329",
+       "proof": "00000003a9030aeb48fe5a3b666d35d4befee5e9c5a2353c08841d9f759aed86",
+       "nonce": "9819980528"
+      }
+     ],
+     "memo": "",
+     "timeout_height": "0",
+     "unordered": false,
+     "timeout_timestamp": null,
+     "extension_options": [],
+     "non_critical_extension_options": []
+    },
+    "auth_info": {
+     "signer_infos": [
+      {
+       "public_key": {
+        "@type": "/cosmos.crypto.secp256k1.PubKey",
+        "key": "AoWONhw19MJdmA5iU597SjdABea+VhImGs04+Qx5nyaS"
+       },
+       "mode_info": {
+        "single": {
+         "mode": "SIGN_MODE_DIRECT"
+        }
+       },
+       "sequence": "104"
+      }
+     ],
+     "fee": {
+      "amount": [
+       {
+        "denom": "ualpha",
+        "amount": "0"
+       }
+      ],
+      "gas_limit": "500000",
+      "payer": "",
+      "granter": ""
+     },
+     "tip": null
+    },
+    "signatures": [
+     "vIZVIZVKrB/JK7/GRuXK0JgYw+oQHP0NECP/cWTOM90ha3O7Cr5T5QjED0WThHEl4MY5kIA7UEmodFmZLxK2fg=="
+    ]
+   },
+   "raw": "Cr4BCrsBCi0vc3RydWN0cy5zdHJ1Y3RzLk1zZ1N0cnVjdE9yZVJlZmluZXJ5Q29tcGxldGUSiQEKLnN0cnVjdHMxMDdod2t5bHJ5NHQyZGc5a2t3YXBoNHFyNnJjdnRuem1uc2Q3M3QSCTUtMTE3NjMyORpAMDAwMDAwMDNhOTAzMGFlYjQ4ZmU1YTNiNjY2ZDM1ZDRiZWZlZTVlOWM1YTIzNTNjMDg4NDFkOWY3NTlhZWQ4NiIKOTgxOTk4MDUyOBJlClAKRgofL2Nvc21vcy5jcnlwdG8uc2VjcDI1NmsxLlB1YktleRIjCiEChY42HDX0wl2YDmJTn3tKN0AF5r5WEiYazTj5DHmfJpISBAoCCAEYaBIRCgsKBnVhbHBoYRIBMBCgwh4aQLyGVSGVSqwfySu/xkblytCYGMPqEBz9DRAj/3FkzjPdIWtzuwq+U+UIxA9Fk4RxJeDGOZCAO1BJqHRZmS8Stn4=",
+   "accountNumber": "6084"
+  },
+  {
+   "action": "MsgPlanetRaidComplete (v0.24.0)",
+   "json": {
+    "body": {
+     "messages": [
+      {
+       "@type": "/structs.structs.MsgPlanetRaidComplete",
+       "creator": "structs1pj25t3fmmmyyw404l7v3xncdtmyxxptm8e2u2c",
+       "fleetId": "9-15312",
+       "proof": "000371ef773b36408f5b0ee1633882bbd5ab3a016fa2df1bdda92568c7dbd597",
+       "nonce": "5503273155"
+      }
+     ],
+     "memo": "",
+     "timeout_height": "0",
+     "unordered": false,
+     "timeout_timestamp": null,
+     "extension_options": [],
+     "non_critical_extension_options": []
+    },
+    "auth_info": {
+     "signer_infos": [
+      {
+       "public_key": {
+        "@type": "/cosmos.crypto.secp256k1.PubKey",
+        "key": "AkS+daWDomDd7xOCYBHft2Njs570VoDCaqmdTVrDZIHW"
+       },
+       "mode_info": {
+        "single": {
+         "mode": "SIGN_MODE_DIRECT"
+        }
+       },
+       "sequence": "138"
+      }
+     ],
+     "fee": {
+      "amount": [
+       {
+        "denom": "ualpha",
+        "amount": "0"
+       }
+      ],
+      "gas_limit": "500000",
+      "payer": "",
+      "granter": ""
+     },
+     "tip": null
+    },
+    "signatures": [
+     "Kqz3Pvc3BBiWjC1VvO0anBlhx1p8epitws7EdI7eOBEkDhV5yeCbZIIq9+BrW6x5R7f7+UEevqcKJKUl0ocpqQ=="
+    ]
+   },
+   "raw": "CrUBCrIBCiYvc3RydWN0cy5zdHJ1Y3RzLk1zZ1BsYW5ldFJhaWRDb21wbGV0ZRKHAQouc3RydWN0czFwajI1dDNmbW1teXl3NDA0bDd2M3huY2R0bXl4eHB0bThlMnUyYxIHOS0xNTMxMhpAMDAwMzcxZWY3NzNiMzY0MDhmNWIwZWUxNjMzODgyYmJkNWFiM2EwMTZmYTJkZjFiZGRhOTI1NjhjN2RiZDU5NyIKNTUwMzI3MzE1NRJmClEKRgofL2Nvc21vcy5jcnlwdG8uc2VjcDI1NmsxLlB1YktleRIjCiECRL51pYOiYN3vE4JgEd+3Y2OznvRWgMJqqZ1NWsNkgdYSBAoCCAEYigESEQoLCgZ1YWxwaGESATAQoMIeGkAqrPc+9zcEGJaMLVW87RqcGWHHWnx6mK3CzsR0jt44ESQOFXnJ4Jtkgir34GtbrHlHt/v5QR6+pwokpSXShymp",
+   "accountNumber": "28761"
   }
  ]
 }

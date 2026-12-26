@@ -275,11 +275,11 @@ class Empire {
 }
 
 function fromPack(r: PackRow): OwnedStruct {
-  const st = r.status;
+  const st = r.status;   // 256: sold to a depot, gone without a wreck
   return {
     id: r.id, typeId: r.typeId, type: typeOf(r.typeId), locationType: r.locationType, locationId: r.locationId, ambit: r.ambit, slot: r.slot,
     health: r.health, status: st,
-    materialized: !!(st & 1), built: !!(st & 2), online: !!(st & 4), hidden: !!(st & 16), destroyed: r.destroyed, locked: !!(st & 64),
+    materialized: !!(st & 1), built: !!(st & 2), online: !!(st & 4), hidden: !!(st & 16), destroyed: r.destroyed || !!(st & 256), locked: !!(st & 64),
     blockStartBuild: r.blockStartBuild, blockStartOreMine: r.blockStartOreMine, blockStartOreRefine: r.blockStartOreRefine,
     defenders: r.defenders, protectedStructIndex: r.protectedStructId ? 1 : 0, ore: 0,
   };
@@ -293,7 +293,7 @@ function toOwned(s: StructFull): OwnedStruct {
     id: s.Struct.id, typeId: Number(s.Struct.type), type: typeOf(s.Struct.type),
     locationType: s.Struct.locationType, locationId: s.Struct.locationId, ambit: s.Struct.operatingAmbit, slot: num(s.Struct.slot),
     health: num(a.health), status: st,
-    materialized: !!(st & 1), built: !!(st & 2), online: !!(st & 4), hidden: !!(st & 16), destroyed: !!(st & 32), locked: !!(st & 64),
+    materialized: !!(st & 1), built: !!(st & 2), online: !!(st & 4), hidden: !!(st & 16), destroyed: !!(st & (32 | 256)), locked: !!(st & 64),
     blockStartBuild: num(a.blockStartBuild), blockStartOreMine: num(x.blockStartOreMine as string), blockStartOreRefine: num(x.blockStartOreRefine as string),
     defenders: s.structDefenders || [], protectedStructIndex: num(a.protectedStructIndex), ore: num(s.gridAttributes?.ore),
   };

@@ -24,7 +24,7 @@ const ualpha = (amount: bigint) => ({ denom: 'ualpha', amount: amount.toString()
 
 type Chief = Pick<PlayerState, 'playerId' | 'address' | 'primaryAddress'>;
 /** Who may spend for whom, at one height. */
-interface Ground { snap: Snapshot; actor: Awaited<ReturnType<Snapshot['address']>>; vault: string }
+interface Ground { snap: Snapshot; actor: Awaited<ReturnType<Snapshot['address']>>; vault: string; provisioned: boolean }
 
 async function ground(p: Chief, need: bigint, height?: number): Promise<Ground> {
   const snap = at(height || await tip());
@@ -32,7 +32,7 @@ async function ground(p: Chief, need: bigint, height?: number): Promise<Ground> 
   if (actor.address !== p.address || actor.playerId !== p.playerId) throw new Error('This paw no longer speaks for that chief');
   if (vault.ownerId !== p.playerId || !vault.address) throw new Error('The chief’s vault could not be read');
   if (need && !(actor.permissions & need)) throw new Error('This paw holds no right to move that alpha');
-  return { snap, actor, vault: vault.address };
+  return { snap, actor, vault: vault.address, provisioned: vault.provisioned };
 }
 
 /** The chief's own addresses besides the vault, in a fixed order, each confirmed to be theirs at that height. */
@@ -89,7 +89,11 @@ export async function prepareSend(p: Chief, to: { playerId: string } | { address
     const r = await g.snap.vault(to.playerId);
     if (r.ownerId !== to.playerId || !r.address) throw new Error('That chief’s vault could not be read');
     spend = M('MsgVaultSend', { ownerId: p.playerId, recipientOwnerId: to.playerId, amount: [ualpha(amount)] });
-  } else spend = M('MsgPlayerSend', { from_address: g.vault, to_address: to.address, amount: [ualpha(amount)] });
+  } else {
+    // Alpha can reach a vault before the chain knows whose it is: naming the owner lets this first
+    // withdrawal provision it (v0.24.0).
+    spend = M('MsgPlayerSend', { from_address: g.vault, to_address: to.address, amount: [ualpha(amount)], ...(g.provisioned ? {} : { fromOwnerId: p.playerId }) });
+  }
   return [...(await collect(p, g, amount)), spend];
 }
 

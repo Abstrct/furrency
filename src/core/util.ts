@@ -91,15 +91,6 @@ export function clockTime(d = new Date()): string {
   return `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
 }
 
-/** Blocks → human duration at ~6 s per block (the chain's estimate). */
-export function blocksToDuration(blocks: number): string {
-  const s = Math.max(0, blocks) * 6;
-  if (s < 90) return `${Math.round(s)}s`;
-  if (s < 5400) return `${Math.round(s / 60)}m`;
-  if (s < 172800) return `${(s / 3600).toFixed(1)}h`;
-  return `${(s / 86400).toFixed(1)}d`;
-}
-
 export const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 /** camelCase chain enum → "Camel case". */
 export function humanize(s: string | null | undefined): string {

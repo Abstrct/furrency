@@ -113,11 +113,10 @@ export const shards = sheaves;
 export const fmtBreath = (n: number) => (n >= 99 ? 'FULL' : String(n));
 export const fmtPulse = fmtBreath;
 
-/** Beats (blocks) as a wait. A beat is about six seconds. */
+/** Beats (blocks) as a wait, at the pace the chain makes them. */
 export function bellsAsTime(n: number) {
-  // beats are as long as the chain makes them (about 6 s on the testnet, far less on a devnet)
   // the long-run average when known: a running estimate would make the same count read 10H, then 11H
-  const s = Math.max(0, n) * (live.steadyBlockTime || (live.blockTime > 0 ? live.blockTime : 6));
+  const s = Math.max(0, n) * (live.steadyBlockTime || live.blockTime);
   if (s < 60) return `${Math.max(5, Math.round(s / 5) * 5)}S`;
   const m = s / 60;
   if (m < 90) return `${Math.round(m)}M`;
@@ -128,23 +127,12 @@ export const beatsAsTime = bellsAsTime;
 export function agoMs(t: number, now = Date.now()) {
   const s = (now - t) / 1000;
   if (s < 45) return 'NOW';
-  return bellsAsTime(s / (live.blockTime > 0 ? live.blockTime : 6));
+  return bellsAsTime(s / (live.steadyBlockTime || live.blockTime));
 }
 
 /** How long a howl of this difficulty feels, in one word. */
 export const pace = (d: number) => (d <= 300 ? 'QUICK' : d <= 1000 ? 'STEADY' : d <= 6000 ? 'LONG' : d <= 20000 ? 'SLOW' : 'VERY SLOW');
 
-/** A rough wait for a howl task, from the engine's numbers: the earliest moment the falling bar meets
- * what this browser can find. Null when unknown. */
-export function howlEta(o: { have: number; need: number; blocksTo: (zeros: number) => number; secondsFor: (zeros: number) => number }): number | null {
-  if (o.have >= o.need) return 0;
-  let best = Infinity;
-  for (let z = Math.max(1, o.have + 1); z <= o.need; z++) {
-    const wait = Math.max(o.blocksTo(z) * (live.blockTime > 0 ? live.blockTime : 6), o.secondsFor(z));
-    if (wait < best) best = wait;
-  }
-  return Number.isFinite(best) ? best : null;
-}
 export function fmtSeconds(s: number) { return s < 60 ? `${Math.max(5, Math.round(s / 5) * 5)}S` : s < 5400 ? `${Math.round(s / 60)}M` : `${Math.round(s / 3600)}H`; }
 
 /** A den's sky holds this many prowlers at once. */
@@ -169,6 +157,8 @@ export const clanName = covenName;
 const STATE_WORD: Record<string, string> = {
   destroyed: 'FALLEN', building: 'STILL CALLING', built: 'ALREADY UP', online: 'AWAKE', offline: 'ASLEEP',
   hidden: 'HIDDEN', visible: 'NOT HIDDEN', not_mining: 'NOT DIGGING', not_refining: 'NOT FORGING', not_defending: 'NOT GUARDING',
+  // a digger's or forger's day (v0.24.0)
+  solved_today: 'DONE TODAY', occupied: 'BUSY', stale: 'TOO LATE',
 };
 const TAGS: [RegExp, string | ((...m: string[]) => string)][] = [
   [/queue_full/i, 'SKY FULL'],
@@ -176,11 +166,14 @@ const TAGS: [RegExp, string | ((...m: string[]) => string)][] = [
   [/raid_clock_unset/i, 'NOT YET'],
   [/raid_complete while on_station/i, 'PACK HOME'],
   [/shields_active/i, 'KING GUARDS'],
+  [/not_open|no_open_job|not open yet/i, 'NOT YET'],
+  [/cannot afford refine/i, 'NO SHARD'],
+  [/earlier ledger/i, 'OLD DEED'],
   [/needs an online command struct/i, 'KING NAPS'],
   [/needs a command struct/i, 'NO KING'],
   [/cannot (?:build|explore) while away/i, 'PACK AWAY'],
   [/has ore available for mining/i, 'DEN NOT EMPTY'],
-  [/cannot (?:mine|refine) while under_raid/i, 'UNDER PROWL'],
+  [/cannot (?:mine|refine|submit production proof) while under_raid/i, 'UNDER PROWL'],
   [/is already complete/i, 'DEN DONE'],
   [/is empty, nothing to mine/i, 'DEN EMPTY'],
   [/not_active/i, 'DEN GONE'],

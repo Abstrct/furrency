@@ -18,12 +18,14 @@
  *   storage    a queue that can't be read is set aside whole (furrency.rites.quarantine.*),
  *              copied and checked before anything is written over it, never thrown away.
  *   gas        simulated, ×1.6; a simulation that fails for a reason that time fixes (charge,
- *              proof) waits and retries, anything else fails the job with the chain's reason.
+ *              throttles) waits and retries, anything else fails the job with the chain's reason. A
+ *              proof is never retried here: the proof engine re-reads its job first (pow/pow.ts).
  * Jobs persist in localStorage (messages only — never keys). */
 import { sha256 } from '@noble/hashes/sha2.js';
 import { wallet, WalletLockedError } from './wallet';
 import { account, broadcast, ChainTxError, stripCosmosTail, chainId, DEFAULT_GAS, FEE_DENOM, GAS_MULTIPLIER, getTx, humanError, signTx, simulate, TX_VALIDITY_BLOCKS, type TxResult } from './tx';
 import { msgName, validateMsg, type Msg } from './encode';
+import { PROTO_REF } from './schema.gen';
 import { toHex } from './keys';
 import { live } from '../chain/live';
 import { lcd } from '../chain/lcd';
@@ -59,6 +61,8 @@ export interface TxJob {
   updatedAt: number;
   /** Not before (ms epoch): back-off between attempts. */
   notBefore?: number;
+  /** The ledger release this was made for: one left unsent across an upgrade is never signed under the next. */
+  proto?: string;
   /** The address the job was queued for; a different key at that index never signs it. */
   signer?: string;
   /** The account sequence this job was last signed at, the height it expires after, and when it went pending. */
@@ -174,6 +178,7 @@ class TxQueue {
       source: o.source ?? 'you', status: 'queued', attempts: 0, maxAttempts: o.maxAttempts ?? 4, createdAt: now, updatedAt: now,
     };
     job.signer = acct?.address;
+    job.proto = PROTO_REF;
     this.op({ op: 'add', job, front: !!o.front });
     return job;
   }
@@ -258,6 +263,7 @@ class TxQueue {
     for (const j of this.jobs) {
       if (j.status !== 'queued' && j.status !== 'waiting') continue;
       if (j.notBefore && j.notBefore > now) continue;
+      if (j.proto !== PROTO_REF) { this.fail(j, 'Made for an earlier ledger — not signing it'); continue; }
       // Queued for a key that has since left the vault (forgotten, replaced): never sign it with another.
       const acct = wallet.account(j.account);
       if (j.signer && acct && acct.address !== j.signer) { this.fail(j, 'Queued for a key that is no longer this account — not signing it'); continue; }
@@ -275,7 +281,7 @@ class TxQueue {
     const earlier = this.jobs.slice(0, this.jobs.indexOf(j));
     if (earlier.some((x) => x.account === j.account && x.status === 'signing')) return 'signing';
     const sent = this.sentAt.get(j.account);
-    // Without a live height (socket down) a block is about 6 s; wait that long instead.
+    // Without a live height (socket down) wait out what is surely a block.
     if (sent && sent.n >= PER_BLOCK && (live.height ? sent.height >= live.height : Date.now() - sent.at < 7000)) return 'next bell';
     if (j.lane === 'action') {
       if (earlier.some((x) => x.account === j.account && x.lane === 'action' && ['queued', 'waiting', 'signing'].includes(x.status))) return 'behind another action';
@@ -346,8 +352,7 @@ class TxQueue {
       // blind. Treat it as pending; confirmation (or the account's sequence) decides.
       if (!ce && sent && j.hash) { this.seq.delete(j.account); this.set(j, { status: 'pending', pendingSince: Date.now() }); return; }
       const msg = ce ? ce.message : (e as Error).message || String(e);
-      const proof = j.msgs.some((m) => PROOF_MSGS.has(msgName(m.typeUrl)));
-      const transient = !ce || isTransient(ce.log || msg, ce.code, proof);
+      const transient = !ce || isTransient(ce.log || msg, ce.code);
       // A failed simulation leaves the sequence alone; a network failure might not have.
       if (!ce) this.seq.delete(j.account);
       if (transient && j.attempts < j.maxAttempts) {
@@ -384,7 +389,7 @@ class TxQueue {
         } else {
           this.set(j, { height: r.height, gasUsed: r.gasUsed });
           const msg = humanError(r.code, '', r.log);
-          if (isTransient(r.log, r.code, j.msgs.some((m) => PROOF_MSGS.has(msgName(m.typeUrl)))) && j.attempts < j.maxAttempts) this.set(j, { status: 'waiting', waitReason: msg, hash: undefined, notBefore: Date.now() + backoff(j.attempts) });
+          if (isTransient(r.log, r.code) && j.attempts < j.maxAttempts) this.set(j, { status: 'waiting', waitReason: msg, hash: undefined, notBefore: Date.now() + backoff(j.attempts) });
           else this.fail(j, msg, r.code);
         }
       }
@@ -542,10 +547,10 @@ const backoff = (attempt: number) => Math.min(60_000, 4000 * 2 ** Math.max(0, at
 
 /** Reasons that time (a block, a recharge) can fix. The ledger's ante handler's per-block
  * limits (one charge action, one proof per object, five txs per address) clear next block. */
-function isTransient(log: string, code?: number, proof = false): boolean {
+function isTransient(log: string, code?: number): boolean {
   if (code != null && [2021, 2022, 2031, 2033, 2040, 2041, 2043].includes(code)) return true;
-  // A proof refused for work is usually a block early; the proof engine re-checks the clock.
-  if (/work failure/i.test(log)) return proof;
+  // A proof refused for work goes again only from the proof engine, against a fresh reading of its job.
+  if (/work failure|for production|submit production/i.test(log)) return false;
   return /insufficient charge|charge|timed out|timeout|ECONN|fetch|network|503|502|429|mempool is full|sequence|took too long|this block/i.test(log);
 }
 

@@ -15,9 +15,10 @@ import { claimJob, releaseClaim } from '../core/claims';
 import { STRUCT_TYPES, typeOf, AMBIT_FLAG, type Ambit, type StructType } from '../data/catalogue';
 import { num } from '../chain/lcd';
 import { live } from '../chain/live';
-import { pow } from '../pow/pow';
+import { isRig, pow } from '../pow/pow';
+import { creditOf, stepsShown } from '../pow/work';
 import { howlSeconds, howlProgress } from '../pow/howl';
-import { pace, fmtSeconds, AMBIT_OF_REALM, REALMS, REALM_COLOR, REALM_NAME, REALM_OF_AMBIT, WARD_CRAFT, beastName, fmtAlpha, fmtMana, lore, reachOf, shards, tag } from '../lore';
+import { pace, fmtSeconds, bellsAsTime, AMBIT_OF_REALM, REALMS, REALM_COLOR, REALM_NAME, REALM_OF_AMBIT, WARD_CRAFT, beastName, fmtAlpha, fmtMana, lore, reachOf, shards, tag } from '../lore';
 import { owned, playerName, raidersAt, realmOf } from '../realm';
 import { reservedSlots } from '../game/actions';
 import { audio } from '../core/audio';
@@ -101,8 +102,14 @@ export function den(ctx: Ctx): Screen {
     } catch (e) { toast((e as Error).message, 'enemy'); }
   }
 
+  /** A mole's or badger's day, as the chain tells it. */
+  const dayOf = (s: OwnedStruct) => (s.built && isRig(s) ? pow.rig(s.id) : null);
+  const stepsOf = (s: OwnedStruct) => { const d = dayOf(s); return d ? `${stepsShown(d)}/${d.required}` : ''; };
   function stateWord(s: OwnedStruct): [string, string] {
     if (!s.built) return ['CALLING', 'var(--cyan)'];
+    const day = dayOf(s);
+    if (day && !s.online && day.solvedToday) return ['DONE TODAY', 'var(--green)'];
+    if (day && !s.online && !day.activation) return ['WAKE ME', 'var(--orange)'];
     if (!s.online) return ['NAP', 'var(--violet)'];
     if (s.hidden) return ['HIDDEN', 'var(--violet)'];
     if (s.protectedStructIndex) return ['GUARD', 'var(--yellow)'];
@@ -128,14 +135,9 @@ export function den(ctx: Ctx): Screen {
   function etaOf(s: OwnedStruct): string | null {
     const task = taskOf(s) || pow.active.find((t) => t.kind === 'build' && t.objectId === s.id);
     if (task && !pow.settings.enabled) return 'HOWL OFF';
+    if (task?.waits) return task.waits;
     const e = etaSeconds(task);
     return e == null ? null : e < 3 ? 'NOW' : `~${fmtSeconds(e)}`;
-  }
-  /** A speed word from the live wait when there is one, else from the work's difficulty. */
-  function paceOf(s: OwnedStruct, difficulty: number): string {
-    const e = etaSeconds(taskOf(s));
-    if (e == null) return pace(difficulty);
-    return e < 120 ? 'QUICK' : e < 600 ? 'STEADY' : e < 2700 ? 'SLOW' : 'VERY SLOW';
   }
   function freeSlots(p: PlayerState): FreeSlot[] {
     const out: FreeSlot[] = [];
@@ -224,13 +226,13 @@ export function den(ctx: Ctx): Screen {
       h('div', { class: 'row', style: { flexWrap: 'nowrap', alignItems: 'flex-start', gap: '12px' } },
         h('div', { style: { background: totem ? '#3A2A10' : '#1E1240', border: '4px solid var(--paper)', flex: 'none' } }, kinIcon(s.typeId, 108, { seedFrom: s.id, crown: s.typeId === 1, asleep: s.built && !s.online, building: s.built ? null : buildProgress(s), hp: s.health / t.maxHealth })),
         h('div', { style: { minWidth: '0' } },
-          h('div', { class: 'row', style: { gap: '6px' } }, h('span', { class: 'chip', style: { color: totem ? 'var(--yellow)' : REALM_COLOR[realmOf(s)] } }, zone), h('span', { class: 'chip', style: { color } }, st)),
+          h('div', { class: 'row', style: { gap: '6px', paddingRight: '36px' } }, h('span', { class: 'chip', style: { color: totem ? 'var(--yellow)' : REALM_COLOR[realmOf(s)] } }, zone), h('span', { class: 'chip', style: { color } }, st)),
           h('h3', { style: { fontSize: '30px', color: 'var(--yellow)', marginTop: '6px' } }, L.name),
           h('div', { class: 'boomtxt', style: { fontSize: '20px', color: 'var(--pink)' } }, L.role),
           h('div', { style: { marginTop: '4px' } }, hearts(s.health, t.maxHealth)))),
       h('dl', { class: 'facts' },
         h('div', null, h('dt', null, 'GLOW'), h('dd', null, `−${fmtMana(t.passiveDraw)}`)),
-        totem ? h('div', null, h('dt', null, s.typeId === 14 ? 'DIG' : s.typeId === 15 ? 'FORGE' : 'CALL'), h('dd', null, `${paceOf(s, s.typeId === 14 ? t.oreMiningDifficulty : s.typeId === 15 ? t.oreRefiningDifficulty : t.buildDifficulty)}${etaOf(s) ? ' · ' + etaOf(s) : ''}`)) : h('div', null, h('dt', null, 'HITS'), h('dd', null, s.typeId === 1 ? 'OWN ZONE' : reach.length ? reach.map((r) => REALM_NAME[r]).join(' ') : '—')),
+        totem ? h('div', null, h('dt', null, s.typeId === 14 ? 'DIG' : s.typeId === 15 ? 'FORGE' : 'CALL'), h('dd', null, `${isRig(s) ? stepsOf(s) || 'DAILY' : pace(t.buildDifficulty)}${etaOf(s) ? ' · ' + etaOf(s) : ''}`)) : h('div', null, h('dt', null, 'HITS'), h('dd', null, s.typeId === 1 ? 'OWN ZONE' : reach.length ? reach.map((r) => REALM_NAME[r]).join(' ') : '—')),
         totem ? null : h('div', null, h('dt', null, 'SKILL'), h('dd', null, WARD_CRAFT[t.unitDefenses] || 'NONE')),
         totem ? null : h('div', null, h('dt', null, 'DMG'), h('dd', null, `${t.primaryWeaponDamage || 0}`))));
     if (!mine()) { card.append(h('p', { class: 'boomtxt', style: { fontSize: '20px', margin: '8px 0 0', color: 'var(--violet)' } }, 'PEEK ONLY')); return; }
@@ -238,6 +240,7 @@ export function den(ctx: Ctx): Screen {
     for (const v of verbsFor(p, s)) {
       acts.append(h('button', { type: 'button', class: `cbtn small ${VERB_COLOR[v.id] || ''}`, title: v.hint, onclick: async () => {
         if (v.danger && !(await confirmBox(`${v.label}?`, [beastName(s.typeId)], v.label))) return;
+        if (v.id === 'off' && pow.rig(s.id)?.job && !(await confirmBox('STOP TODAY?', ['HOWL STARTS OVER'], 'NAP'))) return;
         if (v.id === 'off' && s.typeId === 1 && !(await confirmBox('KING NAP?', ['NO CALLS', 'NO PROWL'], 'NAP'))) return;
         deed(p, v.run, v.id !== 'off' && v.id !== 'cancel', s.id);
       } }, glyph(VERB_GLYPH[v.id] || 'go', 20, v.id === 'cancel' ? '#FFF8E7' : '#0A0612'), v.label, v.cost ? h('span', { class: 'cost' }, `${v.cost}`) : null));
@@ -288,15 +291,27 @@ export function den(ctx: Ctx): Screen {
       const who = (pid: string) => (roster.get(pid)?.name || empire.players.get(pid)?.name || '').toUpperCase() || `CHIEF ${pid.split('-')[1] || pid}`;
       for (const r of raiders) add(0, 'var(--pink)', 'prowl', `${m ? 'PROWLERS!' : 'PROWLED'} · ${who(r.owner)}`, m ? ['DEFEND', () => ctx.go(`#/prowl/${r.owner}`)] : ['SEE', () => ctx.go(`#/prowl/${r.owner}`)]);
       if (!p.online) add(0, 'var(--orange)', 'glow', 'LOW GLOW', m ? ['GLOW', () => ctx.go('#/glow')] : undefined);
+      // moles and badgers do one step a UTC day, and only when woken: say which still owes today's, and
+      // how long is left once a run could break
+      const idle = (kind: 'mine' | 'refine') => [...p.structs.values()].find((x) => { const d = dayOf(x); return !x.destroyed && !x.online && d?.kind === kind && !d.activation; });
+      const wake = (x: OwnedStruct): [string, () => void] => ['WAKE', () => deed(p, () => act.activate(p, x), true, x.id)];
+      const due = (x: OwnedStruct, word: string) => {
+        const d = dayOf(x)!, left = d.deadline - live.now() / 1000;
+        return { late: d.progress > 0 && left < 6 * 3600, text: `${word} ${d.nextStep}/${d.required} · ${bellsAsTime(left / (live.steadyBlockTime || live.blockTime))} LEFT` };
+      };
       if (p.ore > 0) {
-        const forging = [...p.structs.values()].some((x) => x.typeId === 15 && !x.destroyed && x.built && x.online);
-        if (m) add(1, 'var(--yellow)', 'shard', `${shards(p.ore)} · ${forging ? 'FORGING' : 'AT RISK'}`, forging || owned(p, 15) ? undefined : ['+ FORGE BADGER', () => callDialog(p, undefined, 15)]);
+        const badger = m ? idle('refine') : undefined, any = [...p.structs.values()].find((x) => !x.destroyed && dayOf(x)?.kind === 'refine');
+        // a shard can be snatched until the last forge of its run
+        if (badger) { const d = due(badger, 'FORGE'); add(d.late ? 0 : 1, 'var(--yellow)', 'shard', `${shards(p.ore)} AT RISK · ${d.text}`, wake(badger)); }
+        else if (m) add(1, 'var(--yellow)', 'shard', `${shards(p.ore)} AT RISK${any ? ` · FORGE ${stepsOf(any)}` : ''}`, owned(p, 15) ? undefined : ['+ FORGE BADGER', () => callDialog(p, undefined, 15)]);
         else add(1, 'var(--yellow)', 'shard', `${shards(p.ore)} · SNATCH`, ['PROWL', () => ctx.go(`#/prowl/${p.playerId}`)]);
       }
+      const mole = m ? idle('mine') : undefined;
+      if (mole) { const d = due(mole, 'DIG'); add(d.late ? 0 : 1, 'var(--orange)', 'dig', d.text, wake(mole)); }
       if (p.fleet?.status === 'away') add(1, 'var(--cyan)', 'prowl', m ? 'PACK AWAY' : 'PACK AWAY · OPEN', m ? ['HOME', () => deed(p, () => act.fleetMove(p, p.planetId), false)] : undefined);
       const ground = num(p.planet?.gridAttributes?.ore);
       if (!p.planetId || (p.planet && ground <= 0 && p.ore === 0)) add(2, 'var(--cyan)', 'roam', p.planetId ? 'DEN EMPTY' : 'NO DEN', m ? ['ROAM', () => deed(p, () => exploreConfirmed(p), false)] : undefined);
-      else if (m && ground > 0 && !owned(p, 14)) add(2, 'var(--green)', 'dig', `+1 A DIG · ${ground} LEFT`, ['+ DIG MOLE', () => callDialog(p, undefined, 14)]);
+      else if (m && ground > 0 && !owned(p, 14)) add(2, 'var(--green)', 'dig', `DIG DAILY · ${ground} LEFT`, ['+ DIG MOLE', () => callDialog(p, undefined, 14)]);
     }
     list.sort((a, b) => a.rank - b.rank);
     // the first steps, as a strip of signs, until they are all done
@@ -444,8 +459,9 @@ export function den(ctx: Ctx): Screen {
     const urls = j.msgs.map((m) => m.typeUrl).join();
     const v = j.msgs[0]?.value as Record<string, unknown>;
     const sid = String(v?.structId || v?.operatingStructId || '');
-    if (/OreMinerComplete/.test(urls)) { scene.word(sid, 'DIG!', '#FFE53B', '#FF7A1A'); const m = meterPoint('SHARD'); scene.fly(sid, 'shard', m.x, m.y, 6); audio.dig(); }
-    if (/OreRefineryComplete/.test(urls)) { scene.word(sid, 'FORGE!', '#0A0612', '#FFE53B'); const m = meterPoint('ALPHA'); scene.fly(sid, 'coin', m.x, m.y, 7); audio.forge(); }
+    const paid = !!creditOf(j.events)?.paid;
+    if (/OreMinerComplete/.test(urls)) { scene.word(sid, 'DIG!', '#FFE53B', '#FF7A1A'); const m = meterPoint('SHARD'); if (paid) scene.fly(sid, 'shard', m.x, m.y, 6); audio.dig(); }
+    if (/OreRefineryComplete/.test(urls)) { scene.word(sid, 'FORGE!', '#0A0612', '#FFE53B'); const m = meterPoint('ALPHA'); if (paid) scene.fly(sid, 'coin', m.x, m.y, 7); audio.forge(); }
     if (/StructBuildComplete/.test(urls)) { scene.word(sid, 'UP!', '#FFE53B', '#FF2E88'); scene.fx.ring(scene.headOf(sid)?.x || 0, scene.headOf(sid)?.y || 0, '#22E4FF', 150); stage.shake(6); }
     if (/StructActivate/.test(urls)) scene.word(sid, 'WAKE!', '#0A0612', '#FFE53B');
     if (/StructDeactivate/.test(urls)) scene.word(sid, 'ZZZ', '#FFF8E7', '#B89BFF');
@@ -472,6 +488,13 @@ export function den(ctx: Ctx): Screen {
       if (e.type === 'EventRaid' && touchedIds(e.type, e.data).includes(p.planetId)) { raidCheckAt = 0; checkRaiders(); }
     }
   });
+
+  // a mole's or badger's day changes what the cards and signs say, not only the scene; hash counts don't
+  let dayWas = '';
+  function paintDay() {
+    const now = [...(player()?.structs.values() ?? [])].map((s) => { const d = dayOf(s); return d ? [s.id, d.online, d.solvedToday, d.progress, d.activation].join() : ''; }).join();
+    if (now !== dayWas) { dayWas = now; paint(); } else sceneView(player());
+  }
 
   let shownFor: string | null = null;
   let hatched = false;
@@ -505,7 +528,7 @@ export function den(ctx: Ctx): Screen {
   const onEsc = (e: KeyboardEvent) => { if (e.key === 'Escape' && sel && !document.querySelector('.veil')) { e.preventDefault(); pick(null); } };
   document.addEventListener('keydown', onEsc);
   const offEsc = () => document.removeEventListener('keydown', onEsc);
-  const offAll = [() => omensWatch.disconnect(), offEsc, losses.onChange(paint), empire.onChange(paint), wallet.onChange(paint), pow.onChange(() => sceneView(player())), txq.onChange(() => sceneView(player())), offBeat, onLanded, offTx];
+  const offAll = [() => omensWatch.disconnect(), offEsc, losses.onChange(paint), empire.onChange(paint), wallet.onChange(paint), pow.onChange(paintDay), txq.onChange(() => sceneView(player())), offBeat, onLanded, offTx];
   paint();
 
   return {

@@ -3,6 +3,8 @@
  * strings and convert small, bounded fields (slots, health, status) once,
  * here at the boundary. */
 
+import { rigView, timedView, type RawProduction, type RawWindow, type RawWork } from '../pow/work';
+
 const ENV = (import.meta as { env?: Record<string, string | undefined> }).env || {};
 export const LCD_URL = ENV.VITE_LCD_URL || 'https://public.testnet.structs.network';
 
@@ -105,6 +107,10 @@ export const lcd = {
   guild: (id: string) => get<{ Guild: RawGuild }>(`/structs/guild/${encodeURIComponent(id)}`).then((r) => r.Guild),
   address: (addr: string) => get<RawAddress>(`/structs/address/${encodeURIComponent(addr)}`),
   planetsByPlayer: (id: string) => get<{ Planet: RawPlanet[] }>(`/structs/planet_by_player/${encodeURIComponent(id)}`).then((r) => r.Planet || []),
+  /** What the chain asks of a build, a raid (by fleet) and a digger or forger today (pow/work.ts). */
+  buildWork: (structId: string) => get<RawWork>(`/structs/work/build/${encodeURIComponent(structId)}`).then(timedView),
+  raidWork: (fleetId: string) => get<RawWork>(`/structs/work/raid/${encodeURIComponent(fleetId)}`).then(timedView),
+  production: (structId: string) => get<{ window: RawWindow; production: RawProduction }>(`/structs/production/struct/${encodeURIComponent(structId)}`).then((r) => rigView(r.window, r.production)),
   /** Any entity with its grid attributes: reactor, substation, allocation, provider… */
   entity: <T>(kind: string, id: string) => get<T>(`/structs/${encodeURIComponent(kind)}/${encodeURIComponent(id)}`),
   latestHeight: () => get<{ block: { header: { height: string; time: string } } }>(`/cosmos/base/tendermint/v1beta1/blocks/latest`)
@@ -135,7 +141,7 @@ export const num = (v: string | number | undefined | null) => (v == null || v ==
 export const big = (v: string | undefined | null) => { try { return BigInt(String(v || '0').split('.')[0]); } catch { return 0n; } };
 
 /** Struct status bit flags (types/keys.go). */
-export const STATUS_FLAGS = { materialized: 1, built: 2, online: 4, stored: 8, hidden: 16, destroyed: 32, locked: 64 } as const;
+export const STATUS_FLAGS = { materialized: 1, built: 2, online: 4, stored: 8, hidden: 16, destroyed: 32, locked: 64, shippedIn: 128, shippedOut: 256 } as const;
 export function statusText(mask: number): string {
   if (mask & 32) return 'Destroyed';
   if (!(mask & 2)) return mask & 1 ? 'Building' : 'Planned';

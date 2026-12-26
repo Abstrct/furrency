@@ -124,7 +124,7 @@ class ClanLink {
     const env = await this.read((api) => api.blockSnapshot());
     const b = env?.data;
     if (!b) { this.lag = -1; this.lagUntil = Date.now() + 120_000; return false; }
-    // A clan on the v0.22.0 contract says which chain and protocol its rows are for, and whether they
+    // A clan's snapshot metadata says which chain and protocol its rows are for, and whether they
     // are ready. Rows for another chain or ledger, or not ready, are not ours: the chain node answers.
     const why = await notOurs(env.meta, Math.max(Number(b.tip_height) || 0, live.height || 0));
     if (why) { this.lag = -1; this.why = why; this.lagUntil = Date.now() + 60_000; return false; }
@@ -136,8 +136,8 @@ class ClanLink {
   }
 }
 
-/** The Guild API contract that pairs with ledger v0.22.0 (structs-webapp 0.22.0-migration). */
-export const API_CONTRACT = 'structs-api-v022-1';
+/** The Guild API contract that pairs with ledger v0.24.0 (structs-webapp main, 33b1d619). */
+export const API_CONTRACT = 'structs-api-v024-1';
 const exactHeight = (v: unknown): bigint | null => {
   const s = typeof v === 'number' && Number.isSafeInteger(v) ? String(v) : v;
   return typeof s === 'string' && /^[1-9]\d{0,15}$/.test(s) && BigInt(s) <= BigInt(Number.MAX_SAFE_INTEGER) ? BigInt(s) : null;
@@ -145,7 +145,7 @@ const exactHeight = (v: unknown): bigint | null => {
 
 /** Why a clan's snapshot can't stand for this chain's state, or '' when it can: the reference
  * client's read check (validateReadSnapshot), against the tip we have seen ourselves. A server older
- * than the v0.22.0 contract names none of this, and is judged by its lag alone. */
+ * than snapshot metadata names none of this, and is judged by its lag alone. */
 export async function notOurs(m: SnapshotMeta | undefined, observed = live.height): Promise<string> {
   if (!m || (m.chain_id === undefined && m.protocol === undefined && m.data_ready === undefined && m.api_contract === undefined)) return '';
   const cid = await chainId().catch(() => null);

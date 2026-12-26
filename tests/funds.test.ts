@@ -4,6 +4,7 @@
  * spend is taken at the same block height (abci_query). Nothing touches a network. */
 import { prepareGeneratorInfuse, prepareReactorDefuse, prepareReactorInfuse, prepareSend, readRetained } from '../src/game/funds';
 import { Writer, readFields } from '../src/wallet/proto';
+import { validateMsg } from '../src/wallet/encode';
 import { ok, done } from './check';
 
 const HEIGHT = 3_413_900;
@@ -16,6 +17,8 @@ interface World {
   stake: Record<string, string>;
   unbonding: Record<string, number>;
   fail?: RegExp;
+  /** The vault has alpha but no owner on record yet. */
+  unprovisioned?: boolean;
   /** The node answers for another block than the one asked for. */
   skew?: boolean;
 }
@@ -40,7 +43,7 @@ globalThis.fetch = (async (input: string | URL | Request) => {
   const notFound = () => answer(null, 22, 'rpc error: code = NotFound desc = not found: key not found');
   switch (path) {
     case '/structs.structs.Query/Address': { const o = world.owner[arg(1)]; return answer(new Writer().string(1, arg(1)).string(2, o?.playerId ?? '').uint(3, BigInt(o?.permissions ?? '0'))); }
-    case '/structs.structs.Query/Vault': return answer(new Writer().string(1, arg(1)).string(2, arg(1) === '1-5' ? VAULT : `structs1vault${arg(1)}`).uint(3, 1));
+    case '/structs.structs.Query/Vault': return answer(new Writer().string(1, arg(1)).string(2, arg(1) === '1-5' ? VAULT : `structs1vault${arg(1)}`).uint(3, world.unprovisioned ? 0 : 1));
     case '/cosmos.bank.v1beta1.Query/SpendableBalanceByDenom': return answer(new Writer().msg(1, coin(world.spendable[arg(1)] ?? '0'), true));
     case '/cosmos.staking.v1beta1.Query/Delegation': { const st = world.stake[arg(1)]; return st ? answer(new Writer().msg(1, new Writer().msg(2, coin(st)))) : notFound(); }
     case '/cosmos.staking.v1beta1.Query/UnbondingDelegation': {
@@ -105,6 +108,12 @@ msgs = await prepareSend(p, { playerId: '1-6' }, 2_000_000n);
 ok(types(msgs) === 'MsgVaultSend' && msgs[0].value.ownerId === '1-5' && msgs[0].value.recipientOwnerId === '1-6', 'send to a chief is a vault send');
 msgs = await prepareSend(p, { address: STRANGER }, 2_000_000n);
 ok(types(msgs) === 'MsgPlayerSend' && msgs[0].value.from_address === VAULT && msgs[0].value.to_address === STRANGER, 'send to an address leaves from the vault');
+
+ok(!('fromOwnerId' in msgs[0].value), 'a vault the chain knows needs no naming');
+world = fresh({ spendable: { [VAULT]: '5000000' }, unprovisioned: true });
+msgs = await prepareSend(p, { address: STRANGER }, 2_000_000n);
+ok(msgs[0].value.fromOwnerId === '1-5' && !validateMsg({ ...msgs[0], value: { ...msgs[0].value, creator: SIGNER } }).length, 'the first withdrawal from an unprovisioned vault names its owner');
+ok(!('fromOwnerId' in (await prepareSend(p, { playerId: '1-6' }, 1n))[0].value), 'a vault send provisions on its own');
 
 // Pulls: the vault's position first, then the chief's own addresses, all in one tx.
 world = fresh({ stake: { [VAULT]: '1000000', [PRIMARY]: '5000000' } });

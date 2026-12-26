@@ -117,6 +117,20 @@ ok(q.jobs.length === 1 && q.jobs[0] === k, 'clearing done rites keeps every unkn
 txq.retry(k.id);
 ok(k.status === 'failed', 'an unknown fate is never retried');
 
+/* Across an upgrade: what was made for an earlier ledger and never sent is let go, unsigned. */
+{
+  const { wallet } = await import('../src/wallet/wallet');
+  const { leader } = await import('../src/core/leader');
+  Object.defineProperty(wallet, 'unlocked', { get: () => true, configurable: true });
+  Object.defineProperty(leader, 'isLeader', { get: () => true, configurable: true });
+  (wallet as unknown as { account: (i: number) => unknown }).account = () => ({ index: 0, address: SIGNER });
+  const old = job({ status: 'queued', proto: 'v0.22.0', hash: undefined }), older = job({ status: 'waiting', hash: undefined }), sent = job({ status: 'pending', proto: 'v0.22.0' });
+  q.jobs = [old, older, sent];
+  await (txq as unknown as { step(): Promise<boolean> }).step();
+  ok([old, older].every((x) => x.status === 'failed' && !x.hash && /earlier ledger/.test(x.error || '')), 'a deed queued under an earlier ledger is never signed under this one');
+  ok(sent.status === 'pending', '…while one already sent is still watched');
+}
+
 /* Storage: an unreadable queue is set aside, never thrown away. */
 const store = new Map<string, string>();
 (globalThis as { localStorage?: unknown }).localStorage = {

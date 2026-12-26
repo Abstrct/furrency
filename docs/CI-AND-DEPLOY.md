@@ -93,12 +93,12 @@ concurrency: { group: ci-${{ github.ref }}, cancel-in-progress: true }   # a new
 
 | Suite | Checks |
 |---|---|
-| `tests/pow.test.ts` | The howl hasher's midstate SHA-256 against `@noble/hashes` for one- and two-block tails, exact nonce editing, structsd v0.22.0's integer difficulty against its own test vectors |
+| `tests/pow.test.ts` | structsd v0.24.0's own wire proofs, limits, timed targets, openings and raid ranges; the 40-byte hasher against `@noble/hashes` across the nonce's seams; every kin's target against the plain definition; the GPU kernel's CPU mirror; the chain's job and credit JSON |
 | `tests/wallet.test.ts` | Re-encodes real signed testnet transactions (`tests/fixtures/signed-txs.json`, including v0.22.0 vault sends and vault-first reactor legs with `timeout_height`) byte for byte, verifies their signatures over our SignDoc, derives addresses, checks the clan sign-in message, 256-bit Coin amounts. Nothing is broadcast. |
 | `tests/funds.test.ts` | Spending from the vault against an in-memory chain: only the shortfall is gathered (in the same tx, ahead of the spend), foreign addresses never count, rights are checked, pulls go vault first, and every read for one spend is pinned to one height (over the RPC's `abci_query`), and an answer for another block is refused |
-| `tests/queue.test.ts` | A tx the chain has no record of: pending until its `timeout_height` passes, then dropped only with its account sequence unmoved (a game move goes again, an alpha move never on its own), and never re-sent when the sequence moved or nothing can prove it; unknown fates are re-checked 10→600 blocks and never pruned, cleared or retried; unreadable records are quarantined |
+| `tests/queue.test.ts` | A tx the chain has no record of: pending until its `timeout_height` passes, then dropped only with its account sequence unmoved (a game move goes again, an alpha move never on its own), and never re-sent when the sequence moved or nothing can prove it; unknown fates are re-checked 10→600 blocks and never pruned, cleared or retried; unreadable records are quarantined; deeds from an earlier ledger are never signed |
 | `tests/war.test.ts` | A blow read back from an `EventAttack`: every shot in order, counters, answers and bursts kept on the row that fells the mark, recoil, and the attacker's fall told last |
-| `tests/clan.test.ts` | A clan's snapshot meta, judged as the reference client's `validateReadSnapshot` judges it (chain, contract and cache epoch, protocol, inventory authority, readiness, model list, consistent heights, not past our tip). Each case's verdict was taken from the reference run on the same meta. Includes a real readiness row read from a live v0.22.0 guild stack. An older server is judged by lag alone |
+| `tests/clan.test.ts` | A clan's snapshot meta, judged as the reference client's `validateReadSnapshot` judges it (structs-webapp `33b1d619`: chain, contract and cache epoch, protocol, inventory authority, readiness, model list, consistent heights, not past our tip). Each case's verdict was taken from the reference run on the same meta. Includes a real readiness row read from a live v0.24.0 guild stack. An older server is judged by lag alone |
 | `tests/words.test.ts` | Live struct-type numbers override the bundle (names kept). Every struct type has its own fur name, chain refusals become short signs (never sentences), "guild" never shows, time and pace words |
 | `tests/site.test.ts` | The site plugin with and without `SITE_URL` (root and project path): share tags, robots, sitemap, 404, and the links to playstructs.com and structs.ai |
 
@@ -224,6 +224,21 @@ CI doesn't build or push the image.
 | Share card and icons (`public/og.png`, `icon-*.png`, `favicon-32.png`) | Locally: `node scripts/brand/render.mjs http://localhost:5193` with `pnpm dev` running; results are committed | Drawn by the game's own ink in a real browser |
 | Playtest lab and the ten playtesters (`qa/lab.mjs`, `qa/PLAYTEST.md`) | Locally, against a private devnet | Needs a `structsd` binary, and it signs real transactions |
 | Devnet end-to-end (join, call, dig, forge, prowl) | Locally | Needs a private chain |
+
+### v0.24.0 on a local chain
+
+Played through the den itself on a single-node chain built from structsd `0cc3a0b` (v0.24.0), with one-minute days, 20 M work a step and three forges to an alpha:
+
+| Deed | What the chain shows |
+|---|---|
+| CALL a mole and a badger | Built from proofs over the chain's own challenge, found on the GPU. The badger's landed in block 448, the first its gate allowed |
+| WAKE the mole from the banner | Step 1/3 credited, the mole asleep again and DONE TODAY |
+| Prowlers arrive mid-dig | The proof is found and kept, held as UNDER PROWL. After a page reload and the prowlers leaving, that same proof is credited with no new hashing |
+| Three days' digs, then three forges | A shard on the third dig, 1 α in the vault on the third forge. The last steps were found by CPU workers |
+| A missed day | The run starts over at 0/3 |
+| SNATCH, their king asleep | Taken in block 295, the first its gate allowed (range 25) |
+| A proof sent 60 blocks early | Refused (`not_open`). The job is read again from a later block and the same proof lands at its gate |
+| SEND from a vault the chain knows no owner for | `fromOwnerId` provisions it in the same tx |
 
 ### The v0.22.0 money paths, on a local chain
 

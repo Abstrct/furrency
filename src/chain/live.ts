@@ -24,8 +24,10 @@ class LiveFeed {
   state: LinkState = 'connecting';
   height = 0;
   lastBlockAt = 0;
+  /** The last block's own time (ms): what the chain judges a UTC day and its deadlines by. */
+  chainTime = 0;
   /** Running estimate of seconds per block. */
-  blockTime = 6;
+  blockTime = 1.5;
   /** Seconds per block over the last ~2000 blocks, from the chain's own timestamps: steady, for turning
    * block counts into hours (idle times) without the drift of the running estimate. 0 until read. */
   steadyBlockTime = 0;
@@ -68,6 +70,8 @@ class LiveFeed {
       if (a.h > b.h && a.t > b.t) this.steadyBlockTime = (a.t - b.t) / 1000 / (a.h - b.h);
     } catch { this.steadyAt = Date.now() - 540_000; /* try again in a minute */ }
   }
+  /** The chain's clock now, estimated from its last block; ours until the first one. */
+  now(): number { return this.chainTime ? this.chainTime + Math.max(0, Date.now() - this.lastBlockAt) : Date.now(); }
   onBlock(f: Listener<LiveBlock>) { this.blockL.add(f); return () => this.blockL.delete(f); }
   onTx(f: Listener<LiveTx>) { this.txL.add(f); return () => this.txL.delete(f); }
   onState(f: Listener<LinkState>) { this.stateL.add(f); f(this.state); return () => this.stateL.delete(f); }
@@ -130,6 +134,7 @@ class LiveFeed {
       }
       this.height = Math.max(this.height, height);
       this.lastBlockAt = now;
+      this.chainTime = Math.max(this.chainTime, Date.parse(header.time) || 0);
       const b: LiveBlock = { height, time: header.time, txCount: (data.value?.block?.data?.txs || []).length, receivedAt: now };
       safeEach(this.blockL, (f) => f(b));
     } else if (data.type === 'tendermint/event/Tx') {

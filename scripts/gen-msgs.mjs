@@ -72,14 +72,16 @@ for (const r of service.body.matchAll(/rpc\s+(\w+)\s*\(\s*(\w+)\s*\)/g)) {
   MSGS[req] = { rpc, fields: fields(messages.get(req), enumNames) };
 }
 
-// Messages carried inside a Msg (Params) come from their own files.
+// Messages carried inside a Msg (Params, and what Params carries) come from the module's other files.
 const NESTED = {};
-const want = new Set(Object.values(MSGS).flatMap((m) => m.fields.filter((f) => f.kind === 'msg').map((f) => f.msg)));
+const others = execFileSync('git', ['-C', src, 'ls-tree', '--name-only', ref, 'proto/structs/structs/'], { encoding: 'utf8' }).split('\n').filter((f) => f.endsWith('.proto'));
+const bodies = new Map(others.flatMap((f) => blocks(strip(show(f)), 'message').map((b) => [b.name, b.body])));
+const want = Object.values(MSGS).flatMap((m) => m.fields.filter((f) => f.kind === 'msg').map((f) => f.msg));
 for (const name of want) {
-  const file = `proto/structs/structs/${name.toLowerCase()}.proto`;
-  const b = blocks(strip(show(file)), 'message').find((x) => x.name === name);
-  if (!b) throw new Error(`nested message ${name} not found in ${file}`);
-  NESTED[name] = fields(b.body, enumNames);
+  if (NESTED[name]) continue;
+  if (!bodies.has(name)) throw new Error(`nested message ${name} not found in proto/structs/structs`);
+  NESTED[name] = fields(bodies.get(name), enumNames);
+  want.push(...NESTED[name].filter((f) => f.kind === 'msg').map((f) => f.msg));
 }
 
 const tag = /^v\d/.test(ref) ? ref : commit;

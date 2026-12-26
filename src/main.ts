@@ -6,6 +6,7 @@ import { live } from './chain/live';
 import { wallet } from './wallet/wallet';
 import { empire } from './game/empire';
 import { pow } from './pow/pow';
+import { creditOf } from './pow/work';
 import { txq } from './wallet/queue';
 import { resumeEnlist } from './game/enlist';
 import { toast } from './core/dom';
@@ -89,8 +90,12 @@ txq.onSettled((j) => {
       const own = empire.ownerOf(sid)?.structs.get(sid);
       const id = own?.typeId || (j.events || []).map((e) => (e.data as { structure?: { type?: string } })?.structure?.type).find(Boolean);
       toast(`${id && typeOf(id) ? beastName(Number(id)) : 'KIN'} · UP!`, 'player', 4000);
-    } else if (/OreMinerComplete/.test(urls)) { toast('DIG! +SHARD', 'player', 6000); if (j.playerId) alarms.landed('dig', j.playerId); }
-    else if (/OreRefineryComplete/.test(urls)) { toast('FORGE! +ALPHA', 'player', 6000); if (j.playerId) alarms.landed('forge', j.playerId); }
+    } else if (/OreMinerComplete|OreRefineryComplete/.test(urls)) {
+      // one step a day: only the last of a run pays
+      const dig = /OreMinerComplete/.test(urls), c = creditOf(j.events), word = dig ? 'DIG' : 'FORGE';
+      if (c?.paid) { toast(dig ? 'DIG! +SHARD' : 'FORGE! +ALPHA', 'player', 6000); if (j.playerId) alarms.landed(dig ? 'dig' : 'forge', j.playerId); }
+      else toast(c ? `${word} ${c.step}/${c.required} · DONE TODAY` : `${word} · DONE TODAY`, 'player', 5000);
+    }
     else if (/PlanetRaidComplete/.test(urls)) {
       const took = (j.events || []).filter((e) => e.type === 'EventOreTheft').reduce((n, e) => n + Number(((e.data as Record<string, unknown>)?.eventOreTheftDetail as Record<string, unknown> | undefined)?.amount ?? (e.data as Record<string, unknown>)?.amount ?? 0), 0);
       toast(took > 0 ? `SNATCH! +${took} SHARD` : 'SNATCH · EMPTY', took > 0 ? 'player' : 'warn', 5000);

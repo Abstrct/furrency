@@ -7,6 +7,7 @@ import { empire, type OwnedStruct, type PlayerState } from './empire';
 import { typeOf, type StructType, type WeaponSystem } from '../data/catalogue';
 import { beastName, fmtAlpha, fmtMana, shards } from '../lore';
 import { prepareGeneratorInfuse, prepareSend } from './funds';
+import { isRig, pow } from '../pow/pow';
 import type { Msg } from '../wallet/encode';
 
 const M = (name: string, value: Record<string, unknown>) => ({ typeUrl: `/structs.structs.${name}`, value });
@@ -162,7 +163,8 @@ export function verbsFor(p: PlayerState, s: OwnedStruct): Verb[] {
     return v;
   }
   if (s.online) v.push({ id: 'off', label: 'NAP', cost: 0, hint: `+${formatDraw(t.passiveDraw)}`, run: () => act.deactivate(p, s) });
-  else v.push({ id: 'on', label: 'WAKE', cost: t.activateCharge, hint: `−${formatDraw(t.passiveDraw)}`, run: () => act.activate(p, s) });
+  // a digger or forger does one step a day: done, there is nothing to wake it for
+  else if (!(isRig(s) && pow.rig(s.id)?.solvedToday)) v.push({ id: 'on', label: 'WAKE', cost: t.activateCharge, hint: `−${formatDraw(t.passiveDraw)}`, run: () => act.activate(p, s) });
   if (t.stealthSystems) {
     if (s.hidden) v.push({ id: 'unstealth', label: 'SHOW', cost: t.stealthActivateCharge, hint: 'SEEN', run: () => act.stealthOff(p, s) });
     else v.push({ id: 'stealth', label: 'HIDE', cost: t.stealthActivateCharge, hint: 'UNSEEN', run: () => act.stealthOn(p, s) });

@@ -94,6 +94,12 @@ export function startAlarms(go: (path: string) => void) {
           }
         }
       }
+      // a kin sold to a depot (from another client) leaves no wreck: it is not lost
+      if (e.type === 'EventFleetDepotShipOut') {
+        const d = detail(e.data, 'eventFleetDepotShipOutDetail');
+        const s = me.structs.get(String(d?.structId || ''));
+        if (s) { fellSeen.add(s.id); toast(`${beastName(s.typeId)} · SOLD`, 'player', 6000); }
+      }
       if (e.type === 'EventRaid') {
         const d = detail(e.data, 'eventRaidDetail');
         if (d?.planetId === me.planetId && d?.fleetId && d.fleetId !== me.fleetId) {

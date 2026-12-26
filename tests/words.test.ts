@@ -3,6 +3,7 @@
 import { STRUCT_TYPES } from '../src/data/catalogue';
 import { BEASTS, beastName, clanName, fmtSeconds, pace, speak, tag, reachOf, REALMS } from '../src/lore';
 import { nameProblem } from '../src/game/names';
+import { humanError } from '../src/wallet/tx';
 import { ok, done } from './check';
 
 const SIGN = /^[A-Z0-9 ·+\-−!?]+$/;
@@ -30,6 +31,14 @@ const refusals: [string, string][] = [
   ['Address validation failed for structs1abc: primary_address', 'FIRST PAW'],
   ['The chief’s own first paw can’t be let go', 'FIRST PAW'],
   ['Primary address (structs1abc) must keep full access; rotate the primary address before narrowing this one', 'FIRST PAW'],
+  ['struct (5-1) is solved_today but must be next_window for activate', 'DONE TODAY'],
+  ['struct (5-1) is stale but must be live for production', 'TOO LATE'],
+  ['struct (5-1) is occupied but must be idle for activate', 'BUSY'],
+  ['planet (2-1) cannot submit production proof while under_raid', 'UNDER PROWL'],
+  ['player (1-2) cannot afford refine: requires ore', 'NO SHARD'],
+  [humanError(1800, 'structs', 'work failure for input (ab) when trying to build on struct 5-1: not_open until height 99'), 'NOT YET'],
+  [humanError(1800, 'structs', 'work failure for input (ab) when trying to raid on struct 9-1: proof_rejected'), 'HOWL WEAK'],
+  ['Made for an earlier ledger — not signing it', 'OLD DEED'],
   ['something nobody has seen before', 'NOPE'],
 ];
 for (const [err, want] of refusals) ok(tag(err) === want, `"${err}" → ${want}`);

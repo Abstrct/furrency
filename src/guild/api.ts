@@ -8,7 +8,7 @@
 import { guildFetch, GuildBlockedError } from './transport';
 import { cached } from '../cache/idb';
 
-/** `meta` on a v0.22.0-contract server also names what its rows are for (chain, protocol, readiness). */
+/** `meta` on a server since v0.22.0 also names what its rows are for (chain, protocol, readiness). */
 export interface Envelope<T> { success: boolean; errors: Record<string, string> | unknown[]; data: T; total?: number; meta?: SnapshotMeta }
 export interface SnapshotMeta { height?: number | string | null; indexed_height?: string; observed_tip?: string; chain_id?: string; protocol?: string; observed_protocol?: string; data_ready?: boolean; transaction_ready?: boolean; api_contract?: string; cache_epoch?: string; inventory_authority?: string; activation_height?: string; required_models?: string[] }
 
@@ -68,7 +68,7 @@ export interface ProviderRow { id: string; owner: string; substation_id: string;
 export interface AgreementRow { id: string; provider_id: string; allocation_id: string; capacity: Num; start_block: number; end_block: number; creator: string; owner: string; blocks_remaining?: number; escrow_remaining?: Num }
 export interface PermissionRow { id: string; object_type: string; object_index: number; object_id: string; player_id: string; val: number; updated_at: string }
 export interface LedgerRow { id: number; address: string; counterparty: string; amount: Num; denom: string; action: string; direction: string; time: string; counterparty_player_id?: string; counterparty_username?: string; block_height?: number; amount_p?: string }
-export interface WorkRow { object_id: string; player_id: string; target_id: string; category: 'BUILD' | 'MINE' | 'REFINE' | 'RAID'; block_start: number; difficulty_target: number; location_type?: string; location_id?: string; planet_id?: string }
+export interface WorkRow { object_id: string; player_id: string; target_id: string; category: 'BUILD' | 'MINE' | 'REFINE' | 'RAID'; block_start: number; proof_version?: number; challenge?: string; first_legal_height?: string; work_range?: string; score_limit?: string; deadline?: string; submission_blocker?: string; location_type?: string; location_id?: string; planet_id?: string }
 export type LeaderboardKind = 'player' | 'guild' | 'reactor' | 'substation' | 'provider';
 export interface LeaderPlayer { player_id: string; username: string; guild_id: string; alpha_balance_p: string; alpha_value_p: string }
 export interface LeaderGuild { guild_id: string; name: string; onchain_name: string; player_count: number; collateral_p: string; supply_p: string; ratio: Num; member_capacity_p: string; member_load_p: string; shared_connection_capacity_p: string }

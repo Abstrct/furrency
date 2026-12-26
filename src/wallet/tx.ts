@@ -91,7 +91,8 @@ export function humanError(code: number, codespace: string, log: string): string
   if (code === 13) return 'The offering is too small for this keeper';
   if (code === 19) return 'Already spoken (the rite is on the wind)';
   if (/cannot handle new load requirements/i.test(l)) return 'Not enough spare mana for that (or no more may be summoned)';
-  if (/work failure/i.test(l)) return 'The chant was refused (the clock moved) — chanting again';
+  if (/not_open|no_open_job/i.test(l)) return 'Too soon: that work is not open yet';
+  if (/work failure/i.test(l)) return 'The chant was refused: its work fell short';
   if (/insufficient charge|not enough charge|charge \(\d+\) is (less|lower)/i.test(l)) return 'Not enough breath yet — wait a few bells';
   // war's refusals, as a warden would say them
   const need = /required charge of (\d+)/i.exec(l);

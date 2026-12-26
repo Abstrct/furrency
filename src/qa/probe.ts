@@ -5,6 +5,7 @@
 import { empire } from '../game/empire';
 import { txq } from '../wallet/queue';
 import { pow } from '../pow/pow';
+import { bitsOf } from '../pow/work';
 import { live } from '../chain/live';
 import { wallet } from '../wallet/wallet';
 import { grass } from '../grass/grass';
@@ -50,7 +51,7 @@ function state() {
       })),
     } : null,
     deeds: txq.jobs.slice(-8).map((j) => ({ label: j.label, status: j.status, error: j.error || j.waitReason || undefined })),
-    howl: pow.active.map((t) => ({ what: t.label, have: t.best?.zeros ?? 0, need: pow.required(t), status: t.status, waits: t.waits })),
+    howl: pow.active.map((t) => ({ what: t.label, have: t.best ? bitsOf(t.best.score) : 0, need: pow.bitsNow(t), status: t.status, waits: t.waits })),
   };
 }
 

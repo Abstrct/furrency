@@ -168,7 +168,7 @@ export function mountShell(app: HTMLElement, pact: () => void): Shell {
     const eta = howlEtaWord(t);
     const g: GlyphName = t.kind === 'build' ? 'call' : t.kind === 'mine' ? 'dig' : t.kind === 'refine' ? 'forge' : 'snatch';
     const color = t.kind === 'build' ? 'var(--cyan)' : t.kind === 'mine' ? 'var(--orange)' : t.kind === 'refine' ? 'var(--yellow)' : 'var(--pink)';
-    const st = t.waits ? tag(t.waits) : t.status === 'submitting' ? 'SEND' : t.status === 'hashing' ? 'AWOO' : t.error ? tag(t.error) : 'GATHER';
+    const st = t.waits ? t.waits : t.status === 'submitting' ? 'SEND' : t.status === 'hashing' ? 'AWOO' : t.error ? tag(t.error) : 'GATHER';
     return h('div', { class: 'task' },
       glyph(g, 26, color),
       h('div', null, h('div', { class: 'nm' }, t.label.replace(/^HOWL · /, '')), h('div', { class: 'st', style: { color } }, `${st}${eta ? ` · ${eta}` : ''}`)),

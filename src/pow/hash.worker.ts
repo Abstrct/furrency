@@ -1,8 +1,9 @@
-/* One hashing thread. Searches nonces for one prefix at a time and reports its best proof
- * (most leading hex zeros) as soon as it improves, plus a hash count a few times a second. */
-import { bumpNonce, digestHex, makeJob, nonceString, setNonce, tryNonce, type HashJob } from './sha';
+/* One hashing thread. Searches nonces for one challenge at a time and reports each proof that scores
+ * lower than the best so far, plus a hash count a few times a second. */
+import { bumpNonce, digestHex, hashNonce, makeJob, nonceOf, type HashJob } from './sha';
 
-type In = { type: 'start'; taskId: string; prefix: string; start: number; floor: number } | { type: 'stop' };
+/** `below`: only proofs scoring under this (high and low 32 bits) are worth telling. */
+type In = { type: 'start'; taskId: string; challenge: string; hi: number; lo: number; below: [number, number] } | { type: 'stop' };
 
 let job: HashJob | null = null;
 let taskId = '';
@@ -15,23 +16,22 @@ self.onmessage = (e: MessageEvent<In>) => {
   const m = e.data;
   token++;
   if (m.type === 'stop') { job = null; return; }
-  job = makeJob(m.prefix);
+  job = makeJob(m.challenge, m.hi, m.lo);
   taskId = m.taskId;
-  setNonce(job, m.start);
-  void run(token, m.floor);
+  void run(token, m.below[0], m.below[1]);
 };
 
-async function run(my: number, floor: number) {
-  let best = floor;        // only report proofs better than what the engine already holds
+async function run(my: number, hi: number, lo: number) {
   let count = 0;
   let lastReport = performance.now();
   while (my === token && job) {
     const j = job;
     for (let i = 0; i < 40000; i++) {
-      const z = tryNonce(j, out);
-      if (z > best) {
-        best = z;
-        (self as unknown as Worker).postMessage({ type: 'found', taskId, zeros: z, nonce: nonceString(j), hash: digestHex(out) });
+      hashNonce(j, out);
+      const h = out[0] >>> 0;
+      if (h < hi || (h === hi && (out[1] >>> 0) < lo)) {
+        hi = h; lo = out[1] >>> 0;
+        (self as unknown as Worker).postMessage({ type: 'found', taskId, nonce: nonceOf(j).toString(), hash: digestHex(out) });
       }
       bumpNonce(j);
     }

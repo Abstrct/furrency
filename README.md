@@ -61,7 +61,7 @@ SITE_URL=https://furrency.example pnpm build
 | KIN | structs (beasts in STAR / SKY / ROOT / TIDE = space / air / land / water; TOTEMS = planet structs) |
 | SUN LION · KING | command ship |
 | CALL · WAKE · NAP · HIDE · GUARD · LEAP · RELEASE | build · activate · deactivate · stealth · defend · move · trash |
-| DIG · FORGE | mine · refine |
+| DIG · FORGE | mine · refine, one step a day |
 | PROWL · POUNCE · SNATCH | fleet move · attack · raid complete |
 | ROAM | explore a new planet |
 | CLAN · SUN · FEED · PULL | guild · reactor · infuse · defuse |
@@ -95,14 +95,21 @@ Every Guild API data route needs a signed-in clan session (a cookie). The clan l
 
 Without a session, or while the clan's indexer trails the chain by more than 4 blocks, reads fall back to the chain node. The top bar shows the links: **GRASS** and **CLAN**. Set `VITE_GUILD_DATA=off` to stay on the chain node alone.
 
-## The ledger: structsd v0.22.0
+## The ledger: structsd v0.24.0
 
-Furrency speaks the ledger of [structsd v0.22.0](https://github.com/playstructs/structsd/releases/tag/v0.22.0) (`96cea3a`), live on `structstestnet-111` since block 3,353,000. What that release changed for a client, following the [client migration notes](https://structs.ai/develop/client/migration.html):
+Furrency speaks the ledger of [structsd v0.24.0](https://github.com/playstructs/structsd/releases/tag/v0.24.0) (`0cc3a0b`), live on `structstestnet-111` since block 4,796,000. It follows the [client checklist](https://structs.ai/develop/client/migration.html). What v0.23 and v0.24 changed here:
+
+- **Chain-issued proofs.** Every build, raid, dig and forge hashes a 32-byte challenge the chain hands out, plus a 64-bit nonce, against an exact 64-bit limit. Each job is read from its own query, and is known by its challenge: a proof is kept (through a reload too) while the challenge stands, and dropped when it changes. Builds and raids are taken only once 31 bits or fewer are asked for. See `src/pow/work.ts` and `src/pow/pow.ts`.
+- **One step a day.** A mole or badger is woken once a UTC day for a fixed amount of work, then sleeps. Three digs in a row bring up a shard, six forges an alpha, and a missed day starts the run over. The den says which still owes today's step and how long is left. Prowlers overhead hold a finished proof back, but not the howl.
+- **Refusals.** A refused proof goes again only against a reading of its job from a later block, after 1 to 20 blocks.
+- **Old deeds.** A deed queued under an earlier ledger and never sent is let go, not signed under this one.
+- **First withdrawals.** Alpha that reached a vault before the chain knew its owner is withdrawn by naming the owner (`fromOwnerId`).
+- **Depot sales.** A kin sold to a guild's Fleet Depot from another client reads as sold, not lost. Trading there isn't offered here.
+
+Still in force since v0.22.0:
 
 - **Vaults.** A chief's alpha lives in their vault, a module account derived from the player id. Forging pays into it, and the ALPHA meter shows it. Alpha still sitting on the chief's own addresses ("retained") counts too, but it is spent only by gathering the shortfall into the vault in the *same* transaction as the spend (`MsgPlayerSend` legs first). Sends go vault to vault (`MsgVaultSend`), FEED selects the vault by `ownerId`, and PULL takes the vault's stake first, then stake infused from the chief's addresses before the upgrade, all in one transaction. Every read for one spend is pinned to one block height, over the node's RPC (`abci_query`), because the public LCD's CORS rules out its height header. See `src/game/funds.ts` and `src/chain/abci.ts`.
 - **Expiry.** Every transaction is signed to lapse 60 blocks on (`timeout_height`). A transaction the chain has no record of counts as dropped only once that height has passed and its account sequence is unchanged. Before that it stays pending. If the sequence moved, its fate is unknown and it is never sent again. A dropped alpha move is never re-signed behind the chief's back. See `src/wallet/queue.ts`.
-- **Proof of work.** Difficulty is computed in integers (`64 − max{k : rangeᵏ ≤ age⁶³}`), checked against structsd's own test vectors.
-- **Catalogue.** Every build now costs 1 pulse, and the MOLE (extractor) calls with difficulty 10.
 - **Exact values.** Coin amounts are 256-bit integers, never `Number`s, and typed alpha is parsed exactly.
 - **Evidence is kept.** A send whose fate is unknown is never re-sent, pruned or cleared away. It is looked up again every 10 blocks, doubling to 600, and settles if the chain turns it up. A queue record that can't be read is copied aside under `furrency.rites.quarantine.*` and checked before anything writes over it.
 - **The chain's rules win.** Struct-type numbers are refreshed from the chain at boot, over the bundled snapshot. A clan whose `/api/block` snapshot fails the reference client's read check (chain, API contract, protocol, inventory authority, readiness, consistent heights) is passed over for the chain node. Cached rows are kept per chain endpoint and protocol.
@@ -114,7 +121,7 @@ Furrency speaks the ledger of [structsd v0.22.0](https://github.com/playstructs/
 The codec and catalogue are regenerated rather than hand-edited:
 
 ```bash
-pnpm gen:msgs /path/to/structsd v0.22.0            # src/wallet/schema.gen.ts from tx.proto at that ref; --check to verify
+pnpm gen:msgs /path/to/structsd v0.24.0            # src/wallet/schema.gen.ts from tx.proto at that ref; --check to verify
 pnpm gen:types                                     # src/data/structTypes.json numbers from the testnet LCD; --check to verify
 ```
 
