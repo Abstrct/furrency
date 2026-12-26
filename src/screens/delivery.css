@@ -3,6 +3,12 @@
   background: linear-gradient(#4b6ac9, #76e7ff, #fff0bf);
 }
 .delivery .stage { cursor: ns-resize !important; }
+.dl-tip {
+  position:absolute; left:50%; transform:translateX(-50%); bottom:4%; width:max-content; max-width:96%;
+  pointer-events:none; color:var(--paper); background:#1b1039ec; text-align:center;
+  border:2px solid #fff8a6; border-radius:20px; padding:7px 15px; box-shadow:0 3px #231239;
+  font:clamp(16px, min(5.6cqw,4.3cqh),25px)/1.1 var(--boom); letter-spacing:.025em;
+}
 .delivery .stage:focus { box-shadow: none !important; outline: none; }
 .delivery .stage:focus-visible { outline: 3px solid var(--yellow); outline-offset: -3px; }
 .dl-menu {

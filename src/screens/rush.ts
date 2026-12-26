@@ -3,6 +3,7 @@ import { h } from '../core/dom';
 import { glyph } from '../ui/glyphs';
 import { kinIcon } from '../ui/portrait';
 import { audio } from '../core/audio';
+import { playCovered, watchPlayFocus } from '../core/play-focus';
 import { mountStage, type StageCtl, type Scene } from '../art/stage';
 import { Fx } from '../art/fx';
 import { drawKin } from '../art/totem';
@@ -33,12 +34,28 @@ export function rush(ctx: Ctx): Screen {
   const hud = h('div', { class: 'rush-hud', hidden: true },
     h('span', null, 'SCORE', score), h('span', null, 'COMBO', mult), h('span', null, 'TIME', remaining), pause);
   const overlay = h('div', { class: 'rush-menu' });
-  const board = h('div', { class: 'rush-board' }, canvas, hud, overlay);
+  const meter = h('div', { class:'rush-chain', hidden:true }, ...Array.from({length:4},()=>h('i')));
+  const chain = h('span', {class:'rush-chain-label', hidden:true});
+  const board = h('div', { class: 'rush-board' }, canvas, hud, meter, chain, overlay);
   const el = h('div', { class: 'screen rush' }, board);
   let game = new Rush(), fx = new Fx();
   let stage: StageCtl | null = null, best = 0, fox = 2;
-  try { best = Number(localStorage.getItem(KEY)) || 0; } catch { /* memory only */ }
+  try {
+    const n = Number(localStorage.getItem(KEY));
+    if (Number.isSafeInteger(n) && n > 0 && n < 10000) best = n;
+  } catch { /* memory only */ }
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  function comboMeter() {
+    const full = game.multiplier === 4;
+    const bonus = game.streak > 0 && game.streak % 4 === 0;
+    const lit = full ? 4 : game.streak % 4;
+    [...meter.children].forEach((dot,i) => dot.classList.toggle('lit', i < lit));
+    meter.classList.toggle('max',full);
+    chain.hidden = game.streak < 2;
+    chain.textContent = (full ? 'MAX · ' : bonus ? '×' + game.multiplier + ' · ' : '') + game.streak + ' in a row';
+    chain.classList.toggle('max',full);
+    if (bonus && !motion.matches) chain.animate([{scale:'.83'},{scale:'1.12'},{scale:'1'}],300);
+  }
   const scene: Scene = {
     draw(c, w, hh, t, dt) {
       const floor = hh - Math.min(88, hh * .19);
@@ -50,12 +67,13 @@ export function rush(ctx: Ctx): Screen {
         const x = at(game.lane);
         if (hit === 'catch') {
           audio.bell(620 + Math.min(game.streak, 14) * 55, .11, .28);
-          if (wave.gold) audio.coin();
-          if (!motion.matches) fx.sparks(x, floor, 8, '#ffe64f', 190);
+          if (wave.gold || game.streak === 12) audio.coin();
+          if (!motion.matches) fx.sparks(x, floor, game.streak % 4 === 0 ? 20 : 8, '#ffe64f', 190);
         } else if (hit === 'ouch') {
-          audio.thud(); stage?.shake(7, 200);
+          audio.thud(); if (!motion.matches) stage?.shake(7, 200);
         }
-        if (hit !== 'miss') fx.word(pts > 0 ? '+' + pts : 'OW!', x, floor - size, '#fff', radius * 1.3, pts > 0 ? '#5b32ca' : '#db1e53');
+        comboMeter();
+        if (hit !== 'miss' && !motion.matches) fx.word(pts > 0 ? '+' + pts : 'OW!', x, floor - size, '#fff', radius * 1.3, pts > 0 ? '#5b32ca' : '#db1e53');
       });
       if (game.over) { finish(); return; }
       if (score.textContent !== String(game.score)) score.textContent = String(game.score);
@@ -65,7 +83,7 @@ export function rush(ctx: Ctx): Screen {
       if (mult.textContent !== combo) mult.textContent = combo;
       c.fillStyle = '#141233'; c.fillRect(0,0,w,hh);
       for (let i = 0; i < LANES; i++) {
-        c.fillStyle = game.lane === i ? '#45358a' : i % 2 ? '#24214b' : '#1d1943';
+        c.fillStyle = game.lane === i ? ['','#45358a','#5b3da4','#952f80','#835022'][game.multiplier] : i % 2 ? '#24214b' : '#1d1943';
         c.fillRect(i*lane+1, 0, lane-2, hh);
         letter(c, '◆', at(i), hh - 18, 16, game.lane === i ? '#ffdf3d' : '#8981c4', { shadow: 'none' });
       }
@@ -73,19 +91,20 @@ export function rush(ctx: Ctx): Screen {
       for (const v of game.waves) {
         const y = 44 + (floor - 44) * (game.time - v.born) / (v.due - v.born);
         for (const n of v.thorns) {
-          paint(c, shape(spikes(at(n), y, radius*.64, radius*1.12, 8, t), true, 0), '#f4494e', { lw: 3 });
+          paint(c, shape(spikes(at(n), y, radius*.64, radius*1.12, 8, motion.matches ? 0 : t), true, 0), '#f4494e', { lw: 3 });
           letter(c, '×', at(n), y, radius*1.25, '#fff', { shadow: 'none', outline: 2 });
         }
         prize(c, at(v.lane), y, radius * (v.gold ? 1.17 : 1), v.gold);
       }
       fox += (game.lane - fox) * (motion.matches ? 1 : 1 - Math.exp(-dt * 32));
-      drawKin(c, 3, at(fox), floor + size * .64, size, { t, seed: 4 });
+      drawKin(c, 3, at(fox), floor + size * .64, size, { t, seed: 4, still:motion.matches, crown:game.multiplier===4 });
       fx.draw(c, dt);
     },
   };
   function start() {
     if (game.over) { game = new Rush(); fx = new Fx(); fox = 2; }
-    overlay.hidden = true; hud.hidden = false; canvas.hidden = false;
+    overlay.hidden = true; hud.hidden = meter.hidden = canvas.hidden = false;
+    comboMeter();
     stage = mountStage(canvas, scene, 'rush');
     pause.focus({ preventScroll: true });
     audio.pop();
@@ -105,28 +124,28 @@ export function rush(ctx: Ctx): Screen {
     menu(record ? 'record' : 'done');
   }
   function menu(mode: 'start' | 'pause' | 'done' | 'record') {
-    overlay.hidden = false; hud.hidden = true; canvas.hidden = true;
+    overlay.hidden = false; hud.hidden = meter.hidden = chain.hidden = canvas.hidden = true;
     const done = mode === 'done' || mode === 'record';
     const go = h('button', { type: 'button', class: 'cbtn yellow big', onclick: start }, glyph('play', 23), done ? 'PLAY AGAIN' : mode === 'pause' ? 'RESUME' : 'START');
     overlay.replaceChildren(h('section', null,
       h('div', { class: 'rush-kicker' }, glyph('arcade', 24), 'SOLO ARCADE'),
-      kinIcon(3, 126), h('h1', null, mode === 'record' ? 'NEW BEST!' : done ? 'TIME’S UP!' : mode === 'pause' ? 'PAUSED' : 'SHARD RUSH'),
+      kinIcon(3, 126, { crown:game.perfect }), h('h1', null, game.perfect ? 'PERFECT RUN!' : mode === 'record' ? 'NEW BEST!' : done ? 'TIME’S UP!' : mode === 'pause' ? 'PAUSED' : 'SHARD RUSH'),
       done ? h('p', { role: 'status' }, h('b', null, game.score + ' POINTS'), ' · ' + game.caught + ' caught · ' + game.longest + ' in a row')
         : h('p', null, 'Catch gems with Comet Fox for 30 seconds. Dodge the red thorns. Every four catches in a row boosts your combo.'),
       done ? null : h('p', { class: 'rush-in' }, 'Tap a lane, drag or use ← →'),
       go, h('small', null, 'Best ' + best + ' · Arcade points stay on this device.'),
       h('a', { href: '#/arcade' }, glyph('back', 17), 'Arcade')));
-    if (mode !== 'start') go.focus({ preventScroll: true });
+    if (mode !== 'start' && !playCovered()) go.focus({ preventScroll: true });
   }
   function steer(e: PointerEvent) {
-    if (!stage) return;
+    if (!stage || !e.isPrimary) return;
     const r = canvas.getBoundingClientRect();
     game.steer(Math.floor((e.clientX - r.left) * LANES / r.width));
   }
   canvas.onpointerdown = steer;
   canvas.onpointermove = (e) => { if (e.buttons) steer(e); };
   function keys(e: KeyboardEvent) {
-    if (document.querySelector('.veil')) return;
+    if (e.defaultPrevented || playCovered() || e.metaKey || e.ctrlKey || e.altKey || (e.repeat && e.key==='Escape')) return;
     if (e.key === 'Escape' && !stage) { ctx.go('#/arcade'); return; }
     if (!stage) return;
     if (e.key === 'Escape' || e.key === 'p') freeze();
@@ -135,17 +154,11 @@ export function rush(ctx: Ctx): Screen {
     }
   }
   // Pause even when the browser throttles the game before the next frame.
-  function hidden() { if (document.hidden) freeze(); }
-  const cover = new MutationObserver(() => { if (document.querySelector('.veil')) freeze(); });
-  cover.observe(document.body, { childList: true });
-  document.addEventListener('visibilitychange', hidden);
-  window.addEventListener('blur', freeze);
+  const stopWatching = watchPlayFocus(freeze);
   document.addEventListener('keydown', keys);
   menu('start');
   return { el, title: 'SHARD RUSH', leave() {
-    stage?.dispose(); cover.disconnect();
-    document.removeEventListener('visibilitychange', hidden);
+    stage?.dispose(); stopWatching();
     document.removeEventListener('keydown', keys);
-    window.removeEventListener('blur', freeze);
   } };
 }

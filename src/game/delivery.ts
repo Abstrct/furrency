@@ -59,6 +59,20 @@ export class Delivery {
   get over() { return this.time >= FLIGHT; }
   get multiplier() { return Math.min(4, 1 + Math.floor(this.streak / 3)); }
   aim(y: number) { if (Number.isFinite(y)) this.target = clamp(y); }
+  /** The introductory hoops forgive the few pixels covered by a fingertip.
+   * Only exact aim inputs are adjusted. Actual height still determines points. */
+  steer(y: number) {
+    const stop = this.route[this.next];
+    this.aim(stop && this.next < 3 && Math.abs(stop.y - y) < HOOP * .5 ? stop.y : y);
+  }
+  get guidance() {
+    const stop = this.route[this.next];
+    if (!stop || this.next >= 3) return '';
+    const gap = stop.y - this.y;
+    if (Math.abs(gap) < bullseye) return this.next ? 'Centered! Hold here' : 'Hold here for your first drop';
+    if (Math.abs(gap) < HOOP) return 'In the hoop! Aim for the middle';
+    return gap < 0 ? '↑  Tap higher to fly up' : '↓  Tap lower to dive';
+  }
   tick(dt: number, direction = 0, onStop?: (stop: Stop) => void) {
     if (!Number.isFinite(dt) || dt <= 0 || this.over) return;
     const end = Math.min(FLIGHT, this.time + dt);

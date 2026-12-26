@@ -22,6 +22,7 @@ const a = run(60, true), b = run(24, true);
 ok(a.hits === a.round.caught && a.hits > 35 && a.round.multiplier === 4, 'all prizes catchable, multiplier capped');
 ok(a.hits === b.hits && a.round.score === b.round.score, 'same score and waves at different frame rates');
 const c = run(30, false);
+ok(a.round.perfect && b.round.perfect && !c.round.perfect, 'a perfect badge requires every wave at any frame rate');
 ok(c.round.caught < 4 && c.round.streak === 0 && c.round.score === 0, 'thorns break combo and cannot drive score below zero');
 
 const streak = new Rush(() => .32);
@@ -35,6 +36,7 @@ for (let i = 0; i < 4; i++) take(streak.waves[0].lane);
 ok(streak.score === 40 && streak.multiplier === 2, 'four catches boost the next prize');
 for (let i = 0; i < 3; i++) take(streak.waves[0].lane);
 ok(streak.score === 180 && outcomes[6] === 'catch 100', 'seventh prize is gold and uses the active multiplier');
+ok(!streak.perfect, 'perfect play is only awarded at the finish');
 const wave = streak.waves[0];
 take([0, 1, 2, 3, 4].find((i) => i !== wave.lane && !wave.thorns.includes(i))!);
 ok(streak.multiplier === 1 && streak.longest === 7 && outcomes[7] === 'miss 0', 'missing breaks the streak and keeps the record');

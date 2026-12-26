@@ -19,9 +19,11 @@ export class Rush {
   constructor(private random = Math.random) {}
 
   get over() { return this.time >= DURATION; }
+  get perfect() { return this.over && this.count > 0 && this.caught === this.count; }
   get multiplier() { return Math.min(4, 1 + Math.floor(this.streak / 4)); }
 
   steer(lane: number) {
+    if (!Number.isFinite(lane)) return;
     this.lane = Math.min(LANES - 1, Math.max(0, Math.round(lane)));
   }
 
@@ -42,6 +44,7 @@ export class Rush {
   }
 
   tick(dt: number, onHit: (result: Result, points: number, wave: Wave) => void) {
+    if (!Number.isFinite(dt) || dt < 0 || this.over) return;
     this.time = Math.min(DURATION, this.time + dt);
     while (this.next <= this.time) this.spawn();
     while (this.waves.length && this.waves[0].due <= this.time) {

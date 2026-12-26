@@ -436,11 +436,14 @@ body[data-route=prowl] .deeds { bottom:auto; top:64px; }
 }
 
 .more-menu .more-glow { display:none; }
-@media(max-width:359px) {
+@media(max-width:359px), (max-height:355px) and (orientation:landscape) {
   .rail a[href='#/glow'] { display:none; }
   .more-menu .more-glow { display:flex; }
 }
-@media(min-width:901px) and (max-height:720px) {
+@media (max-height:398px) and (orientation:landscape) {
+  .rail a[href='#/glyphs'], .rail-spacer { display:none; }
+}
+@media(min-width:901px) and (min-height:481px) and (max-height:720px) {
   .rail { gap:4px; }
   .rail a { padding:3px 0; }
   .rail a svg { width:25px; height:25px; }

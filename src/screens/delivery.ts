@@ -3,6 +3,7 @@ import './delivery.css';
 import type { Ctx, Screen } from './types';
 import { h } from '../core/dom';
 import { audio } from '../core/audio';
+import { playCovered, watchPlayFocus } from '../core/play-focus';
 import { glyph } from '../ui/glyphs';
 import { drawChief } from '../art/chief';
 import { defaultChief, asSpecies } from '../game/chief';
@@ -177,7 +178,8 @@ export function delivery(ctx: Ctx): Screen {
   const hud = h('div', { class: 'dl-hud', hidden: true },
     ...[['Score', score], ['Mail', mail], ['Combo', combo], ['Time', time]].map(([label, value]) => h('span', null, label, value)), pause);
   const menu = h('div', { class: 'dl-menu' });
-  const el = h('div', { class: 'screen delivery' }, canvas, hud, menu);
+  const tip = h('div', { class:'dl-tip', role:'status', hidden:true });
+  const el = h('div', { class: 'screen delivery' }, canvas, hud, tip, menu);
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   const cache = new Map<string, HTMLCanvasElement>(), sprite = pilot();
   const keys = new Set<string>();
@@ -213,12 +215,24 @@ export function delivery(ctx: Ctx): Screen {
       if (game.over) { newBest = recordDelivery(game.score); enterMenu('result'); return; }
       value(score, String(game.score)); value(mail, String(game.delivered)); value(combo, '×' + game.multiplier);
       value(time, String(Math.ceil(FLIGHT - game.time)));
+      const guide = game.guidance;
+      value(tip, guide);
+      if (tip.hidden === !!guide) tip.hidden = !guide;
       const now = game.time, travel = w * .297, x = .235 * w, height = h * .515;
       const py = (v: number) => h * .217 + height * v;
       const y = py(game.y), unit = Math.min(w * .00124, h * .00146, 1.5);
       sky(c, cache, w, h, reduced ? 0 : now, now / FLIGHT);
       const active = game.route[game.next];
       if (active) {
+        if (guide) {
+          const line = py(active.y), span = height * HOOP;
+          c.save();
+          c.fillStyle = '#fff29f38';
+          c.fillRect(0,line-span,w,2*span);
+          c.lineWidth = 2; c.strokeStyle = '#39143e99'; c.setLineDash([10,7]);
+          c.beginPath(); c.moveTo(0,line); c.lineTo(w,line); c.stroke();
+          c.restore();
+        }
         c.save(); c.setLineDash([6, 10]); c.strokeStyle = '#1d14537a';
         c.lineWidth = 2; c.beginPath(); c.moveTo(x, y); c.lineTo(x + (active.due - now) * travel, py(active.y)); c.stroke(); c.restore();
       }
@@ -264,7 +278,7 @@ export function delivery(ctx: Ctx): Screen {
   function enterMenu(state: Mode) {
     mode = state; keys.clear(); lastW = 0; wake = 0;
     const done = state === 'result', ready = state === 'ready';
-    hud.hidden = true; menu.hidden = false;
+    tip.hidden = hud.hidden = true; menu.hidden = false;
     const go = h('button', { type: 'button', class: 'cbtn yellow big', onclick: begin }, glyph('play', 25),
       done ? 'FLY AGAIN' : ready ? 'TAKE OFF' : 'RESUME');
     const label = ready ? 'Extremely Legal' : done ? (newBest ? 'New best!' : 'Route complete!') : 'Paused';
@@ -278,17 +292,18 @@ export function delivery(ctx: Ctx): Screen {
           : h('p', null, 'Fly through mail hoops to drop parcels. Aim for the center and dodge storm clouds.'),
         h('small', null, done ? 'Arcade points stay on this device.' : 'Tap or drag to steer  ·  ↑ ↓ or W S'),
         go)));
-    if (!ready) go.focus({ preventScroll: true });
+    if (!ready && !playCovered()) go.focus({ preventScroll: true });
   }
   function steer(e: PointerEvent) {
-    if (mode !== 'flight' || !e.isPrimary) return;
+    if (mode !== 'flight' || !e.isPrimary || (e.type === 'pointerdown' && playCovered())) return;
     const r = canvas.getBoundingClientRect();
-    game.aim(((e.clientY - r.top) / r.height - .217) / .515);
+    if (e.type === 'pointerdown') canvas.setPointerCapture(e.pointerId);
+    game.steer(((e.clientY - r.top) / r.height - .217) / .515);
   }
   canvas.onpointerdown = steer;
   canvas.onpointermove = e => { if (e.buttons) steer(e); };
   function keyboard(e: KeyboardEvent) {
-    if (document.querySelector('.veil,dialog[open]') || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.defaultPrevented || playCovered() || e.metaKey || e.ctrlKey || e.altKey) return;
     const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
     if (e.type === 'keyup') { keys.delete(key); return; }
     if (mode !== 'flight') {
@@ -304,20 +319,14 @@ export function delivery(ctx: Ctx): Screen {
     if (!keys.has(key)) game.aim(game.y + (key === 'ArrowUp' || key === 'w' ? -.055 : .055));
     keys.add(key);
   }
-  const hidden = () => { if (document.hidden) freeze(); };
-  const cover = new MutationObserver(() => { if (document.querySelector('.veil,dialog[open]')) freeze(); });
-  cover.observe(document.body, { childList: true });
-  document.addEventListener('visibilitychange', hidden);
+  const stopWatching = watchPlayFocus(freeze);
   document.addEventListener('keydown', keyboard); document.addEventListener('keyup', keyboard);
-  window.addEventListener('blur', freeze);
   enterMenu('ready');
   return {
     el, title: 'EXTREMELY LEGAL DELIVERY SERVICE', enter() { stage = mountStage(canvas, scene, 'delivery'); },
     leave() {
-      stage?.dispose(); cover.disconnect();
-      document.removeEventListener('visibilitychange', hidden);
+      stage?.dispose(); stopWatching();
       document.removeEventListener('keydown', keyboard); document.removeEventListener('keyup', keyboard);
-      window.removeEventListener('blur', freeze);
     },
   };
 }

@@ -19,6 +19,9 @@ export function practice(_ctx: Ctx): Screen {
   const stack: Turn[] = [];
   const best = capers.map(() => 0);
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  // Keep only the portraits from the current turn. The shared portrait loop
+  // can release detached canvases and a changed pose gets a fresh painting.
+  let portraits = new Map<string,HTMLCanvasElement>();
   let turn = fresh(0);
   let timer = 0;
 
@@ -62,6 +65,13 @@ export function practice(_ctx: Ctx): Screen {
 
   function paint() { keepFocus(stage, fill); }
   function fill() {
+    const visible = new Map<string,HTMLCanvasElement>();
+    function face(id: string, type: number, size: number, pose: Parameters<typeof kinIcon>[2]) {
+      const key = JSON.stringify([id,type,size,pose,reduced.matches]);
+      const icon = portraits.get(key) ?? kinIcon(type,size,pose);
+      visible.set(key,icon);
+      return icon;
+    }
     const { board: b, striker, mark } = turn;
     const chapter = b.chapter, story = capers[chapter], state = phase(b);
     const f = preview(b, striker, mark);
@@ -89,7 +99,7 @@ export function practice(_ctx: Ctx): Screen {
             audio.click(); paint();
             status.textContent = stage.querySelector('.drill-tip')!.textContent!;
           },
-        }, kinIcon(u.typeId, 58, { still: true, crown: i === 0, enemy: !ours }),
+        }, face(u.id, u.typeId, 58, { still: true, crown: i === 0, enemy: !ours }),
         h('span', null, h('strong', null, beastName(u.typeId)),
           h('small', null, !u.health ? 'OUT' : (ours ? inRealm(u.ambit) : i ? 'GUARD' : 'KING') + ' · ' + u.health + ' HP')))));
     }
@@ -100,7 +110,8 @@ export function practice(_ctx: Ctx): Screen {
       return h('div', { class: 'drill-fighter' + (!u.health ? ' down' : '') },
         h('div', { class: 'drill-hearts', 'aria-label': u.health + ' of ' + max + ' health' },
           ...Array.from({length: max}, (_, i) => h('i', { class: i >= u.health ? 'gone' : i >= u.health - dmg ? 'risk' : '' }, '♥'))),
-        kinIcon(u.typeId, 284, { enemy, crown: u.typeId === 1, asleep: !u.health, wide: true }),
+        face('ring-'+u.id, u.typeId, Math.min(284,Math.ceil(window.innerWidth*.46)),
+          { enemy, crown: u.typeId === 1, asleep: !u.health, wide: true }),
         h('strong', null, enemy && f?.guard ? 'GUARD BLOCKS' : beastName(u.typeId)));
     };
     const headline = fighting ? 'VS' : open ? 'K.O.!' : won ? 'WIN!' : 'OUCH!';
@@ -129,6 +140,7 @@ export function practice(_ctx: Ctx): Screen {
             glyph(open ? 'howl' : fighting ? 'pounce' : 'go', 23), cta))),
       h('footer', null, h('span', null, '★ WIN'), h('span', null, '★ UNHURT'), h('span', null, '★ PULSE ', b.pulse, ' / ', story.par),
         h('button', { type: 'button', onclick: () => start(chapter) }, 'RESTART')));
+    portraits = visible;
   }
   paint();
   return { el, title: 'PRACTICE', leave() { clearTimeout(timer); } };

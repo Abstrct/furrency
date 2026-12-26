@@ -23,6 +23,8 @@ export function saveFlowerBest(score: number) {
 export class FlowerShop {
   readonly garden: number[] = [];
   readonly order: number[] = [];
+  /** One pressed flower from each of the six story orders. */
+  readonly keepsakes: number[] = [];
   cursor = 0;
   served = 0;
   score = 0;
@@ -108,6 +110,7 @@ export class FlowerShop {
       this.perfect++;
       this.combo = Math.min(5, this.combo + 1);
     }
+    if (this.keepsakes.length < COZY_ORDERS) this.keepsakes.push(bloom);
     this.served++;
     if (this.mode === 'cozy' && this.served >= COZY_ORDERS) this.phase = 'closed';
     else this.nextOrder();

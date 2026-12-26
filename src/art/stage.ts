@@ -27,8 +27,20 @@ const STEPS = [2, 1.75, 1.5, 1.25, 1, 0.85, 0.7];
 const QKEY = 'furrency.stage.scale.v3';
 const deviceMax = () => Math.min(2, typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1);
 // localStorage 'furrency.stage.pin' = '2' (or 1, 1.5…) holds every place there with no governor: for testing
-const PIN = (() => { try { const v = Number(localStorage.getItem('furrency.stage.pin')); return v > 0 ? v : 0; } catch { return 0; } })();
-const saved: Record<string, number> = (() => { try { return JSON.parse(localStorage.getItem(QKEY) || '{}') || {}; } catch { return {}; } })();
+const PIN = (() => { try { const v = Number(localStorage.getItem('furrency.stage.pin')); return v >= .5 && v <= 4 ? v : 0; } catch { return 0; } })();
+const saved: Record<string, number> = (() => {
+  try {
+    const raw = JSON.parse(localStorage.getItem(QKEY) || '{}');
+    if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+      const scales: Record<string, number> = {};
+      for (const [key,value] of Object.entries(raw)) {
+        if (typeof value === 'number' && value >= .7 && value <= 2) scales[key] = value;
+      }
+      return scales;
+    }
+  } catch { /* Ignore malformed or unavailable settings. */ }
+  return {};
+})();
 
 interface Quality { scale: number; tooSlow: number; floor: number; trial: { from: number; avg: number; dropped: number } | null; sum: number; n: number; slow: number; since: number; good: number; listeners: Set<() => void> }
 const places = new Map<string, Quality>();

@@ -33,6 +33,7 @@ for (const roll of [() => 0, () => .99999, (() => { let seed = 769; return () =>
 const cozy = new FlowerShop('cozy', 0, () => .3);
 for (let i = 1; i < 100; i++) cozy.pick(cozy.garden.indexOf(cozy.order[cozy.cursor]), i * SHIFT_MS);
 ok(cozy.phase === 'closed' && cozy.served === COZY_ORDERS && cozy.remaining === SHIFT_MS, 'Cozy Shift finishes all six stories without a timer');
+ok(cozy.keepsakes.length === COZY_ORDERS && cozy.keepsakes.at(-1) === cozy.order.at(-1), 'the gift keeps the actual last stem from each story');
 Object.defineProperty(globalThis, 'localStorage', { get() { throw new Error('private browsing'); }, configurable: true });
 ok(!saveFlowerBest(NaN) && saveFlowerBest(500) && !saveFlowerBest(40) && flowerBest() === 500, 'best score is monotonic even without storage');
 done('flowers');

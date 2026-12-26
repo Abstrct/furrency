@@ -7,7 +7,7 @@
  *   fps          frames the page managed (rAF callbacks per second)
  *   ms/frame     main-thread time per frame (Chrome's TaskDuration), and how much was script / layout / style
  *   dom/s        DOM mutations per second (childList + attributes + text), and nodes added per second
- *   canvas+/s    canvases created per second (portraits redrawn from scratch)
+ *   canvas+/s    new canvases added per second, excluding reattached portraits
  *   layouts/s    forced layouts and style recalcs per second
  * --play starts the local games for a short active sample (use --secs 4).
  * --join makes a fresh chief first (devnet only: the app must point at a local chain).
@@ -24,6 +24,7 @@ const CPU = Number(opt('--cpu', 1));
 const DPR = Number(opt('--dpr', 1));
 const PLAY = args.includes('--play');
 const games = {
+  '#/practice': ['.drill-act', '.drill-act', 755],
   '#/nook': ['[aria-label="Play catch"]', '.nk-catch', 780],
   '#/arcade/mole': ['.ac-start', '.ac-controls button:nth-child(2)', 650],
   '#/arcade/lunch': ['.ac-start', '.ac-controls button', 945],
@@ -79,6 +80,8 @@ for (const r of ROUTES) {
   }
   await p.eval(`(() => {
     window.__perf = { frames: 0, mut: 0, added: 0, canv: 0, top: {} };
+    const painted = new WeakSet(document.querySelectorAll('canvas'));
+    const canvas = el => { if (!painted.has(el)) { window.__perf.canv++; painted.add(el); } };
     const f = () => { window.__perf.frames++; window.__perf.raf = requestAnimationFrame(f); }; window.__perf.raf = requestAnimationFrame(f);
     window.__perf.mo = new MutationObserver((ms) => {
       for (const m of ms) {
@@ -86,7 +89,7 @@ for (const r of ROUTES) {
         const at = m.target.nodeType === 1 ? m.target : m.target.parentElement;
         const key = at ? (at.id ? '#' + at.id : (at.className && typeof at.className === 'string' ? '.' + at.className.trim().split(/\\s+/)[0] : at.tagName.toLowerCase())) : '?';
         window.__perf.top[key] = (window.__perf.top[key] || 0) + 1;
-        for (const n of m.addedNodes) { window.__perf.added++; if (n.nodeName === 'CANVAS') window.__perf.canv++; if (n.querySelectorAll) window.__perf.canv += n.querySelectorAll('canvas').length; }
+        for (const n of m.addedNodes) { window.__perf.added++; if (n.nodeName === 'CANVAS') canvas(n); else n.querySelectorAll?.('canvas').forEach(canvas); }
       }
     });
     window.__perf.mo.observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });

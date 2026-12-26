@@ -1,6 +1,18 @@
 import { ok, done } from './check';
 import { Delivery, deliveryBest, FLIGHT, HOOP, recordDelivery, STORM } from '../src/game/delivery';
 
+const lesson = new Delivery(() => .7);
+lesson.steer(.56);
+ok(lesson.target === .5 && lesson.guidance.includes('first drop'), 'a thumb can obscure the center line on takeoff');
+lesson.tick(2);
+ok(lesson.guidance.includes('lower'), 'next hoop teaches diving');
+lesson.steer(lesson.route[1].y-.06);
+lesson.tick(lesson.route[1].due-lesson.time);
+ok(lesson.perfect === 2 && lesson.guidance.includes('higher'), 'second center and climb');
+lesson.tick(lesson.route[2].due-lesson.time);
+lesson.steer(.56);
+ok(lesson.target === .56 && !lesson.guidance, 'the guide steps aside after three deliveries');
+
 function allMail(step: number) {
   const run = new Delivery(() => .8);
   let stopped = 0;

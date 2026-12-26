@@ -39,7 +39,7 @@
 .drill-fighter { display:flex; flex-direction:column; align-items:center; min-width:0; justify-content:space-between; padding:3px 0 8px; }
 .drill-fighter canvas {
   height:auto !important; width:auto !important; max-width:92%; max-height:calc(100cqh - 66px); min-height:0; object-fit:contain;
-  filter:drop-shadow(0 5px #100b384d); transform-origin:bottom center;
+  filter:drop-shadow(0 5px #100b384d); transform-origin:bottom center; will-change:transform;
 }
 .drill-fighter.down canvas { transform:rotate(18deg); filter:grayscale(.8); opacity:.6; }
 .drill-fighter strong {
@@ -52,7 +52,7 @@
 .drill-hearts .risk { color:var(--yellow); }
 .drill-hearts .gone { color:#53274f; }
 .drill-vs {
-  position:absolute; inset:0; display:grid; place-items:center; pointer-events:none; color:var(--yellow);
+  position:absolute; inset:0; width:max-content; height:max-content; margin:auto; will-change:transform; pointer-events:none; color:var(--yellow);
   font:clamp(32px,8cqw,86px)/1 Comic,var(--boom); transform:rotate(-10deg); z-index:2;
   -webkit-text-stroke:.12em var(--ink); paint-order:stroke fill; text-shadow:.06em .08em var(--ink);
 }
@@ -89,9 +89,10 @@
   .drill-impact .drill-vs { animation:drill-word .4s ease-out; }
 }
 @keyframes drill-strike { 40% { transform:translateX(52%) rotate(13deg); } }
-@keyframes drill-stagger { 35% { transform:translateX(20%) rotate(14deg); filter:brightness(1.8); } }
+@keyframes drill-stagger { 35% { transform:translateX(20%) rotate(14deg); } }
 @keyframes drill-word { 0% { scale:.3; } 40% { scale:1.25; } }
 @container drill (max-width:720px) {
+  .drill-fighter canvas { filter:none; }
   .drill-stage { gap:9px; padding:7px 9px; }
   .drill-top span b { display:none; }
   .drill-top nav button { width:40px; }

@@ -34,9 +34,9 @@ const chapters: Chapter[] = [
     [2, 'pull', 'PULL WITH CARE', 'You can pull Alpha back from a sun. Your Glow drops right away, but the Alpha takes time to return.'],
   ] },
   { id: 'nook', name: 'NOOK', icon: 'nook', link: ['#/nook', 'MY NOOK'], steps: [
-    [8, 'shirt', 'MAKE YOUR CHIEF', 'Choose a species, colors, ears and outfit in My Chief. Make stickers with your new look. Your Chief can play here without a Paw.'],
-    [3, 'fur', 'MAKE A FRIEND', 'Bring a pal to your Nook, pet them and play five tosses. Your first game becomes a comic. Open a new festival gift every month.'],
-    [5, 'letter', 'SEND A POSTCARD', 'Pick a greeting in Post and share your room link. Visitors can play catch and send a picture back. All of this stays separate from live raids.'],
+    [8, 'shirt', 'MAKE YOUR CHIEF', 'Pick your favorite ears or tail. Lock the parts you love and roll the dice for the rest. Try your look in Sticker Studio.'],
+    [3, 'ribbon', 'MAKE A FRIEND', 'Help each pal with a little favor to earn a ribbon and a comic. Five tosses of yarn make a story too. Any score counts!'],
+    [5, 'letter', 'SEND A POSTCARD', 'Choose a greeting in Post. Add a cave run if you like. Preview the postcard and copy the link. Anyone with it can visit your room snapshot.'],
   ] },
 ];
 
@@ -177,6 +177,9 @@ export function glyphs(ctx: Ctx): Screen {
       ? h('a', { class: 'fg-action', href: link[0] }, link[1], glyph('go', 18))
       : h('button', { type: 'button', class: 'fg-action', onclick: () => ctx.pact() }, 'JOIN', glyph('paw', 20)),
     h('a', { class: 'fg-link', href: '#/kin' }, glyph('kin', 20), 'MEET THE KIN'));
+    if (ch.id === 'start' || ch.id === 'prowl') {
+      actions.append(h('a',{ class:'fg-link', href:'#/practice' },glyph('prowl',20),'PRACTICE RAID'));
+    }
   }
   for (const ch of chapters) {
     tabs.append(h('button', { type: 'button', onclick: () => { choose(ch); audio.click(); } }, glyph(ch.icon, 19), ch.name));

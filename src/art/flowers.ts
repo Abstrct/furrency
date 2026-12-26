@@ -59,7 +59,8 @@ export function pot() {
 }
 
 /** The little shopkeeper is tucked into a real, layered paper bouquet. */
-export function florist() {
+export function florist(blooms = [3,0,1,2,4], sky = false) {
+  const bow = sky ? '#45e4ff' : '#fa5385';
   return h('div', { class: 'fl-florist', 'aria-hidden': 'true' },
     h('div', { class: 'fl-sunburst' }),
     kinIcon(8, 476, { seedFrom: 'florist' }),
@@ -67,11 +68,12 @@ export function florist() {
       <path fill="#ffdda6" d="M53 30L129 130H191L276 23L172 67Z"/>
       <path fill="#ffb26f" d="M52 30L192 128L164 130L97 111Z"/>
       <path fill="#fdf0cc" d="M280 29L152 118L187 130L260 78Z"/>
-      <path fill="#fa5385" d="M165 109Q112 76 124 127Q129 147 164 118Q202 149 207 120Q209 87 165 109Z"/>
+      <path fill="${bow}" d="M165 109Q112 76 124 127Q129 147 164 118Q202 149 207 120Q209 87 165 109Z"/>
       <path fill="#ffbf2d" d="M155 105H178V124H155Z"/>
-      <path fill="#ff5386" d="M156 120L134 138H151L154 152L167 124L179 152L185 139L203 143L178 120Z"/>
+      <path fill="${bow}" d="M156 120L134 138H151L154 152L167 124L179 152L185 139L203 143L178 120Z"/>
     </svg>`),
-    ...[3, 0, 1, 2, 4].map((type, i) => h('span', { style: {
-      left: (i * 18 + 1) + '%', bottom: [19, 14, 12, 14, 19][i] + '%', transform: 'rotate(' + (i - 2) * 18 + 'deg)',
+    ...blooms.map((type, i) => h('span', { style: {
+      left: (i * 72 / (blooms.length - 1) + 1) + '%', bottom: (13 + Math.abs(i-(blooms.length-1)/2) ** 2 * 1.65) + '%',
+      transform: 'rotate(' + (i-(blooms.length-1)/2) * 15 + 'deg)', '--delay': i*75+'ms',
     } }, flowerArt(type))));
 }

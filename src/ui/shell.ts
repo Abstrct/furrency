@@ -60,7 +60,6 @@ export function mountShell(app: HTMLElement, pact: () => void): Shell {
   const moreBtn = h('button', { type: 'button', class: 'rail-more', 'aria-label': 'More', 'aria-expanded': 'false', onclick: (e: Event) => { e.stopPropagation(); setMore(!!moreMenu.hidden); } }, glyph('more', 30, 'currentColor', 4), 'MORE');
   const setMore = (open: boolean) => { moreMenu.hidden = !open; moreBtn.setAttribute('aria-expanded', String(open)); if (open) { mobileSound.refresh(); (moreMenu.querySelector('a') as HTMLElement | null)?.focus(); } else sound.refresh(); };
   document.addEventListener('click', (e) => { if (!moreMenu.hidden && !moreMenu.contains(e.target as Node)) setMore(false); });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !moreMenu.hidden) { setMore(false); moreBtn.focus(); } });
   moreMenu.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('a')) setMore(false); });
   rail.append(h('div', { class: 'rail-spacer' }), moreBtn);
   const slot = h('div', { class: 'screen-slot' });
@@ -152,7 +151,16 @@ export function mountShell(app: HTMLElement, pact: () => void): Shell {
   /* ── the Howl drawer ── */
   let howlOpen = false;
   function toggleHowl(open?: boolean) { howlOpen = open ?? !howlOpen; howl.hidden = !howlOpen; if (howlOpen) paintHowl(); }
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && howlOpen && !document.querySelector('.veil')) toggleHowl(false); });
+  // A single Escape belongs to the uppermost drawer. Letting it reach the
+  // game as well would immediately leave a paused run or a selected rival.
+  window.addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || e.defaultPrevented || (moreMenu.hidden && !howlOpen) ||
+        document.querySelector('.veil, dialog[open]')) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (!moreMenu.hidden) { setMore(false); moreBtn.focus({preventScroll:true}); }
+    else toggleHowl(false);
+  }, true);
   function paintHowl() { if (howlOpen) stable(howl, fillHowl); }
   function fillHowl(howl: HTMLElement) {
     clear(howl);

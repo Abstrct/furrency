@@ -1,6 +1,7 @@
 import type { Ctx, Screen } from './types';
 import { h } from '../core/dom';
 import { audio } from '../core/audio';
+import { playCovered, watchPlayFocus } from '../core/play-focus';
 import { kinIcon } from '../ui/portrait';
 import { glyph } from '../ui/glyphs';
 import { beastName } from '../lore';
@@ -50,13 +51,14 @@ export function flowers(_ctx: Ctx): Screen {
     return h('button', { type: 'button', class: 'cbtn ' + color, onclick: fn }, text);
   }
 
-  function sign(kind: 'welcome' | 'pause' | 'end', best = false) {
+  function sign(kind: 'welcome' | 'pause' | 'gift' | 'end', best = false, sky = false) {
     clearInterval(timer);
     pauseBtn.hidden = true;
     content.className = 'fl-content fl-lobby';
     record.textContent = 'RUSH BEST  ' + flowerBest();
     const panel = h('section', { class: 'fl-menu' });
     const buttons = h('div', { class: 'fl-buttons' });
+    let portrait = boar;
     if (kind === 'welcome') {
       panel.append(h('small', null, 'BOULDER BOAR’S FLOWER SHOP'),
         h('h1', null, 'BOAR’S ', h('br'), 'BOUQUET'),
@@ -64,23 +66,46 @@ export function flowers(_ctx: Ctx): Screen {
         h('div', { class: 'fl-example', 'aria-hidden': 'true' }, flowerArt(0), glyph('go', 22), flowerArt(1), glyph('go', 22), flowerArt(2)),
         h('p', { class: 'fl-help' }, 'Match the order from left to right. Pick pots ', matchMedia('(pointer: fine)').matches ? 'by click or keys 1–9.' : 'with a tap.', ' Perfect orders boost your combo.'));
       buttons.append(action('RUSH · 60s', () => start('rush')), action('COZY · NO TIMER', () => start('cozy'), 'cyan'));
+    } else if (kind === 'gift' && game) {
+      portrait = h('div', { class:'fl-family', 'aria-label':'Six friends waiting with bouquets' },
+        ...guests.slice(0,COZY_ORDERS).map(([id], i) => h('div', null,
+          kinIcon(id,154,{crown:id===1,still:true}), flowerArt(game!.keepsakes[i]))));
+      panel.append(h('small', null, 'SIX SECRET ADMIRERS'),
+        h('h1', null, 'FOR BOAR!'),
+        h('p', null, '“Quick! Tie a ribbon and give him our flowers before he spots us.”'));
+      function give(sky: boolean) {
+        audio.coin();
+        sign('end',false,sky);
+      }
+      buttons.append(action('ROSE BOW',()=>give(false),'pink'),action('SKY BOW',()=>give(true),'cyan'));
     } else if (game) {
       const g = game;
       const active = kind === 'pause';
+      const delivered = !active && g.mode === 'cozy' && g.served === COZY_ORDERS;
+      if (delivered) {
+        portrait = florist(g.keepsakes, sky);
+        portrait.classList.add('fl-present');
+        content.classList.add('fl-thanks');
+        portrait.removeAttribute('aria-hidden');
+        portrait.setAttribute('role','img');
+        portrait.setAttribute('aria-label', 'Boar holding your ' + (sky ? 'sky' : 'rose') + ' bow and six flowers. ' +
+          g.keepsakes.map(b => BLOOMS[b]).join(', '));
+      }
       panel.append(h('small', null, active ? 'TAKE YOUR TIME' : best ? 'NEW RUSH BEST!' : 'SHOP CLOSED'),
-        h('h1', null, active ? 'TEA BREAK' : g.mode === 'rush' ? g.score + ' PTS' : 'FOR BOAR!'),
+        h('h1', null, active ? 'TEA BREAK' : delivered ? 'FOR ME?!' : g.score + ' PTS'),
         h('p', null, active ? '“I’ll look after the flowers.”' : g.served >= COZY_ORDERS ?
           '“All those flowers were for me? I’ll press one from each bunch. Forever.”' :
           '“I tucked a petal behind my ear to remember today.”'),
         h('div', { class: 'fl-results' }, h('span', null, h('b', null, g.served), 'Bouquets'),
           h('span', null, h('b', null, g.perfect), 'Perfect'), h('span', null, h('b', null, g.score), 'Score')),
-        h('p', { class: 'fl-help' }, active ? 'Pick the next flower on the ticket. A miss resets your combo.' : 'A perfect order raises your multiplier up to ×5.'));
+        h('p', { class: 'fl-help' }, active ? 'Pick the next flower on the ticket. A miss resets your combo.' :
+          delivered ? 'Boar kept the last flower from each of your six bouquets.' : 'A perfect order raises your multiplier up to ×5.'));
       buttons.append(action(active ? 'RESUME' : 'PLAY AGAIN', () => active ? resume() : start(g.mode)),
         action(active ? 'END SHIFT' : 'MODES', () => active ? finish() : sign('welcome'), 'paper'));
     }
     panel.append(buttons);
-    content.replaceChildren(boar, panel);
-    if (kind !== 'welcome') buttons.querySelector('button')?.focus({ preventScroll: true });
+    content.replaceChildren(portrait, panel);
+    if (kind !== 'welcome' && !playCovered()) buttons.querySelector('button')?.focus({ preventScroll: true });
   }
 
   function start(mode: FlowerMode) {
@@ -115,12 +140,12 @@ export function flowers(_ctx: Ctx): Screen {
   function finish() {
     if (!game) return;
     game.phase = 'closed';
-    sign('end', game.mode === 'rush' && saveFlowerBest(game.score));
+    sign(game.mode === 'cozy' && game.served === COZY_ORDERS ? 'gift' : 'end',
+      game.mode === 'rush' && saveFlowerBest(game.score));
   }
   function clock() {
     const g = game;
     if (!g || g.phase !== 'open') return;
-    if (document.hidden || document.querySelector('.veil')) { pause(); return; }
     g.tick(performance.now());
     if (!g.remaining) { finish(); return; }
     const text = g.mode === 'rush' ? Math.ceil(g.remaining / 1000) + 's' : (g.served + 1) + '/' + COZY_ORDERS;
@@ -155,7 +180,7 @@ export function flowers(_ctx: Ctx): Screen {
 
   function pluck(j: number) {
     const g = game;
-    if (!g || g.phase !== 'open') return;
+    if (!g || g.phase !== 'open' || playCovered()) return;
     const before = g.score, stem = g.order[g.cursor], target = next.children[g.cursor];
     const result = g.pick(j, performance.now());
     if (result === 'ignore') { if (!g.remaining) finish(); return; }
@@ -186,7 +211,7 @@ export function flowers(_ctx: Ctx): Screen {
   }
 
   const keydown = (e: KeyboardEvent) => {
-    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || !game || document.querySelector('.veil, .more-menu:not([hidden])')) return;
+    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || !game || playCovered()) return;
     // The shell uses these keys to change screens. During a shift they
     // belong to the pots, including the repeats we deliberately discard.
     if (game.phase !== 'closed' && /^[1-9]$/.test(e.key)) {
@@ -206,13 +231,12 @@ export function flowers(_ctx: Ctx): Screen {
     const i = cells.findIndex((c) => c === document.activeElement);
     cells[i < 0 ? 0 : (i + [-1, 1, -3, 3][dir] + 9) % 9].focus({ preventScroll: true });
   };
-  const hidden = () => { if (document.hidden) pause(); };
-  document.addEventListener('visibilitychange', hidden);
+  const stopWatching = watchPlayFocus(pause);
   window.addEventListener('keydown', keydown, true);
   sign('welcome');
   return { el, title: 'Boar’s Bouquet', leave() {
     clearInterval(timer);
-    document.removeEventListener('visibilitychange', hidden);
+    stopWatching();
     window.removeEventListener('keydown', keydown, true);
   } };
 }
