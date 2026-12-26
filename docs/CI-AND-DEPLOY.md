@@ -121,12 +121,18 @@ first against the live testnet and again with the testnet unresolvable.
 The full run covers 72 cases. The quick run covers the 18 live desktop cases.
 Canvas checks sample actual painted colors, and the arcade cover sheet must decode.
 
-For deeper local checks, start a built preview on localhost and run the first two commands with its address.
-The last command creates its own local server and exercises interrupted installation, updates and removal.
+For deeper checks, run the following commands against a local build or dev server. The comic and storage
+fixtures use the dev server to load synthetic state. The offline harness creates its own local server and
+exercises interrupted installation, updates and removal. Give it two builds to check a real upgrade.
 
 ```bash
 node qa/nook.mjs http://127.0.0.1:5193/
 node --import tsx qa/arcade.mjs http://127.0.0.1:5193/
+node --import tsx qa/visits.mjs http://127.0.0.1:5193/
+node qa/bouquet.mjs http://127.0.0.1:5193/
+node --import tsx qa/flight-rush.mjs http://127.0.0.1:5193/
+node qa/book.mjs http://127.0.0.1:5193/
+node qa/storage.mjs http://127.0.0.1:5193/
 node qa/offline.mjs dist
 ```
 

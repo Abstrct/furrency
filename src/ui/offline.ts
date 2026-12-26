@@ -16,7 +16,9 @@ export function offlineControl(): HTMLElement {
   const watching = new WeakSet<ServiceWorkerRegistration>();
   const status = h('small', { 'aria-live': 'polite' });
   const label = h('span');
-  button.append(glyph('sky', 24, 'var(--green)'), h('span', null, label, status));
+  const cloud = glyph('sky', 24, 'var(--green)');
+  cloud.style.flexShrink = '0';
+  button.append(cloud, h('span', { style: { minWidth: '0' } }, label, status));
 
   function show(title: string, note: string, disabled = false) {
     label.textContent = title;
@@ -52,8 +54,11 @@ export function offlineControl(): HTMLElement {
       }
       const saved = await caches.has(prefix + __BUILD_ID__);
       if (busy) return;
-      if (reg.waiting && reg.active) show('UPDATE SAVED', 'REOPEN TO APPLY · TAP TO REMOVE');
-      else if (saved) show('OFFLINE READY', 'TAP TO REMOVE FILES');
+      if (reg.waiting && reg.active) show('UPDATE SAVED', 'CLOSE ALL GAME TABS TO APPLY · TAP TO REMOVE');
+      // A first install leaves this document alone. Unopened chapters use
+      // the worker only after a full navigation.
+      else if (saved) show('OFFLINE READY', reg.active && navigator.serviceWorker.controller === reg.active
+        ? 'TAP TO REMOVE FILES' : 'REOPEN TO PLAY · TAP TO REMOVE FILES');
       else show('OFFLINE INCOMPLETE', 'TAP TO REMOVE FILES');
     } catch { button.hidden = true; }
   }

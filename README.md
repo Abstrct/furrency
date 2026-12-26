@@ -8,12 +8,13 @@ Furrency has its own art, names and rules of thumb. The public ledger decides wh
 
 ## Your first afternoon
 
-- **Play now → Play as guest** takes you into your Nook. Pick one of 15 pals, pet them, then play five throws of Yarn Toss. Even a zero earns a comic starring that pal. Open this month’s parcel for a second story.
-- **My Chief** lets you mix ears, tails, colors, masks and outfits. Keep favorite looks, export a portrait or make a sticker sheet. Choose **Nook → Decor** to arrange your room, then tap the camera for a photo.
-- **Post** makes a link to a snapshot. Choose a greeting and optionally attach a cave challenge. Visitors can play catch, pin the room or reply with a new link. The link contains curated appearance and room settings plus any attached moves. Anyone with it can see that picture. It carries no account identifier or authority.
+- **Play now → Play as guest** takes you into your Nook. Each of the 15 pals asks a different favor. Pick an illustrated gift or tap it in the room. Earn a friendship ribbon and find out what happened next in Comics. Your first game of Yarn Toss earns a story at any score. Open this month’s parcel for another.
+- **My Chief** lets you mix ears, tails, colors, masks and outfits. Lock favorite features before rolling the dice or borrow part of a saved look. Export a portrait or make a sticker sheet. Choose **Nook → Decor** to arrange your room, then tap the camera for a full-room or close-up PNG with an optional frame.
+- **Post** makes a link to a snapshot. Choose a greeting, attach a cave challenge if you like, then preview the invite. Visitors can play catch, pin the room or reply with a new link. Anyone with the link can see the room, the curated appearance and any attached moves. It carries no account identifier or authority.
 - **Arcade** offers five games. Deliver parcels, arrange bouquets, stack lunch, catch gems or dig through the daily cave. Race your best route or trade replay links with a friend. Pin a postcard with a challenge to add it to your private score table in Post. A new cave opens at midnight UTC. Scores belong to this browser.
 - **New Paw** creates a key for the live world. Keep the recovery words private. Choose a clan to claim your Den. The first Paw brings along this browser’s guest look, room and pinned visits.
-- **Hunt** lets you scout a rival. **Prowl** compares available attacks, counterattacks and costs. The tactical preview lets you select an attack before confirming it. A successful raid gets a page in **Comics**, even if the rival’s hoard was empty.
+- **How to Play → Practice Raid** lets you try three fictional battles. Try a ranged attack, see how a guard intercepts a hit and undo a losing move. Guests can play without issuing orders.
+- **Hunt** lets you scout a rival and remembers your place within this tab. **Prowl** compares attacks, counterattacks and costs. The tactical preview lets you select an attack before confirming it. Look up a successful raid in **Comics** by its beat number, even if the rival’s hoard was empty.
 - **More → Offline play** saves a copy of the built game on supported browsers over HTTPS or localhost. Wait for **Offline ready** before disconnecting. Reopen the same site to draw, decorate, play the Arcade or read saved comics. Reconnect for the live world. Tap **Offline ready** to remove downloaded game files.
 
 Cosmetics, friendships, pinned snapshots and the illustrated shelf are local to the browser and profile. Clearing site data can erase them. A Paw restores access to the live account only. Local games never pay live loot or issue orders. Export photos, stickers or comics to keep a copy.
@@ -141,7 +142,7 @@ pnpm gen:types                                     # src/data/structTypes.json n
 
 The title and Glow screens use local WebP backgrounds. Playable kin and totems use procedural canvas art. Active stages adjust resolution to frame time. The title skips the full Hunt roster, which loads when the player scouts or joins. The game bundles its font subsets and licenses under `public/fonts`. See [art sources](docs/ART.md) for the illustrations.
 
-Use `node qa/perf.mjs --app http://127.0.0.1:5193 --gpu` for an isolated desktop timing run. Omit `--gpu` to stress software rendering. For phone emulation add `--mobile --w 390 --h 844 --dpr 2`. These probes measure idle frames. Use `pnpm smoke` for navigation, mobile emulation and connection loss.
+Use `node qa/perf.mjs --app http://127.0.0.1:5193 --gpu` for an isolated desktop timing run. Omit `--gpu` to stress software rendering. For phone emulation add `--mobile --w 390 --h 844 --dpr 2`. To measure active gameplay add `--play --secs 4 --routes '#/practice,#/nook,#/arcade/mole,#/arcade/lunch,#/flowers,#/delivery,#/rush'`. Use `pnpm smoke` for navigation, mobile emulation and connection loss.
 
 ## Under the fur
 
