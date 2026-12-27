@@ -403,7 +403,7 @@ export function prowl(ctx: Ctx): Screen {
     review('auto','Start Auto?',[
       'Auto may order a guard and choose a new Pounce each time Pulse fills.',
       'It avoids a predicted fall for your king. Other Kin may risk a fall below 50%. A rival can still strike back.',
-      'Stop Auto prevents new orders. Check the queue for moves already sent.',
+      'Auto stays on under the map. Leave Prowl or tap Stop Auto to prevent new orders. Queued moves stay in line.',
     ],'Start Auto',(p,f)=>{
       if(!inFight() || wardOpen() || !leader.isLeader || txq.paused)return;
       autoScope=scope(p,f);

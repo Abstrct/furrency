@@ -235,7 +235,7 @@ try {
       await ready(strike);await shot('battle');await tap('.rp-retreat');
       await ready('.raid-retreat[open]');assert(await p.eval('document.activeElement.matches("[data-dismiss]")'));
       await tap('.raid-retreat [data-dismiss]');await noMore(1);
-      await confirm(auto,'auto');await tap(back);await p.eval('beat()');await noMore(1);
+      await confirm(auto,'auto');await check('Auto stays on under the map');await tap(back);await p.eval('beat()');await noMore(1);
       await confirm(auto,'auto');await tap(yes);
       await tap(auto+'[aria-pressed="true"]');await p.eval('beat()');await noMore(1);
       await confirm(auto,'auto');await tap(yes);

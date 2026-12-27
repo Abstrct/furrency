@@ -36,13 +36,17 @@ export function relayGuilds(): Promise<GuildEntry[]> {
 
 /** A call to a guild's own API: through the relay when there is one, else straight to the address
  * its guild.json names (which works only if that host sends CORS). */
-export async function guildApi<T = unknown>(guildId: string, path: string, init: RequestInit = {}): Promise<{ status: number; success: boolean; data: T; errors: Record<string, string>; retryAfter: number }> {
+export async function guildApi<T = unknown>(guildId: string, path: string, init: RequestInit = {},
+  beforeSend?: () => void): Promise<{ status: number; success: boolean; data: T; errors: Record<string, string>; retryAfter: number }> {
   const rest = path.replace(/^\//, '');
   const headers = { accept: 'application/json', ...(init.body ? { 'content-type': 'application/json' } : {}), ...(init.headers || {}) };
   let r: Response;
-  if (RELAY_BASE !== null) r = await relayFetch(`/__relay/guild/${guildId}/api/${rest}`, { ...init, headers });
-  else {
+  if (RELAY_BASE !== null) {
+    beforeSend?.();
+    r = await relayFetch(`/__relay/guild/${guildId}/api/${rest}`, { ...init, headers });
+  } else {
     const base = await guildApiBase(guildId);
+    beforeSend?.();
     if (!base) throw new Error('This coven’s hall can’t be reached from here. Choose another coven.');
     try { r = await fetch(base + rest, { ...init, headers, credentials: 'omit', referrerPolicy: 'no-referrer' }); }
     catch { throw new Error('This coven’s hall did not answer. Try again in a moment, or choose another coven.'); }
@@ -56,32 +60,49 @@ export async function guildApi<T = unknown>(guildId: string, path: string, init:
 /** Sign up account `index` with guild `guildId` under `username`; resolves with the new player id. */
 export async function joinGuild(index: number, guildId: string, username: string, onStep: (s: string) => void = () => {}): Promise<string> {
   const acct = wallet.account(index);
-  if (!acct) throw new Error('No such account');
+  if (!acct?.address) throw new Error('No such account');
+  // Forgetting a Paw and making another one can reuse this index while a
+  // request is in flight. Bind the continuation to the original address.
+  const address = acct.address;
+  function checkPaw() {
+    if (wallet.account(index)?.address !== address) throw new Error('Paw changed');
+  }
+  function lookup() {
+    checkPaw();
+    return lcd.address(address).catch(() => null);
+  }
   // setAccount notifies mounted rooms synchronously. Prepare the first Paw's
   // guest inventory before those rooms read it or accept another pet / edit.
   function joined(playerId: string) {
-    if (index === 0 && !acct?.playerId && wallet.account(index)?.address === acct?.address) {
+    if (index === 0 && !acct?.playerId) {
       for (const copy of [welcomeHome, welcomeChief, welcomeCards, welcomeFestival, welcomeCup, welcomeBill, carryIce]) {
         try { copy(playerId); } catch { /* Cosmetic storage cannot fail a signup. */ }
       }
     }
+    checkPaw();
     wallet.setAccount(index, { playerId });
     return playerId;
   }
   onStep('READ');
-  const known = await lcd.address(acct.address).catch(() => null);
+  const known = await lookup();
+  checkPaw();
   if (known?.playerId && known.playerId !== '1-0') return joined(known.playerId);
   // A fresh address has proxyNonce 0; the chain checks the nonce it holds.
-  const message = `GUILD${guildId}ADDRESS${acct.address}NONCE0`;
+  const message = `GUILD${guildId}ADDRESS${address}NONCE0`;
   const sig = wallet.signMessage(index, message);
+  if (sig.address !== address) throw new Error('Paw changed');
   onStep('ASK CLAN');
   // The same signed request each time: a busy clan (429) is waited out as it asks, never re-signed.
   const body = JSON.stringify({ primary_address: sig.address, signature: sig.signature, pubkey: sig.pubkey, guild_id: guildId, username });
-  let r = await guildApi(guildId, 'auth/signup', { method: 'POST', body });
+  const signup = () => guildApi(guildId, 'auth/signup', { method: 'POST', body }, checkPaw);
+  let r = await signup();
+  checkPaw();
   for (let i = 0; r.status === 429 && i < 4; i++) {
     onStep('CLAN BUSY');
     await sleep(Math.min(120, r.retryAfter || 10 * 2 ** i) * 1000);
-    r = await guildApi(guildId, 'auth/signup', { method: 'POST', body });
+    checkPaw();
+    r = await signup();
+    checkPaw();
   }
   if (!(r.status === 202 || r.success || /exist/i.test(Object.values(r.errors).join(' ')))) {
     throw new Error('The coven refused you: ' + (Object.values(r.errors).join('; ') || `HTTP ${r.status}`));
@@ -90,7 +111,8 @@ export async function joinGuild(index: number, guildId: string, username: string
   // From 2 s, doubling to 30 s, for about four minutes: GRASS or a timeout is no answer, only the chain.
   for (let gap = 2000, spent = 0; spent < 240_000; spent += gap, gap = Math.min(30_000, gap * 2)) {
     await sleep(gap);
-    const a = await lcd.address(acct.address).catch(() => null);
+    const a = await lookup();
+    checkPaw();
     if (a?.playerId && a.playerId !== '1-0') {
       joined(a.playerId);
       onStep(`CHIEF ${a.playerId}`);
