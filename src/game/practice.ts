@@ -6,12 +6,15 @@ import { forecast, reach } from './war';
 
 export const capers = [
   { title: 'Pie heist', guest: 6, guard: 0, par: 13,
+    parade: 'Marshal Boar baked a parade pie. Save one slice from the king!',
     story: 'The king’s after the last slice of moonberry pie. Get there first!',
     ending: 'The slice was under his crown. The crown was very sticky.' },
   { title: 'Petal patrol', guest: 6, guard: 8, par: 19,
+    parade: 'Marshal Boar hid the parade flowers behind the king. Find the daisy!',
     story: 'The king stole spring. Boulder Boar is guarding the last daisy.',
     ending: 'Boar planted the daisy. By morning the entire moon was yellow.' },
   { title: 'Secret admirer', guest: 2, guard: 9, par: 23,
+    parade: 'Marshal Rhino sent his love poem to the town crier. Stop the king!',
     story: 'The king is about to read Iron Rhino’s love poem out loud. Stop him!',
     ending: 'Rhino sent the poem himself. Boar sent back a daisy.' },
 ] as const;
@@ -77,7 +80,37 @@ export function practiceHowl(r: Rehearsal): Rehearsal {
   return phase(r) === 'open' ? { ...r, claimed: true } : r;
 }
 
+/** Keep the three objectives from one victory together. A quick victory
+ * and an unhurt victory on separate attempts do not make a perfect run. */
+export function goals(r: Rehearsal) {
+  if (phase(r) !== 'won') return 0;
+  return 1 | (r.ours.every(u => u.health === u.type?.maxHealth) ? 2 : 0) |
+    (r.pulse <= capers[r.chapter].par ? 4 : 0);
+}
+
 export function stars(r: Rehearsal) {
-  return phase(r) === 'won' ? 1 + Number(r.ours.every(u => u.health === u.type?.maxHealth)) +
-    Number(r.pulse <= capers[r.chapter].par) : 0;
+  const mask = goals(r);
+  return Number(!!(mask & 1)) + Number(!!(mask & 2)) + Number(!!(mask & 4));
+}
+
+export function nextGoal(best: number, mask: number, par: number) {
+  if (best === 3) return 'All three earned';
+  if (!best) return 'Fell the king & howl';
+  if (best === 2 && !mask) return 'Unhurt in ' + par + ' Pulse';
+  return mask & 2 ? 'Win in ≤ ' + par + ' Pulse' : 'Win with full HP';
+}
+
+/** Find an actual recovery from the last playable position, including when
+ * the guard just fell. The preview doesn't play the move for the player. */
+export function recovery(r: Rehearsal) {
+  let best: { striker: number; mark: number; score: number } | undefined;
+  for (let striker = 0; striker < r.ours.length; ++striker) {
+    for (let mark = 0; mark < r.rivals.length; ++mark) {
+      const shot = preview(r, striker, mark);
+      if (!shot || shot.lost || !shot.dmg.min) continue;
+      const score = shot.dmg.min * 10 - shot.backMax * 100 - shot.arm.charge - Number(!!shot.guard);
+      if (!best || score > best.score) best = { striker, mark, score };
+    }
+  }
+  return best;
 }

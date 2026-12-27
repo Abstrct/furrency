@@ -48,7 +48,7 @@
   .prowl-brief { padding:16px; }
   .prowl-brief h1 { font-size:38px; margin:0; }
   .prowl-brief .cbtn { font-size:16px; min-height:42px; padding:4px 6px; }
-  .prowl-view .warbar .chip:has(svg) { display:none; }
+  .prowl-view .warbar span.chip:has(svg) { display:none; }
   .prowl-view .strike { flex-direction:row; flex-wrap:wrap; justify-content:center; max-width:none; }
   .prowl-view .strike .chip { min-height:32px; }
   .prowl-view .prowl-actions { max-width:350px; }
@@ -184,4 +184,16 @@
   .prowl-view .prowl-actions .big { font-size:18px; gap:4px; }
   .prowl-view .prowl-actions button:not(.big) { padding-inline:4px; gap:3px; font-size:15px; }
   .prowl-view .prowl-actions .cost { padding-inline:3px; }
+}
+.tactic-links { display:flex; justify-content:space-around; }
+.prowl-view .warbar .prowl-return, .prowl-village {
+  display:inline-flex; justify-content:center; align-items:center; text-decoration:none; gap:2px;
+  font:17px/1 var(--boom); min-height:40px;
+}
+.prowl-village { color:var(--yellow); border:2px solid #edb54a; background:#101a39; border-radius:8px; padding:2px 7px; }
+.prowl-return:hover, .prowl-village:hover { text-decoration:underline!important; }
+@media (max-width:720px), (max-height:440px) {
+  .prowl-village { font-size:15px; padding-inline:4px; }
+  .prowl-return { padding-inline:3px!important; }
+  .tactic-links .tactic-practice { font-size:16px; }
 }

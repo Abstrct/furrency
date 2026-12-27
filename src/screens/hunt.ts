@@ -13,8 +13,9 @@ import { roster, type Roster } from '../net/roster';
 import { guilds, type GuildEntry } from '../guild/directory';
 import { empire, type PlayerState } from '../game/empire';
 import { wallet } from '../wallet/wallet';
-import { alive, guardsOf, inRealm, reach, wyrmOf } from '../game/war';
-import { currentRaid, fleetUnknown, raidReadiness, scoutPage } from '../game/tactics';
+import { alive, guardsOf, inRealm, wyrmOf } from '../game/war';
+import { currentRaid, denRisk, fleetUnknown, inKingRange, raidReadiness, scoutPage, scoutStamp } from '../game/tactics';
+import { scoutPath } from '../game/scout-path';
 import { beastName, beatsAsTime, clanColor, clanName, short } from '../lore';
 import { audio } from '../core/audio';
 
@@ -55,6 +56,8 @@ function nameFit(n: string) {
 }
 
 export function hunt(ctx: Ctx): Screen {
+  const route = scoutPath(ctx.param);
+  const village = () => h('a', { class: 'hunt-village', href: '#/lantern' }, glyph('back', 15), 'VILLAGE');
   function matchup(id: string, f: PlayerState | undefined) {
     if (!wallet.active?.playerId) {
       return h('button', { type: 'button', class: 'cbtn small pink', onclick: () => ctx.pact() }, glyph('paw', 18), 'JOIN TO RAID');
@@ -62,7 +65,7 @@ export function hunt(ctx: Ctx): Screen {
     const me = empire.commander;
     const there = me?.fleet?.status === 'away' && me.fleet.locationId === f?.planetId;
     const defend = me?.fleet?.status !== 'away' && f?.fleet?.status === 'away' && f.fleet.locationId === me?.planetId;
-    return h('a', { class: 'cbtn small pink', href: '#/prowl/' + id }, glyph(there || defend ? 'pounce' : 'prowl', 18),
+    return h('a', { class: 'cbtn small pink', href: route.link('prowl', id) }, glyph(there || defend ? 'pounce' : 'prowl', 18),
       there ? 'FIGHT' : defend ? 'DEFEND' : 'PLAN RAID');
   }
 
@@ -94,16 +97,16 @@ export function hunt(ctx: Ctx): Screen {
   const note = h('div', { class: 'hunt-note' });
   const signal = h('div', { class: 'hunt-signal', role: 'status' });
   const chart = h('section', { class: 'hunt-map', 'aria-label': 'The hunt' }, canvas,
-    h('div', { class: 'hunt-bar' }, back, headline, tools), note, signal);
+    h('div', { class: 'hunt-bar' }, back, headline, tools), note, signal, route.village ? village() : null);
   const el = h('div', { class: 'screen hunt-game' }, left, chart, cardEl);
 
   let published = new Map<string, GuildEntry>();
   let clans = new Map<string, HuntClan>();
   let dens = new Map<string, HuntDen>();
   const previous = lastBrowse?.chief === wallet.active?.playerId &&
-    (!ctx.param || ctx.param === lastBrowse?.selected) ? lastBrowse : undefined;
+    (!route.target || route.target === lastBrowse?.selected) ? lastBrowse : undefined;
   lastBrowse = undefined;
-  let filter: Filter = previous?.filter || 'all', scope: string | null = previous?.scope || null, sel: string | null = ctx.param || null;
+  let filter: Filter = previous?.filter || 'all', scope: string | null = previous?.scope || null, sel = route.target;
   search.value = previous?.query || '';
   if (previous?.expanded) expandRoster(true);
   let loaded = false, loading = false, failed = false, gone = false, retry = 0;
@@ -118,6 +121,11 @@ export function hunt(ctx: Ctx): Screen {
   const isMine = (id: string) => !!wallet.byPlayer(id);
   const selected = () => sel ? dens.get(sel) : undefined;
   const clanOf = (id: string) => clans.get(id)!;
+  const freshness = (f?: PlayerState) => scoutStamp({
+    offline: navigator.onLine === false, lost: live.state === 'down' && grass.state !== 'live',
+    failed, source: roster.roster?.source, readAt: f?.readAt || roster.roster?.at, now: Date.now(),
+    maxAge: grass.state === 'live' ? 300_000 : 60_000,
+  });
 
   function expandRoster(open: boolean) {
     el.classList.toggle('expanded', open);
@@ -150,7 +158,7 @@ export function hunt(ctx: Ctx): Screen {
     if (rechecking || id !== sel) return;
     rechecking = id; stable(cardEl, paintCard);
     try {
-      await empire.refresh(id);
+      await Promise.all([empire.refresh(id), freshness() && navigator.onLine !== false ? load(true) : undefined]);
       const p = empire.commander;
       if (!gone && p && fleetUnknown(p)) await empire.refresh(p.playerId);
     } finally {
@@ -162,7 +170,7 @@ export function hunt(ctx: Ctx): Screen {
   // adding one browser-history entry for every roll of the scout dice.
   function remember(id: string | null) {
     if (!/^#\/hunt(?:\/|$)/.test(location.hash)) return;
-    const url = id ? '#/hunt/' + encodeURIComponent(id) : '#/hunt';
+    const url = route.link('hunt', id);
     if (url !== location.hash) history.replaceState(history.state, '', url);
   }
   function choose(id: string | null, fly = true) {
@@ -288,6 +296,7 @@ export function hunt(ctx: Ctx): Screen {
     }
   }
   function paintFoot(box: HTMLElement) {
+    if (route.village) box.append(village());
     if (!order.length) return;
     const turn = (by: number) => {
       page += by; list.scrollTop = 0; repaintPage();
@@ -296,9 +305,10 @@ export function hunt(ctx: Ctx): Screen {
     const prev = button('Previous page', 'back', () => turn(-1));
     const next = button('Next page', 'go', () => turn(1));
     prev.disabled = page === 0; next.disabled = (page + 1) * PAGE >= order.length;
-    const saved = failed || roster.roster?.source === 'cache';
-    box.append(partial ? h('span', { class: 'hunt-source' }, failed ? 'RETRYING…' : 'SCOUTING…') :
-      h('span', { class: 'hunt-source' }, saved ? 'SAVED · ' : '', short(order.filter((d) => d.ore).length), ' WITH ', glyph('shard', 14, '#FF8599'), h('span', { class: 'sr' }, 'shards')));
+    const stamp = freshness();
+    box.append(partial && stamp !== 'OFFLINE' ? h('span', { class: 'hunt-source' }, failed ? 'RETRYING…' : 'SCOUTING…') :
+      stamp ? h('span', { class: 'hunt-source hunt-old' }, glyph('wait', 15), stamp) :
+        h('span', { class: 'hunt-source' }, short(order.filter((d) => d.ore).length), ' WITH ', glyph('shard', 14, '#FF8599'), h('span', { class: 'sr' }, 'shards')));
     if (order.length > PAGE) box.append(prev, h('span', null, (page + 1) + ' / ' + Math.ceil(order.length / PAGE)), next);
   }
   function repaintPage() {
@@ -318,8 +328,8 @@ export function hunt(ctx: Ctx): Screen {
     const guards = kingWord === 'HOME' && king && f ? guardsOf(king, f) : [];
     const cover = guards.find(g => g.ambit === king?.ambit);
     const pack = f ? [...f.structs.values()].filter((s) => alive(s) && s.type!.category === 'fleet' && s.typeId !== 1) : [];
-    const mine = me ? [...me.structs.values()].filter((s) => alive(s) && s.online && s.type!.category === 'fleet') : [];
-    const reachers = king && alive(king) && home ? mine.filter((a) => reach(a, king).weapon).length : 0;
+    const reachers = inKingRange(me, f);
+    const stamp = freshness(f);
     const clan = clanOf(d.clan);
     const byline = d.name === fallbackName(d.id)
       ? (d.mine ? 'YOUR DEN' : 'RIVAL DEN')
@@ -337,14 +347,14 @@ export function hunt(ctx: Ctx): Screen {
         rechecking ? 'CHECKING…' : f ? 'INCOMPLETE · RETRY' : 'SCOUTING… · RETRY') :
       fighting && me?.fleet?.status !== 'away' ? 'PROWLERS AT YOUR DEN' :
       !fighting && me && ready === 'elsewhere' ?
-      h('a', { href: currentRaid(me) }, 'RETURN TO RAID', glyph('go', 15)) :
+      h('a', { href: currentRaid(me, route.village) }, 'RETURN TO RAID', glyph('go', 15)) :
       !fighting && (ready === 'missing' || ready === 'sleeping') ?
         h('a', { href: '#/den' }, ready === 'missing' ? 'CALL A KING IN DEN' : 'WAKE YOUR KING IN DEN', glyph('go', 15)) :
       full ? full + ' · WAIT' : !f.ore ? 'NO SHARDS TO SNATCH'
       : kingWord !== 'HOME' ? 'NO KING ON GUARD'
-      : me && !reachers ? 'KING OUT OF REACH'
+      : me && !reachers.length ? 'KING OUT OF REACH'
       : cover ? beastName(cover.typeId) + ' BLOCKS'
-      : !me ? 'KING ON GUARD' : reachers + ' KIN CAN REACH KING';
+      : !me ? 'KING ON GUARD' : reachers.length + ' KIN CAN REACH KING';
     const again = button('Scout another rival', 'dice', randomRival);
     again.className = 'cbtn small cyan hunt-again';
     again.disabled = surprise.disabled;
@@ -354,7 +364,7 @@ export function hunt(ctx: Ctx): Screen {
         h('div', { class: 'hunt-portrait', style: { '--flag': clan.color } },
           kinIcon(1, 78, { enemy: !d.mine, crown: true, seedFrom: d.id, asleep: kingWord === 'NAP', building: kingWord === 'DOWN' ? .001 : null })),
         h('div', { class: 'hunt-name' },
-          h('small', null, byline),
+          h('small', null, stamp ? h('span', { class: 'hunt-old' }, stamp, ' · ') : null, byline),
           h('h2', { style: { fontSize: nameFit(d.name) }, title: d.name }, d.name),
           h('span', { title: clan.name }, glyph('clan', 14, clan.color), clan.name))),
       h('dl', { class: 'hunt-facts' },
@@ -365,11 +375,13 @@ export function hunt(ctx: Ctx): Screen {
         fact('pack', 'PACK', unknown ? '…' : home ? String(pack.length) : 'AWAY')),
       d.mine ? '' : h('p', { class: 'hunt-reach' }, tip,
         ward != null ? h('span', { title: matchMedia('(hover: hover)').matches ? 'Ward slows the snatch' : null }, glyph('ward', 16), 'WARD ', ward) : null),
+      !d.mine && !fighting && me && (ready === 'open' || ready === 'guarded') ?
+        h('p', { class: 'hunt-exposure' }, denRisk(me)) : '',
       h('div', { class: 'hunt-actions' },
         h('a', { class: 'cbtn small', href: '#/den/' + d.id }, glyph('eye', 18), 'PEEK'),
         d.mine ? h('a', { class: 'cbtn small yellow', href: '#/den' }, glyph('den', 18), 'DEN') : matchup(d.id, f),
         !d.mine && !again.disabled ? again : null),
-      !me && !wallet.active?.playerId ? h('a', { class: 'hunt-rehearse', href: '#/practice' },
+      !me && !wallet.active?.playerId ? h('a', { class: 'hunt-rehearse', href: route.link('practice', d.id) },
         glyph('pounce', 17), 'PRACTICE A RAID', glyph('go', 14)) : '');
     if (f && (pack.length || king && alive(king) || Number(ward) > 0)) {
       const types = new Map<number, number>();
@@ -378,8 +390,12 @@ export function hunt(ctx: Ctx): Screen {
       const open = current?.dataset.chief === d.id ? current.open :
         previous?.selected === d.id ? previous.reportOpen : window.innerWidth >= 1150;
       card.append(h('details', { class: 'hunt-pack', 'data-chief': d.id, open },
-        h('summary', null, home ? 'DEFENSES' : 'PACK AWAY'),
+        h('summary', null, home ? reachers.length ? 'YOUR REACH & DEFENSES' : 'DEFENSES' : 'PACK AWAY'),
         h('div', { class: 'hunt-brief' },
+          stamp ? h('button', { type: 'button', class: 'hunt-freshen', disabled: !!rechecking, onclick: () => retryReport(d.id) },
+            stamp, ' · ', rechecking ? 'CHECKING…' : 'RECHECK') : null,
+          reachers.length ? h('section', { class: 'hunt-reachers' }, h('b', null, 'CAN AIM AT THE KING'),
+            h('p', null, ...[...new Set(reachers.map(a => a.typeId))].map(id => h('span', null, beastName(id))))) : null,
           king && alive(king) ? h('strong', null, glyph('king', 18), 'KING · ', inRealm(king.ambit), ' · ', king.health, ' HP') : null,
           cover ? h('p', null, beastName(cover.typeId), ' takes hits aimed at the king. Target the guard directly to avoid the king’s counter.') :
             guards.length ? h('p', null, 'Guards in other realms can counter, but they can’t take the king’s hit.') : null,
@@ -400,7 +416,7 @@ export function hunt(ctx: Ctx): Screen {
     tools.hidden = !chartRows.length;
     headline.hidden = !clans.size; headline.value = local || '';
     stable(note, (box) => {
-      if (d && !d.mine) return;
+      if (route.village || d && !d.mine) return;
       if (!rows.length) return;
       if (!local) box.append(glyph('sun', 19, 'var(--yellow)'), 'Pick a sun to see its dens');
       else box.append(glyph('den', 18, '#65E8FD'), 'Den', glyph('shard', 18, '#FF5977'), 'Shard',
@@ -410,7 +426,7 @@ export function hunt(ctx: Ctx): Screen {
       box.hidden = !!chartRows.length;
       if (!box.hidden) box.append(glyph('hunt', 72), h('strong', null, !loaded || (partial && !failed) ? 'SCOUTING…' : failed && (partial || !dens.size) ? 'SCENT LOST' : 'NO DENS'),
         failed && !dens.size ? h('button', { type: 'button', class: 'cbtn small yellow', onclick: () => void load() }, 'RETRY') : '',
-        !dens.size ? h('a', { class: 'hunt-rehearse', href: '#/practice' }, glyph('pounce', 17), 'PRACTICE A RAID') : '');
+        !dens.size ? h('a', { class: 'hunt-rehearse', href: route.link('practice', null) }, glyph('pounce', 17), 'PRACTICE A RAID') : '');
     });
   }
 
@@ -457,12 +473,20 @@ export function hunt(ctx: Ctx): Screen {
     if (document.hidden || !r) return;
     if (Date.now() - lastIdleCheck >= 60_000) take(r);
     const maxAge = grass.state === 'live' ? 5 * 60_000 : 60_000;
-    if (Date.now() - r.at >= maxAge) void load();
+    if (Date.now() - r.at >= maxAge && navigator.onLine !== false) void load();
+    refreshLabels();
   };
+  function refreshLabels() {
+    if (gone) return;
+    stable(foot, paintFoot);
+    if (selected()) stable(cardEl, paintCard);
+  }
   const timer = window.setInterval(refresh, 15_000);
   document.addEventListener('visibilitychange', refresh);
+  window.addEventListener('online', refreshLabels);
+  window.addEventListener('offline', refreshLabels);
   const offBeat = live.onBlock(() => { offBeat(); if (!document.hidden && roster.roster) take(roster.roster); });
-  const offs = [offBeat, live.onReconnect(() => { if (!document.hidden) void load(true); }), roster.onChange(take),
+  const offs = [offBeat, live.onState(refreshLabels), live.onReconnect(() => { if (!document.hidden) void load(true); }), roster.onChange(take),
     empire.onChange(() => {
       let changed = readNames();
       const d = selected();
@@ -494,6 +518,8 @@ export function hunt(ctx: Ctx): Screen {
       };
       gone = true; clearInterval(timer); clearTimeout(retry);
       document.removeEventListener('visibilitychange', refresh);
+      window.removeEventListener('online', refreshLabels);
+      window.removeEventListener('offline', refreshLabels);
       document.removeEventListener('keydown', onEsc);
       offs.forEach((f) => f()); scout(null); stage.dispose();
     },

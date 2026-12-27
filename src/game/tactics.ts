@@ -1,9 +1,10 @@
 /* Shared, read-only scouting advice. An incomplete fleet read is never proof
  * that a king fell or that a den is undefended. */
 import type { OwnedStruct, PlayerState } from './empire';
-import { alive, guardsOf, isWyrm, pct, wardKeeper, wyrmOf, type Forecast, type Move } from './war';
+import { alive, guardsOf, isWyrm, pct, reach, wardKeeper, wyrmOf, type Forecast, type Move } from './war';
 import { beastName } from '../lore';
 import { skyFull } from '../realm';
+import { scoutPath } from './scout-path';
 
 export function fleetUnknown(p: PlayerState) {
   return !!(p.fleetId && !p.fleet) || !!(p.fleet?.commandStruct && !wyrmOf(p)?.type);
@@ -23,9 +24,50 @@ export function raidReadiness(me: PlayerState | null, foe: PlayerState | undefin
   return wardKeeper(foe) ? 'guarded' : 'open';
 }
 
-export function currentRaid(me: PlayerState) {
+export function currentRaid(me: PlayerState, village = false) {
   const owner = me.target?.Planet.owner;
-  return owner && /^1-\d+$/.test(owner) ? '#/prowl/' + owner : '#/prowl';
+  return scoutPath(village ? 'lantern' : undefined).link('prowl', owner && /^1-\d+$/.test(owner) ? owner : null);
+}
+
+/** The report describes who can aim at the king now. A guard can still
+ * take the blow, and a reachable target does not guarantee a safe hit. */
+export function inKingRange(me: PlayerState | null, foe?: PlayerState) {
+  const king = foe && wardKeeper(foe);
+  if (!me || !king || fleetUnknown(me)) return [];
+  return [...me.structs.values()].filter(a =>
+    alive(a) && a.online && a.type?.category === 'fleet' && reach(a, king).weapon);
+}
+
+export function denRisk(p: PlayerState) {
+  return p.ore > 0 ? 'Your king leaves ' + p.ore.toLocaleString() + (p.ore === 1 ? ' shard' : ' shards') + ' exposed at home.'
+    : 'Your king won’t guard your den while away.';
+}
+
+/** Public readings can be useful even with a lost feed. Never present a
+ * cached roster or an old close-up as a freshly verified defense. */
+export function scoutStamp(s: {
+  offline: boolean; lost: boolean; failed?: boolean; source?: string;
+  readAt?: number; now: number; maxAge: number;
+}) {
+  if (s.offline) return 'OFFLINE';
+  if (s.source === 'cache' || s.failed) return 'SAVED';
+  if (s.source === 'partial') return 'PARTIAL';
+  if (s.readAt && s.now - s.readAt >= s.maxAge) return 'STALE';
+  if (s.lost) return 'FEED DOWN';
+  return '';
+}
+
+/** Keep raw queue reasons and remote error strings out of the HUD. */
+export function raidWait(reason?: string) {
+  const text = reason || '';
+  const pulse = /^charging (\d+)\/(\d+)$/.exec(text);
+  if (pulse) return 'PULSE ' + pulse[1] + '/' + pulse[2];
+  if (/not in this soulstone/i.test(text)) return 'CHECK PAW';
+  if (/locked|sealed/i.test(text)) return 'UNLOCK PAW';
+  if (/behind another action|previous action landing|^signing$/.test(text)) return 'OTHER MOVE FIRST';
+  if (text === 'next bell') return 'NEXT BEAT';
+  if (/network|timed? out|ECONN|fetch|unavailable/i.test(text)) return 'WAITING FOR LINK';
+  return text ? 'RETRYING' : 'IN LINE';
 }
 
 /** The striker's forecast covers a single blow. It says nothing about
@@ -40,7 +82,7 @@ export function raidCaution(p: PlayerState, a?: OwnedStruct, f?: Forecast | null
       'Pouncing puts ' + fighter + ' at risk · ' + chance + ' chance of falling.';
   }
   const cover = guardsOf(king, p).find(g => g.ambit === king.ambit);
-  if (p.ore > 0) return 'Your king leaves ' + p.ore.toLocaleString() + (p.ore === 1 ? ' shard' : ' shards') + ' exposed at home.';
+  if (p.ore > 0) return denRisk(p);
   if (cover) return beastName(cover.typeId) + ' shields your king. If the king falls, the raid ends.';
   return 'Your king travels without cover. If it falls, the raid ends.';
 }

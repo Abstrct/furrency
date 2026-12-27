@@ -3,21 +3,29 @@ import type { Ctx, Screen } from './types';
 import { h, keepFocus } from '../core/dom';
 import { glyph } from '../ui/glyphs';
 import { kinIcon } from '../ui/portrait';
+import { drawLantern } from '../art/paper-lantern';
 import { audio } from '../core/audio';
 import { beastName } from '../lore';
 import { inRealm } from '../game/war';
-import { capers, phase, practiceHowl, practiceStrike, preview, rehearse, stars, type Rehearsal } from '../game/practice';
+import { wallet } from '../wallet/wallet';
+import { bestGoals, readFestival, saveStars, sessionFestival, watchFestival } from '../game/lantern';
+import { scoutPath } from '../game/scout-path';
+import { capers, goals, nextGoal, phase, practiceHowl, practiceStrike, preview, recovery, rehearse, stars, type Rehearsal } from '../game/practice';
 
 type Turn = { board: Rehearsal; striker: number; mark: number };
 const fresh = (chapter: number): Turn => ({ board: rehearse(chapter), striker: 0, mark: 0 });
 
-export function practice(_ctx: Ctx): Screen {
-  const el = h('div', { class: 'screen scrolls drill' });
+export function practice(ctx: Ctx): Screen {
+  const route = scoutPath(ctx.param);
+  const el = h('div', { class: 'screen scrolls drill' + (route.village ? ' drill-parade' : '') });
   const stage = h('div', { class: 'drill-stage' });
   const status = h('p', { class: 'sr', role: 'status' });
-  el.append(stage, status);
+  const guide = h('dialog', { class: 'drill-goals', 'aria-label': 'Star guide' });
+  el.append(stage, status, guide);
   const stack: Turn[] = [];
-  const best = capers.map(() => 0);
+  const owner = () => wallet.active?.playerId ?? null;
+  let player = owner(), festival = readFestival(player), mask = bestGoals(0, player);
+  let recording = false;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   // Keep only the portraits from the current turn. The shared portrait loop
   // can release detached canvases and a changed pose gets a fresh painting.
@@ -25,11 +33,61 @@ export function practice(_ctx: Ctx): Screen {
   let turn = fresh(0);
   let timer = 0;
 
+  const intro = (chapter: number) => route.village ? capers[chapter].parade : capers[chapter].story;
+  function refreshBest() {
+    if (recording) return;
+    festival = readFestival(player);
+    mask = bestGoals(turn.board.chapter, player);
+    if (!timer) paint();
+    if (guide.open) guidePage();
+  }
+  let stopScores = watchFestival(player, refreshBest);
+  function changePlayer() {
+    if (owner() === player) return;
+    clearTimeout(timer); timer = 0;
+    stage.classList.remove('drill-impact');
+    stack.length = 0; turn = fresh(0);
+    guide.close(); status.textContent = '';
+    stopScores(); player = owner(); stopScores = watchFestival(player, refreshBest);
+    refreshBest();
+  }
+  const stopPlayer = wallet.onChange(changePlayer);
+
+  // Hang the player's own parade lantern over the practice ring.
+  const lantern = h('canvas', { class: 'drill-lantern', width: 180, height: 190, 'aria-hidden': 'true' });
+  function hangLantern() {
+    const { lantern: design } = festival;
+    const stamp = JSON.stringify(design);
+    if (lantern.dataset.design !== stamp) {
+      const c = lantern.getContext('2d')!;
+      c.clearRect(0, 0, 180, 190);
+      c.fillStyle = '#1b1128'; c.fillRect(87, 0, 6, 45);
+      drawLantern(c, design, 90, 92, 120);
+      lantern.dataset.design = stamp;
+    }
+    return lantern;
+  }
+
+  function guidePage() {
+    const { chapter, pulse } = turn.board, { par, title, guard } = capers[chapter];
+    const note = (bit: number, name: string, hint: string) => h('li', { class: mask & bit ? 'achieved' : '' },
+      h('strong', null, mask & bit ? '★ ' : '☆ ', name), h('span', null, hint));
+    guide.replaceChildren(h('h2', null, title), h('b', null, 'BEST RUN · ', festival.stars[chapter], ' / 3'),
+      h('ul', null,
+        note(1, 'Win the raid', 'Fell the rival king, then Howl.'),
+        note(2, 'Keep all your HP', guard === 8 ? 'Aim at Boar directly. Use Shade Bat against the king.' :
+          guard ? 'Star Bear cracks Rhino’s armor from a safe distance.' : 'Shade Bat can hit the king without taking a counter.'),
+        note(4, 'Spend at most ' + par + ' Pulse', 'You’ve used ' + pulse + '. Finish the king with Sun Lion to save two Pulse.')),
+      h('p', null, 'Earn all three in one run. ', sessionFestival(player) ? 'Stars are saved in this tab only.' : 'Stars stay on this device.'),
+      h('button', { type: 'button', class: 'cbtn yellow', onclick: () => guide.close() }, 'GOT IT'));
+    if (!guide.open) guide.showModal();
+  }
   function start(chapter: number) {
     if (timer) return;
     stack.length = 0; turn = fresh(chapter);
+    mask = bestGoals(chapter, player);
     audio.pop(); paint();
-    status.textContent = capers[chapter].story;
+    status.textContent = intro(chapter);
     el.scrollTop = 0;
   }
   function undo() {
@@ -41,21 +99,36 @@ export function practice(_ctx: Ctx): Screen {
     if (timer) return;
     const { board, striker, mark } = turn;
     if (phase(board) === 'won') { start((board.chapter + 1) % capers.length); return; }
-    if (phase(board) === 'lost') { start(board.chapter); return; }
+    if (phase(board) === 'lost') {
+      const old = stack.pop(), move = old && recovery(old.board);
+      if (!old || !move) { start(board.chapter); return; }
+      turn = { board: old.board, striker: move.striker, mark: move.mark };
+      audio.click(); paint();
+      status.textContent = 'Rewound. ' + beastName(old.board.ours[move.striker].typeId) + ' is ready to pounce.';
+      return;
+    }
     const howl = phase(board) === 'open';
     const after = howl ? practiceHowl(board) : practiceStrike(board, striker, mark);
     if (after === board) return;
     const f = preview(board, striker, mark);
     const word = howl ? 'AWOOO!' : f?.guard ? 'BLOCK!' : f?.cracks ? 'CRACK!' : f?.fell ? 'K.O.!' : 'POW!';
-    if (howl) audio.howl(); else audio.pow();
+    if (howl) {
+      // The last tap completes practice even if the player heads straight
+      // back to the village before the celebratory animation ends.
+      if (owner() !== player) { changePlayer(); return; }
+      recording = true;
+      try { saveStars(after.chapter, stars(after), player, goals(after)); } finally { recording = false; }
+      festival = readFestival(player); mask = bestGoals(after.chapter, player);
+      audio.howl();
+    } else audio.pow();
     stage.classList.add('drill-impact');
     stage.querySelector('.drill-vs')!.textContent = word;
     timer = window.setTimeout(() => {
       timer = 0;
       stage.classList.remove('drill-impact');
+      if (owner() !== player) { changePlayer(); return; }
       stack.push(turn);
       turn = { board: after, striker, mark: after.rivals[mark].health ? mark : 0 };
-      best[after.chapter] = Math.max(best[after.chapter], stars(after));
       paint();
       const report = howl ? 'Practice raid complete. ' + stars(after) + ' stars.' :
         f ? beastName(f.hitsOn.typeId) + ' takes ' + f.dmg.max + '. You take ' + f.backMax + '.' : '';
@@ -73,13 +146,17 @@ export function practice(_ctx: Ctx): Screen {
       return icon;
     }
     const { board: b, striker, mark } = turn;
+    const best = festival.stars;
     const chapter = b.chapter, story = capers[chapter], state = phase(b);
     const f = preview(b, striker, mark);
     const fighting = state === 'fight', won = state === 'won', open = state === 'open';
     const hit = f?.hitsOn || b.rivals[mark];
-    const tip = won ? story.ending
+    const preLoss = state === 'lost' && stack.at(-1)?.board;
+    const recover = preLoss && recovery(preLoss);
+    const tip = won ? (sessionFestival(player) ? 'Stars kept in this tab. ' : '') + story.ending
       : open ? 'Their king is down! In a live raid, hold the sky while your pack howls to snatch.'
-      : state === 'lost' ? 'Your king fell to a counterattack. Undo a move and try a ranged hit.'
+      : recover ? 'Rewind and try ' + beastName(b.ours[recover.striker].typeId) + ' against ' + beastName(b.rivals[recover.mark].typeId) + '.'
+      : state === 'lost' ? 'Your king fell. Restart and watch for a counter.'
       : f?.lost ? 'Your king will fall. Switch attackers before you pounce.'
       : f?.guard ? beastName(f.guard.typeId) + ' takes the hit. ' + (f.backMax ? 'Aim at the guard to avoid the king’s counter.' : 'Your Kin is safely out of counter range.')
       : f?.stone ? 'Armor softens this hit. Star Bear can pierce it from above.'
@@ -115,7 +192,7 @@ export function practice(_ctx: Ctx): Screen {
         h('strong', null, enemy && f?.guard ? 'GUARD BLOCKS' : beastName(u.typeId)));
     };
     const headline = fighting ? 'VS' : open ? 'K.O.!' : won ? 'WIN!' : 'OUCH!';
-    const cta = won ? chapter === capers.length - 1 ? 'PLAY AGAIN' : 'NEXT RAID' : open ? 'HOWL' : fighting ? 'POUNCE' : 'RETRY';
+    const cta = won ? chapter === capers.length - 1 ? 'PLAY AGAIN' : 'NEXT RAID' : open ? 'HOWL' : fighting ? 'POUNCE' : recover ? 'REWIND' : 'RETRY';
     const result = won ? '★'.repeat(stars(b)) + '☆'.repeat(3 - stars(b)) : open ? 'SKY CLEAR' : 'KING DOWN';
     stage.replaceChildren(
       h('div', { class: 'drill-top' },
@@ -124,10 +201,13 @@ export function practice(_ctx: Ctx): Screen {
           type: 'button', 'data-key': 'case-' + i, 'aria-label': s.title + ' • ' + best[i] + ' stars',
           'aria-pressed': String(i === chapter), onclick: () => start(i),
         }, best[i] ? '★' + best[i] : '0' + (i + 1)))),
-        h('a', { href: '#/hunt' }, won ? 'SCOUT' : 'HUNT', glyph('go', 17))),
-      h('header', null, h('h1', null, story.title.toUpperCase()), h('p', null, story.story)),
+        h('div', { class: 'drill-links' },
+          route.village ? h('a', { href: '#/lantern' }, 'VILLAGE') : null,
+          h('a', { href: route.link('hunt'), 'aria-label': route.target ? 'Back to scout report' : 'Go to Hunt' },
+            route.target ? 'REPORT' : won ? 'SCOUT' : 'HUNT', glyph('go', 17)))),
+      h('header', null, h('h1', null, story.title.toUpperCase()), h('p', null, intro(chapter))),
       h('section', { class: 'drill-ring', 'aria-label': 'Practice clash' },
-        fighter(false), h('b', { class: 'drill-vs' }, headline), fighter(true)),
+        fighter(false), h('b', { class: 'drill-vs' }, headline), fighter(true), route.village ? hangLantern() : null),
       h('div', { class: 'drill-sides' }, squad(true), squad(false)),
       h('div', { class: 'drill-box' },
         h('p', { class: 'drill-tip' }, tip),
@@ -138,10 +218,12 @@ export function practice(_ctx: Ctx): Screen {
             h('b', null, glyph('pulse', 16), f.arm.charge, ' PULSE')) : h('b', { class: 'drill-result' }, result),
           h('button', { class: 'cbtn yellow drill-act', 'data-key': 'advance', type: 'button', onclick: advance, disabled: fighting && !f },
             glyph(open ? 'howl' : fighting ? 'pounce' : 'go', 23), cta))),
-      h('footer', null, h('span', null, '★ WIN'), h('span', null, '★ UNHURT'), h('span', null, '★ PULSE ', b.pulse, ' / ', story.par),
+      h('footer', null, h('button', { type: 'button', class: 'drill-goal', 'aria-haspopup': 'dialog', onclick: guidePage },
+        h('b', null, '★ ', best[chapter] === 3 ? '' : 'NEXT · ', nextGoal(best[chapter], mask, story.par)), glyph('go', 14)),
+        h('span', null, 'PULSE ', b.pulse, '/', story.par),
         h('button', { type: 'button', onclick: () => start(chapter) }, 'RESTART')));
     portraits = visible;
   }
   paint();
-  return { el, title: 'PRACTICE', leave() { clearTimeout(timer); } };
+  return { el, title: 'PRACTICE', leave() { clearTimeout(timer); stopScores(); stopPlayer(); guide.close(); } };
 }

@@ -253,3 +253,36 @@
 }
 .hunt-reach a { display: inline-flex; align-items: center; gap: 2px; text-underline-offset: 3px; }
 .hunt-reach button { font: inherit; padding: 4px 0; color: inherit; border: 0; background: none; text-decoration: underline; text-underline-offset: 3px; }
+.hunt-village {
+  color:var(--yellow); font:18px/1 var(--boom); text-decoration:none; display:inline-flex;
+  align-items:center; min-height:40px; background:#101a39; border:1px solid #edb54a; gap:3px;
+  border-radius:8px; padding:4px 8px 4px 4px; box-shadow:0 3px 0 var(--ink);
+}
+.hunt-map .hunt-village { position:absolute; bottom:10px; left:10px; }
+.hunt-pages .hunt-village { display:none; }
+.hunt-source.hunt-old, .hunt-name small .hunt-old { color:#ffbc76; }
+.hunt-name small .hunt-old { display:inline; letter-spacing:.035em; }
+.hunt-name small:has(.hunt-old) { color:#e5dff9; }
+.hunt-freshen { min-height:40px; color:#ffbc76; padding:0; font:18px/1 var(--boom); border:0; background:transparent; text-decoration:underline; }
+.hunt-reachers { margin:0 0 9px; border-bottom:1px solid #43658a; padding-bottom:9px; }
+.hunt-reachers b { font:18px/1 var(--boom); color:var(--cyan); }
+.hunt-reachers p { display:flex; flex-wrap:wrap; gap:4px; font:16px/1.2 var(--title); color:var(--paper); }
+.hunt-reachers span { border-radius:4px; background:#102445; padding:2px 5px; white-space:nowrap; }
+.hunt-exposure { font:800 12px/1.25 var(--ui); margin:0; color:#ffc587; }
+@media (max-width:720px) and (min-height:490px), (max-width:479px) {
+  .hunt-game.expanded .hunt-pages .hunt-village { display:inline-flex; font-size:15px; padding-right:4px; }
+  .hunt-game:has(.hunt-report:not([hidden])) { grid-template-rows:minmax(0,1fr) minmax(min(304px,68%),42%); }
+}
+@media (max-width:720px), (max-height:490px) {
+  .hunt-exposure { font-size:11px; }
+  .hunt-map .hunt-village { bottom:6px;left:6px; font-size:16px; min-height:36px; }
+  .hunt-game .side.hunt-report { gap:5px; padding-inline:9px; }
+}
+@media (max-width:330px), (max-height:425px) {
+  .hunt-pages:has(.hunt-village) { gap:3px; font-size:10px; }
+  .hunt-report .hunt-brief { padding:8px; }
+}
+@container chart (max-height:110px) {
+  .hunt-bar:has(~ .hunt-village) { left:105px; }
+  .hunt-bar:has(~ .hunt-village) .hunt-headline, .hunt-bar:has(~ .hunt-village) .hunt-back { display:none; }
+}

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { typeOf } from '../src/data/catalogue';
 import type { OwnedStruct, PlayerState } from '../src/game/empire';
-import { currentRaid, raidCaution, raidReadiness, scoutPage, tacticalChoices } from '../src/game/tactics';
+import { currentRaid, denRisk, inKingRange, raidCaution, raidReadiness, raidWait, scoutPage, scoutStamp, tacticalChoices } from '../src/game/tactics';
 import { moves } from '../src/game/war';
 
 function unit(n: number, typeId: number) {
@@ -41,6 +41,7 @@ const away = { ...me, fleet: { ...me.fleet!, status: 'away', locationId: foe.pla
 assert.equal(raidReadiness(away,foe),'guarded');
 assert.equal(raidReadiness(away,pack(3,[])),'elsewhere');
 assert.equal(currentRaid(away),'#/prowl/1-2');
+assert.equal(currentRaid(away,true),'#/prowl/lantern~1-2');
 assert.equal(currentRaid({...away,target:null}),'#/prowl');
 assert.equal(raidReadiness(null,away),'open');
 
@@ -75,3 +76,24 @@ assert.equal(scoutPage(dens.slice(7),40,1,'1-144'),0);
 assert.equal(scoutPage(dens.slice(0,51),40,2,'1-184'),1);
 assert.equal(scoutPage([],40,2),0);
 console.log('tactics: risk wording, same-realm cover and returning to a moving roster passed');
+
+assert.deepEqual(inKingRange(null,foe),[]);
+assert.deepEqual(inKingRange(me,foe).map(u => u.typeId),[1,8,9]);
+mine[1].online = false;
+assert.deepEqual(inKingRange(me,foe).map(u => u.typeId),[1,9]);
+assert.deepEqual(inKingRange(me,away),[]);
+assert.match(denRisk({...me,ore:1}), /1 shard exposed/);
+assert.match(denRisk({...me,ore:0}), /king/);
+const recent = { offline: false, lost: false, source:'clan', readAt:1000, now:1200, maxAge:1000 };
+assert.equal(scoutStamp(recent), '');
+assert.equal(scoutStamp({...recent,now:2000}), 'STALE');
+assert.equal(scoutStamp({...recent,lost:true}), 'FEED DOWN');
+assert.equal(scoutStamp({...recent,source:'cache'}), 'SAVED');
+assert.equal(scoutStamp({...recent,failed:true}), 'SAVED');
+assert.equal(scoutStamp({...recent,offline:true,source:'cache'}), 'OFFLINE');
+assert.equal(raidWait('soulstone sealed'),'UNLOCK PAW');
+assert.equal(raidWait('previous action landing'),'OTHER MOVE FIRST');
+assert.equal(raidWait('charging 3/5'),'PULSE 3/5');
+assert.equal(raidWait('next bell'),'NEXT BEAT');
+assert.equal(raidWait('engine-specific details'),'RETRYING');
+console.log('tactics: available Kin, den exposure, offline and waiting status passed');
