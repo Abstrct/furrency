@@ -8,7 +8,7 @@ export function soundControls() {
     audio.muted = !audio.muted;
     try { localStorage.setItem('furrency.sfx', audio.muted ? 'off' : 'on'); } catch { /* this visit */ }
     paint();
-    audio.pop();
+    audio.preview();
   } });
   const music = h('button', { type: 'button', class: 'ibtn', 'aria-label': 'Music', onclick: () => { ambience.toggle(); paint(); } });
   function paint() {

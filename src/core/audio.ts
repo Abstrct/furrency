@@ -2,6 +2,8 @@
  * Short comic sounds (coin clink, pop, punch, zap, a wolf howl when a proof lands) and a soft
  * night groove underneath: a plucked bass walking four chords with a ticking hat. */
 
+import { playTap, playEffect, stopEffects, type Tap } from './tap';
+
 let shared: AudioContext | null = null;
 function ac(): AudioContext | null {
   try { shared ??= new AudioContext(); } catch { return null; }
@@ -10,12 +12,22 @@ function ac(): AudioContext | null {
 }
 
 class Sfx {
-  muted = false;
-  private clickPending = false;
+  private silent=false;
+  get muted(){return this.silent;}
+  set muted(value:boolean){this.silent=value;if(value)stopEffects();}
   constructor() { try { this.muted = localStorage.getItem('furrency.sfx') === 'off'; } catch { /* default on */ } }
-  private go(): AudioContext | null { return this.muted ? null : ac(); }
-  private tone(freq: number, dur: number, type: OscillatorType, gain: number, glide?: number, at = 0) {
-    const c = this.go(); if (!c) return;
+  /** The player explicitly requested audio. Reuse the live graph from here. */
+  preview() {
+    if(this.muted)return;
+    ac();
+    this.pop();
+  }
+  private cue(key:string, duration:number, draw:(c:BaseAudioContext)=>void) {
+    if(this.muted)return;
+    if(!shared)return void playEffect(key,duration,draw);
+    draw(ac()!);
+  }
+  private tone(c:BaseAudioContext, freq: number, dur: number, type: OscillatorType, gain: number, glide?: number, at = 0) {
     const t = c.currentTime + at;
     const o = c.createOscillator(), g = c.createGain();
     o.type = type; o.frequency.setValueAtTime(freq, t);
@@ -23,8 +35,7 @@ class Sfx {
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     o.connect(g).connect(c.destination); o.start(t); o.stop(t + dur + 0.05);
   }
-  private noise(dur: number, gain: number, freq = 1200, at = 0) {
-    const c = this.go(); if (!c) return;
+  private noise(c:BaseAudioContext, dur: number, gain: number, freq = 1200, at = 0) {
     const t = c.currentTime + at;
     const buf = c.createBuffer(1, Math.max(1, Math.floor(c.sampleRate * dur)), c.sampleRate);
     const d = buf.getChannelData(0);
@@ -34,37 +45,51 @@ class Sfx {
     g.gain.value = gain;
     s.connect(f).connect(g).connect(c.destination); s.start(t);
   }
-  coin() { this.tone(1318, 0.09, 'square', 0.05); this.tone(1976, 0.22, 'square', 0.05, undefined, 0.07); }
-  pop() { this.tone(420, 0.12, 'sine', 0.22, 900); }
-  click(sound:'tap'|'pop'='tap') {
-    if (this.muted) return;
-    const play = () => sound==='pop' ? this.pop() : this.tone(760, 0.05, 'triangle', 0.1);
-    // Opening the system audio device can take a couple hundred milliseconds.
-    // Let the first UI response paint before opening it. Only defer an
-    // incidental click, never a gameplay cue or an explicit sound toggle.
-    if (!shared && typeof navigator !== 'undefined' && navigator.userActivation?.isActive &&
-        typeof requestAnimationFrame === 'function') {
-      if (this.clickPending) return;
-      this.clickPending = true;
-      const start = performance.now();
-      requestAnimationFrame(() => requestAnimationFrame(() => {
-        this.clickPending = false;
-        if (!shared && !document.hidden && performance.now() - start < 300) {
-          play();
-        }
-      }));
-      return;
-    }
-    play();
+  coin() {
+    this.cue('coin',.32,c=>{
+      this.tone(c,1318,.09,'square',.05);
+      this.tone(c,1976,.22,'square',.05,undefined,.07);
+    });
   }
-  pow() { this.noise(0.22, 0.5, 900); this.tone(140, 0.25, 'sawtooth', 0.18, 50); }
-  zap() { this.tone(1600, 0.2, 'sawtooth', 0.07, 220); }
-  thud() { this.tone(90, 0.3, 'sine', 0.35, 40); this.noise(0.1, 0.25, 300); }
-  dig() { this.noise(0.12, 0.3, 500); this.noise(0.1, 0.25, 700, 0.12); }
-  forge() { this.tone(980, 0.5, 'triangle', 0.06); this.tone(1470, 0.6, 'triangle', 0.04, undefined, 0.05); this.noise(0.4, 0.08, 3000); }
+  pop() { this.click('pop'); }
+  click(sound:Tap='tap') {
+    if(this.muted)return;
+    if(!shared)return playTap(sound);
+    if(sound==='pop')this.tone(ac()!,420,.12,'sine',.22,900);
+    else if(sound==='stamp')this.thud();
+    else this.tone(ac()!,760,.05,'triangle',.1);
+  }
+  pow() {
+    this.cue('pow',.3,c=>{
+      this.noise(c,.22,.5,900);
+      this.tone(c,140,.25,'sawtooth',.18,50);
+    });
+  }
+  zap() { this.cue('zap',.25,c=>this.tone(c,1600,.2,'sawtooth',.07,220)); }
+  thud() {
+    this.cue('thud',.35,c=>{
+      this.tone(c,90,.3,'sine',.35,40);
+      this.noise(c,.1,.25,300);
+    });
+  }
+  dig() {
+    this.cue('dig',.3,c=>{
+      this.noise(c,.12,.3,500);
+      this.noise(c,.1,.25,700,.12);
+    });
+  }
+  forge() {
+    this.cue('forge',.7,c=>{
+      this.tone(c,980,.5,'triangle',.06);
+      this.tone(c,1470,.6,'triangle',.04,undefined,.05);
+      this.noise(c,.4,.08,3000);
+    });
+  }
   /** A small wolf howl: a voice that rises, wavers and falls. */
   howl(gain = 0.08) {
-    const c = this.go(); if (!c) return;
+    this.cue('howl'+gain,1.8,c=>this.voice(c,gain));
+  }
+  private voice(c:BaseAudioContext, gain:number) {
     const t = c.currentTime;
     const o = c.createOscillator(), o2 = c.createOscillator(), lfo = c.createOscillator(), lg = c.createGain(), g = c.createGain(), f = c.createBiquadFilter();
     o.type = 'sawtooth'; o2.type = 'triangle';
@@ -83,7 +108,9 @@ class Sfx {
     else if (name === 'youExploded') this.thud();
     else this.zap();
   }
-  bell(freq = 523.25, gain = 0.2, decay = 1.2) { this.tone(freq, decay, 'triangle', gain); }
+  bell(freq = 523.25, gain = 0.2, decay = 1.2) {
+    this.cue(['bell',freq,gain,decay].join('/'),decay+.05,c=>this.tone(c,freq,decay,'triangle',gain));
+  }
 }
 
 /* The night groove. */
