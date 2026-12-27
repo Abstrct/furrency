@@ -55,6 +55,13 @@
 .rp-risk { margin:0; padding:10px; background:#41223c; border:1px solid #df755a; border-radius:10px; color:#ffe4ac;
   font-size:clamp(14px,min(1.62cqw,2.5cqh),19px); justify-content:flex-start; }
 .rp-risk svg { flex-shrink:0; }
+.rp-grid a.rp-solo {
+  font:800 clamp(12px,min(1.62cqw,2.5cqh),19px)/1.2 var(--ui);
+  background:linear-gradient(112deg,#662737,#45213a); border-color:#ff956d; color:#ffe6b5;
+  padding:clamp(4px,1.2cqh,10px); min-height:38px; text-align:left; box-shadow:none;
+}
+.rp-solo b { color:var(--paper); }
+.rp-solo :last-child.gl { margin-left:auto; }
 .rp-tools button { flex:1; padding-inline:4px; gap:4px; font-size:clamp(16px,min(1.85cqw,3.1cqh),23px); }
 .rp-tools .rp-howl { flex:1.6; }
 .rp-actions .rp-go,.rp-choice .rp-confirm { flex:1; font-size:clamp(21px,min(2.85cqw,4.6cqh),38px);
@@ -111,6 +118,10 @@ body[data-route=prowl]:has(.raid-finish, .raid-status, .prowl-view .refusal, .rp
 }
 @container sortie ((width < 760px) and (height >= 440px)) or (aspect-ratio <= 1/1) {
   .rp-grid { grid-template-areas:"header" "sky" "panel"; grid-template-columns:1fr; grid-template-rows:auto minmax(0,1fr) minmax(0,1.1fr); }
+  /* Fit the additional solo warning before allocating the scenery.
+     Leave the preview itself scrollable on very short screens. */
+  .rp-grid:has(.rp-solo) { grid-template-rows:auto minmax(0,1fr) auto; }
+  .rp-panel:has(.rp-solo) { max-height:calc(100cqh - 154px); }
   .rp-head strong { font-size:clamp(23px,7.1cqw,49px); }
   .rp-grid .rp-head a { padding-inline:6px; font-size:clamp(16px,4.5cqw,23px); }
   .rp-names b { font-size:clamp(16px,4cqw,28px); }
@@ -159,6 +170,10 @@ body[data-route=prowl]:has(.raid-finish, .raid-status, .prowl-view .refusal, .rp
   .rp-facts .rp-stamp { font-size:11px; padding:2px; }
   .rp-actions .rp-go { font-size:18px; }
   .rp-actions .rp-go small { font-size:10px; }
+  .rp-panel:has(.rp-solo) { gap:3px; padding:3px 7px 6px; }
+  .rp-panel:has(.rp-solo) .rp-plan h1 { margin-bottom:1px; font-size:23px; }
+  .rp-panel:has(.rp-solo) .rp-plan b { font-size:15px; }
+  .rp-panel:has(.rp-solo) .rp-plan p { margin-top:2px; }
 }
 @container sortie (width < 550px) and (height < 440px) and (aspect-ratio > 1/1) {
   .rp-head strong { max-width:77px; text-align:center; }
@@ -176,6 +191,9 @@ body[data-route=prowl]:has(.raid-finish, .raid-status, .prowl-view .refusal, .rp
   }
   .prowl-view .raid-status { max-width:100%; }
   .raid-status .raid-links { grid-column:1/-1; }
+  .prowl-view .rp-choice[data-action=send] { padding:7px 12px; }
+  .prowl-view .rp-choice[data-action=send] p { margin-top:4px; line-height:1.17; }
+  .prowl-view .rp-choice[data-action=send] button { min-height:40px; }
 }
 @media (max-width:720px), (max-height:570px) {
   .prowl-view .warbar .rp-ward svg,.prowl-view .warbar .rp-ward span { display:none; }

@@ -56,7 +56,7 @@ async function scenes({me,rival,paw,job,load,txq,empire}) {
     Object.assign(live,{height:260,state:'live'});
     Object.assign(rival.fleet,{status:'onStation',locationId:rival.planetId});
     Object.assign(rival,{target:null,readHeight:260});
-    me.structs.get('5-11').destroyed=false;
+    Object.assign(me.structs.get('5-11'),{destroyed:false,health:6,online:true});
     rival.name=phase==='empty'?'PinklewhiskerPenguinTheMagnificent':'Prickle';
     Object.assign(me,{ore:phase==='loot'?4:0,readHeight:phase==='loot'?200:255,readAt:Date.now()});
     Object.assign(me.fleet,{status:'onStation',locationId:me.planetId});
@@ -94,6 +94,14 @@ async function scenes({me,rival,paw,job,load,txq,empire}) {
     Object.assign(rival.fleet,{status:'onStation',locationId:rival.planetId});
     Object.assign(rival,{target:null,readHeight:height});
     empire.emit();
+  };
+  window.lastStand=()=>{
+    me.ore=4;
+    announce({height:264,hash:'test-final-defense',events:[
+      {type:'EventAttack',data:{attackerPlayerId:rival.playerId,attackerStructId:'5-22',attackerStructTypeId:1,
+        attackerHealthAfter:6,eventAttackShotDetail:[{targetStructId:'5-11',targetPlayerId:me.playerId,
+          targetStructTypeId:1,targetDestroyed:true,targetHealthAfter:0,damage:2,targetHealthMax:6}]}}
+    ]});
   };
   window.defend=mode=>{
     const raid=(status,fleetId=rival.fleetId,planetId=me.planetId)=>({type:'EventRaid',data:{eventRaidDetail:{fleetId,planetId,status}}});
@@ -182,6 +190,10 @@ try {
       await sleep(80);
     }
     async function fit(){
+      // The strike dock becomes an inline-size query container only when
+      // the receipt replaces the watch or battle panel. Allow a layout
+      // pass for the new container before hit testing in landscape.
+      await p.eval('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))');
       const result=await p.eval(`
         const card=document.querySelector('.raid-finish'),art=card.querySelector('canvas');
         const rect=card.getBoundingClientRect(),view=card.closest('.prowl-view').getBoundingClientRect();
@@ -260,6 +272,18 @@ try {
       }
       for(const [mode,label] of [['stolen','−2 SHARDS'],['held','DEN HELD'],['withdrew','RIVAL LEFT']]){
         await row('defend');
+        if(mode==='stolen'){
+          await p.eval('lastStand()');
+          await wait(q('.raid-watch')+' && '+q('.prowl-view .stage')+'.__hits?.length===0');
+          assert(!await p.eval('!!'+q('.raid-auto,.prowl-actions,.raid-finish')),'Enabled moves after last defender fell');
+          assert.match(await p.eval(q('.warbar')+'.innerText'),/Under raid/i);
+          assert.match(await p.eval(q('.raid-watch')+'.innerText'),/4 shards at risk/i);
+          assert(await p.eval('!!'+q('.raid-watch a[href="#/den"]')));
+          await tap('.raid-watch .raid-check');await shot('last-defender');
+          await p.eval('refreshPanel("down");defend("down")');
+          assert.match(await p.eval(q('.raid-watch')+'.innerText'),/Result unknown/i);
+          await p.eval('refreshPanel("home")');
+        }
         if(mode==='withdrew')await p.eval('leaveDen(268)'); // same-block refresh race
         await p.eval('defend('+JSON.stringify(mode)+');leaveDen(268)');
         await wait(q('.raid-finish.'+mode));

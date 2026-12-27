@@ -3,14 +3,28 @@
 import type { Chief } from '../net/roster';
 import type { PlayerState } from '../game/empire';
 import { denStatus } from '../game/hunt-guide';
-import { inKingRange } from '../game/tactics';
-import { readyToLeave, snatchThreats } from '../game/raid-brief';
+import { fleetUnknown, inKingRange } from '../game/tactics';
+import { atDen, readyToLeave, snatchThreats } from '../game/raid-brief';
 import { alive, forecast, guardsOf, reach, wyrmOf } from '../game/war';
 
 type Row = Pick<Chief, 'id' | 'planetId' | 'fleetId' | 'ore' | 'lastAction'>;
 type Den = { mine: boolean; ore: number; nap: number };
 
 export const quietLoot = (d: Den) => !d.mine && d.ore > 0 && d.nap > 600 && Number.isSafeInteger(d.nap);
+export type HuntFilter = 'all' | 'rich' | 'nap' | 'quiet';
+export const filterOn = (filter:HuntFilter,key:Exclude<HuntFilter,'quiet'>) =>
+  filter===key || filter==='quiet' && key!=='all';
+
+export function toggleFilter(filter:HuntFilter,key:Exclude<HuntFilter,'quiet'>):HuntFilter {
+  if (key==='all' || filter===key) return 'all';
+  if (filter==='quiet') return key==='rich' ? 'nap' : 'rich';
+  return filter==='all' ? key : 'quiet';
+}
+
+export function filterDen(d:Den,filter:HuntFilter) {
+  return filter==='all' || (!d.mine && (filter==='quiet' ? quietLoot(d) :
+    filter==='rich' ? d.ore>0 : d.nap>600 && Number.isSafeInteger(d.nap)));
+}
 function priority(d: Den) {
   if (d.mine) return 0;
   if (!d.ore) return -1;
@@ -53,26 +67,37 @@ export function betterPick(old: PickedDen | undefined, next: PickedDen | undefin
 export function inspectDen(row: Row, foe: PlayerState, me: PlayerState | null, quiet: boolean, now: number) {
   const king = wyrmOf(foe), fleet = foe.fleet;
   const away = fleet?.status === 'away';
+  // Use Prowl's exact ownership and location checks. The away king may
+  // be at OUR den, where their home Ward and stored loot are irrelevant.
+  const raiding = atDen(me,foe);
+  const atHome = atDen(foe,me);
+  const defending = atHome && me?.fleet?.status!=='away';
+  const conflict = away && !!me?.planetId && fleet.locationId===me.planetId && !atHome;
   const changed = row.id !== foe.playerId || row.planetId !== foe.planetId || (row.fleetId && row.fleetId !== foe.fleetId) ||
     row.lastAction > foe.lastAction || row.ore !== foe.ore;
   // A missing slot read is not evidence that the king has no bodyguards.
   const missing = (id: string) => !!id && !foe.structs.get(id)?.type;
-  const incomplete = !away && (king?.defenders?.some(missing) ||
+  const incomplete = conflict || (!away || defending) && (fleetUnknown(foe) || king?.defenders?.some(missing) ||
     [fleet?.land, fleet?.air, fleet?.water, fleet?.space].some(ids => ids?.some(missing)));
   const state = changed ? 'unknown' : denStatus(foe, me);
   const stamp = changed ? 'CHANGED' : !fresh(foe.readAt, now) ? 'STALE' : incomplete ? 'PARTIAL' : '';
-  const guards = !away && king && alive(king) && king.online ? guardsOf(king, foe) : [];
-  const pack = [...foe.structs.values()].filter(s => alive(s) && s.type!.category === 'fleet' && s.typeId !== 1);
+  const guards = (!away || defending) && king && alive(king) && king.online ? guardsOf(king, foe) : [];
+  const squad = [...foe.structs.values()].filter(s => alive(s) && s.type!.category === 'fleet');
+  const pack = squad.filter(s => s.typeId !== 1);
   const fighters = away ? [] : pack.filter(s => s.online);
-  const threats = me && fighters.length ? snatchThreats(me, foe).length : 0;
+  const ourKing=wyrmOf(me);
+  const threats = defending && ourKing ? squad.filter(s=>s.online && reach(s,ourKing).weapon) :
+    me && fighters.length ? snatchThreats(me, foe) : [];
   const shield = foe.planet?.planetAttributes?.planetaryShield;
   const ward = shield == null || String(shield).trim()==='' ? NaN : Number(shield);
   // A fallen king opens the snatch, but the rest of the pack still fights.
-  const warning = threats ? threats + (threats === 1 ? ' foe' : ' foes') + ' could hit your king during the snatch.' :
+  const warning = threats.length ? threats.length + (threats.length === 1 ? ' foe' : ' foes') + ' could hit your king during the snatch.' :
     fighters.length ? 'Their pack can still fight during the snatch.' : '';
-  const danger = ward > 25 ? warning + (warning ? ' High Ward can slow it.' : 'High Ward can slow the snatch.') : warning;
-  const title = state === 'full' ? 'SKY FULL' : state === 'unknown' || incomplete ? 'UNKNOWN' :
-    state === 'open' ? 'OPEN' : guards.length ? guards.length + (guards.length === 1 ? ' GUARD' : ' GUARDS') :
+  const danger = defending ? threats.length ? threats.length+(threats.length===1?' foe can':' foes can')+' reach your king. Check the fight in Prowl.' :
+    'Their pack is at your Den. Check the fight in Prowl.' :
+    ward > 25 ? warning + (warning ? ' High Ward can slow it.' : 'High Ward can slow the snatch.') : warning;
+  const title = defending ? 'DEN ALERT' : state === 'full' ? 'SKY FULL' : state === 'unknown' || incomplete ? 'UNKNOWN' :
+    state === 'open' ? danger ? 'SNATCH RISK' : 'OPEN' : guards.length ? guards.length + (guards.length === 1 ? ' GUARD' : ' GUARDS') :
       pack.length ? 'NO GUARDS' : 'LONE KING';
   const reachers = inKingRange(me, foe);
   let pick: PickedDen | undefined;
@@ -96,5 +121,5 @@ export function inspectDen(row: Row, foe: PlayerState, me: PlayerState | null, q
       pick = { id, planetId, fleetId, ore, lastAction, title, rank: tier + (quiet ? 4 : 0), at: foe.readAt, myRead: me.readAt };
     }
   }
-  return { state, title, stamp, guards, pack, reachers, pick, riskyDuel, danger };
+  return { state, title, stamp, guards, pack, reachers, pick, riskyDuel, danger, threats, defending, raiding };
 }

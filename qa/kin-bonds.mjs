@@ -29,7 +29,12 @@ async function setup({me,rival,paw,job,load,typeOf,txq,empire}) {
     const j=job('Struct'+name,status,{height});
     Object.assign(j.msgs[0].value,values); return j;
   };
+  const crew={type:'EventFleet',data:{id:me.fleetId,owner:me.playerId,commandStruct:'5-11',status:'onStation'}};
   txq.jobs=[
+    job('PlanetRaidComplete','success',{height:97,events:[crew,{type:'EventRaid',data:{fleetId:me.fleetId,status:'raidSuccessful'}}]}),
+    job('FleetMove','success',{height:92,msgs:[{typeUrl:'/qa.MsgFleetMove',value:{fleetId:me.fleetId,destinationLocationId:rival.planetId}}],
+      events:[{...crew,data:{...crew.data,status:'away'}},{type:'EventRaid',data:{fleetId:me.fleetId,status:'initiated',planetId:rival.planetId}}]}),
+    job('PlanetExplore','success',{height:78,msgs:[{typeUrl:'/qa.MsgPlanetExplore',value:{playerId:me.playerId}}],events:[crew]}),
     record('Attack',94,{operatingStructId:'5-30',targetStructId:'5-31'}),
     record('BuildComplete',80,{structId:'5-30'}),
     record('DefenseSet',95,{defenderStructId:'5-30',protectedStructId:'5-31'},'pending'),
@@ -60,12 +65,12 @@ async function setup({me,rival,paw,job,load,typeOf,txq,empire}) {
 const browser=await launchChrome({gpu:true,extraArgs:['--disable-background-networking',
   '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost']});
 try {
-  for (const [width,height] of [[320,568],[568,320],[390,844],[1360,820]]) {
+  for (const [width,height] of [[320,480],[320,568],[568,320],[390,844],[1360,820]]) {
     const p=await browser.newPage({isolated:true,width,height}),mobile=width<800;
     const q=sel=>'document.querySelector('+JSON.stringify(sel)+')';
     const ready=sel=>p.waitFor(q(sel)+' && !document.querySelector(".wipe")',{timeout:6500,every:45});
     const shot=async name=>{
-      if (process.env.DEN_SHOTS) await p.screenshot(join(process.env.DEN_SHOTS,width+'-'+name+'.png'));
+      if (process.env.DEN_SHOTS) await p.screenshot(join(process.env.DEN_SHOTS,width+'-'+(height===480?'short-':'')+name+'.png'));
     };
     const tap=async sel=>{
       await ready(sel);
@@ -87,6 +92,10 @@ try {
         .filter(e=>e.scrollWidth>e.clientWidth+1 || e.scrollHeight>e.clientHeight+1)
         .map(e=>[e.className,e.clientWidth,e.scrollWidth,e.clientHeight,e.scrollHeight])`);
       assert.deepEqual(clipped,[],'cropped at '+width+': '+JSON.stringify(clipped));
+      const tiny=await p.eval(`[...document.querySelectorAll('.kb-dialog button,.kb-dialog input')]
+        .filter(e=>e.offsetWidth && Math.min(e.offsetWidth,e.offsetHeight)<40)
+        .map(e=>[e.className,e.offsetWidth,e.offsetHeight])`);
+      assert.deepEqual(tiny,[],'small controls at '+width+': '+JSON.stringify(tiny));
     };
     try {
       await p.setViewport(width,height,{mobile,scale:width===390?2:1});
@@ -121,6 +130,12 @@ try {
       await shot('den'); await tap('.den-homecoming'); await ready('.homecoming');
       await tap('.homecoming [href="#/den"]');
       await ready('.den-homecoming[data-unread=false]');
+      await tap(kin(11)); await tap('.kb-open'); await ready('.kb-dialog[open]');
+      await tap('.kb-deeds');
+      assert.match(await p.eval(q('.kb-history')+'.textContent'),/Led us homeBeat 97Led the packBeat 92Found our DenBeat 78/);
+      await fits(); await shot('leader');
+      if (height>=750) assert(await p.eval(`const e=${q('.kb-history')};return e.scrollHeight<=e.clientHeight`),'leader history clipped');
+      await p.key('Escape'); await sleep(180);
       await tap(kin(30)); await shot('selected'); await tap('.kb-open');
       await ready('.kb-dialog[open]'); await shot('friends'); await fits();
       const quirk=await p.eval(q('.kb-label small')+'.textContent');
@@ -128,6 +143,11 @@ try {
       await p.eval(q('#kb-name')+'.value="<bad>"; tick()'); await tap('.kb-save');
       assert(await p.eval('!!'+q('#kb-name[aria-invalid=true]')));
       await shot('edit'); await fits();
+      if (height<510) {
+        await p.eval(q('#kb-name')+'.value="WWWWWWWWWWWWWW"'); await tap('.kb-save');
+        await shot('long'); await fits();
+        await tap('.kb-edit'); await fits();
+      }
       await p.eval(q('#kb-name')+'.value="Honey Bear"'); await tap('.kb-save');
       assert.equal(await p.eval(q('.kb-label h2')+'.textContent'),'Honey Bear');
       await tap('.kb-friend');

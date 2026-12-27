@@ -11,6 +11,9 @@ async function scenarios({me,rival,paw,job,load,typeOf,txq,empire}) {
   const {live}=await load('chain/live'), {pow}=await load('pow/pow'), {leader}=await load('core/leader');
   const {dailyLead}=await load('game/shift-live'), {renameKin}=await load('game/kin-bonds');
   const {wallet}=await load('wallet/wallet');
+  // Jobs are static examples. The background pump must never attempt them
+  // or discard them for lacking real signing metadata between assertions.
+  txq.step=async()=>false;
   window.dailyHint=()=>dailyLead(me);
   window.nick=()=>renameKin(me.playerId,'5-15','Cinnamon-Swirl');
   window.show('chief');
@@ -54,14 +57,23 @@ async function scenarios({me,rival,paw,job,load,typeOf,txq,empire}) {
     for (const typeId of phase==='growing'?[14]:holding || last || phase==='raided' ? [14,15] : []) {
       // Give the raided crew their own IDs. Their partial credit cannot
       // become a second (final) step in the same UTC window.
-      const id='5-'+(phase==='raided'?typeId+20:typeId), type=typeOf(typeId), mine=typeId===14;
+      const freshForge=typeId===15 && ['callWait','callHeld','forgeReady'].includes(phase);
+      const id='5-'+(freshForge?55:phase==='raided'?typeId+20:typeId), type=typeOf(typeId), mine=typeId===14;
       const online=!mine && ['paused','wait','active','manual','pending','claimUnknown','heating','sent'].includes(phase);
       const won=mine ? ['paid','full'].includes(phase) || last : phase==='settled' || phase==='unpaid';
-      const progress=offset>0 || won ? 0 : phase==='growing'?1:mine?2:last?5:4;
+      const progress=offset>0 || won || freshForge ? 0 : phase==='growing'?1:mine?2:last?5:4;
       const solvedToday=phase==='growing'||phase==='raided'||won;
       const nextStep=progress+1, required=mine?3:6;
       me.structs.set(id,{id,typeId,type,built:true,online,health:type.maxHealth,locationId:me.planetId,
         ambit:'land',slot:typeId-14,defenders:[]});
+      if (!mine && (phase==='callWait' || phase==='callHeld')) {
+        me.structs.get(id).built=false;
+        Object.assign(live,{blockTime:1.5,steadyBlockTime:1.5});
+        pow.tasks.set('call:'+id,{id:'call:'+id,playerId:me.playerId,objectId:id,kind:'build',
+          blockStart:93,range:100,firstLegal:129,best:{score:1n},status:'idle',label:'HOWL · CALL',
+          holdUntil:phase==='callHeld' ? 150 : undefined, hashes:0,rate:0,workers:0});
+        continue;
+      }
       book[id]=phase==='missing' ? null : {playerId:me.playerId,height:100+offset,structId:id,
         planetId:me.planetId,kind:mine?'mine':'refine',required,progress,nextStep,solvedToday,online,attempt:'1',
         activation:phase==='raid'?'under_raid':'',submission:'',deadline:deadline+offset*86400,
@@ -217,8 +229,13 @@ try {
       await tap('[data-worker="14"] .ds-cta');
       await wait(q('.den-pack [data-key="5-14"]')+'.ariaPressed==="true" && !'+q('.den-shift'));
       await open();
+      await phase('callWait'); await word('WAITING TO SEND · ~40S'); await fits(); await shot('solved');
+      await phase('callHeld'); await word('WAITING TO SEND');
+      assert(!await p.eval(q('.den-shift')+'.innerText.includes("~40S")'));
+      await phase('forgeReady'); await word('Wake me six days in a row'); await fits();
       for (const [key,text] of [['queued','NEXT BEAT'],['unknown','UNCONFIRMED'],['low','Short by 300'],['locked','PAW LOCKED'],['raid','UNDER PROWL'],['away','pack is away'],['paused','HOWL PAUSED'],['wait','WAITING TO SEND'],['active','HOWLING HERE'],['pending','SENT'],['claimUnknown','UNCONFIRMED'],['manual','AUTO CLAIM OFF']]) {
         await phase(key); await word(text); await fits();
+        if (key==='wait') await word('WAITING TO SEND · ~25S');
         if (key==='locked') {
           assert(!await p.eval(q('.den-shift')+'.innerText.includes("Cinnamon-Swirl")'));
           assert(await p.eval(q('.ds-switch')+'.disabled'));

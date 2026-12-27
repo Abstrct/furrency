@@ -193,3 +193,27 @@
   .pact-homecoming .pact-intro { font-size:14px; line-height:1.22; }
   .pact-panel .pact-homecoming .cbtn.big { font-size:24px; min-height:47px; }
 }
+
+.pact-hello { margin-top:12px; text-align:center; color:var(--ink); }
+.pact-hello p { margin:0; font:850 16px/1.24 var(--ui); overflow-wrap:anywhere; }
+.pact-hello small { display:block; margin-top:6px; font:750 12px/1.2 var(--ui); color:#51456b; }
+.pact-names:not([hidden]) { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; margin-top:10px; }
+.pact-names button {
+  min-height:44px; padding:4px 2px; border-radius:12px; font:19px/1 var(--boom);
+  border:2px solid var(--ink); background:#fff; color:var(--ink); box-shadow:0 3px var(--ink); touch-action:manipulation;
+}
+.pact-names button[aria-pressed=true] { background:var(--cyan); transform:translateY(2px); box-shadow:0 1px var(--ink); }
+.pact-names button:hover { border-color:#614acc; }
+@media (max-height:700px) {
+  .pact-homecoming .pact-welcome :is(.pact-portrait,canvas) { max-width:100px; }
+  .pact-hello { margin-top:7px; }
+  .pact-hello p { font-size:14px; }
+  .pact-names button { font-size:17px; }
+  .pact-homecoming > .row { margin-top:9px!important; }
+}
+@media (max-height:450px) and (min-width:500px) {
+  .pact-homecoming { gap:5px 10px; }
+  .pact-hello { margin:0; }
+  .pact-names:not([hidden]) { margin-top:5px; }
+  .pact-names button { font-size:16px; }
+}

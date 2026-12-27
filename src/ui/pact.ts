@@ -7,6 +7,7 @@ import { phraseProblem } from '../wallet/keys';
 import { canEditEnlistment, editEnlistment, enlist, enlisting, retryEnlist } from '../game/enlist';
 import { explore } from '../game/onboard';
 import { arrivalCard, checkDen, firstDen } from './arrival';
+import { firstKing } from './first-king';
 import { guilds, guildsNow, DEFAULT_GUILD, type GuildEntry } from '../guild/directory';
 import { worldLabel, clanColor, clanName, speak } from '../lore';
 import { glyph } from './glyphs';
@@ -264,14 +265,14 @@ export function openPact(start?: unknown) {
       return;
     }
 
-    if (joinedHere && a?.playerId && empire.commander?.planetId && wallet.unlocked) {
+    if (joinedHere && a?.playerId && empire.commander?.playerId===a.playerId && empire.commander.planetId && wallet.unlocked) {
       const clanWord = (job?.guildName || clanOf(empire.commander.guildId || clan)).toUpperCase();
       body.append(head('DEN FOUND!', 'var(--yellow)'), road(4),
         h('div', { class:'pact-homecoming' },
         h('div', { class:'pact-welcome' }, chiefPortrait(), kinIcon(1, 140, { crown: true }),
           h('strong', null, worldLabel(job?.name || name || empire.commander.name).toUpperCase()),
           h('span', { class:'pact-banner' }, glyph('clan',17), worldLabel(clanWord))),
-        h('p', { class: 'pact-intro', style: { textAlign: 'center' } }, 'Sun Lion says, “Scout in Hunt. I’ll bravely guard the Den from here.”'),
+        firstKing(a.playerId),
         h('div', { class: 'row center', style: { marginTop: '16px' } },
           h('button', { type: 'button', class: 'cbtn big yellow', onclick: () => {
             try { sessionStorage.setItem('furrency.hatch', '1'); } catch { /* none */ }
@@ -350,7 +351,7 @@ export function openPact(start?: unknown) {
           solo ? null : guest);
       body.append(head(solo ? 'PLAY YOUR WAY' : 'JOIN LIVE', 'var(--yellow)'),
         solo ? guide(8, 'Boulder Boar', 'Meet me in your Nook! For live clan raids, bring a Paw.') :
-          guide(1, 'Sun Lion', 'You lead, I guard! A Paw unlocks a clan, a Den and raids against other players.'),
+          guide(1, 'Sun Lion', 'You lead, I’m coming with you! A Paw unlocks a clan, a Den and raids against other players.'),
         choices,
         h('div', { class: 'pact-foot' }, h('span', null, NET === 'MAINNET' ? 'MAINNET' : NET + ' · NO MONEY'),
           h('a', { href: '#/den', onclick: close }, 'PEEK AT A DEN', glyph('go', 15))),

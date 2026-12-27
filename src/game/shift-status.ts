@@ -46,6 +46,9 @@ export interface DeviceWork {
   finished: boolean;
   ready: boolean;
   blocked: boolean;
+  /** Time to an eligible beat, never a promise of arrival or payout. */
+  estimate?: string;
+  calling?: boolean;
 }
 
 /** Wording shared by the two workers. Being enabled alone proves nothing
@@ -58,7 +61,12 @@ export function workNotice(d: DeviceWork): Notice {
   if (d.blocked) return notice('CLAIM ON HOLD','The Den must clear the hold before this move can land.');
   if (d.finished) {
     if (!d.autoSubmit) return notice('READY · AUTO CLAIM OFF','Your Howl is finished. Review auto claim to send it when the window opens.');
-    if (!d.ready) return notice('WAITING TO SEND','Your Howl is finished. Keep this tab open for the next allowed beat.');
+    if (!d.ready) {
+      const eta = d.enabled && d.estimate ? ' · '+d.estimate : '';
+      return notice('WAITING TO SEND'+eta,d.calling ?
+        'Call solved! Keep this tab open until the next allowed beat. I’ll join once confirmed.' :
+        'Your Howl is finished. Keep this tab open for the next allowed beat.');
+    }
     return notice('READY TO SEND','Keep this tab open. Auto claim will send your finished Howl.');
   }
   if (!d.enabled) return notice('HOWL PAUSED','This device is resting. Turn Howl on to keep working.');

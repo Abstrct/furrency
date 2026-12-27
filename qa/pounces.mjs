@@ -10,7 +10,7 @@ assert(base.protocol==='http:' && ['127.0.0.1','localhost'].includes(base.hostna
 const shots=process.env.POUNCE_SHOTS;
 if(shots)await mkdir(shots,{recursive:true});
 
-async function clash({me,rival,paw,job,load,txq,empire}) {
+async function clash({me,rival,paw,job,load,typeOf,txq,empire}) {
   const {live}=await load('chain/live');
   const {wallet}=await load('wallet/wallet');
   const {toast}=await load('core/dom');
@@ -23,6 +23,14 @@ async function clash({me,rival,paw,job,load,txq,empire}) {
   window.show('chief');
   Object.assign(me,{address:paw.address,readHeight:260,readAt:Date.now(),target:rival.planet});
   Object.assign(me.fleet,{status:'away',locationId:rival.planetId});
+  const withBoar=innerWidth===568||innerWidth===1340;
+  const striker=withBoar?8:1;
+  if(withBoar){
+    const actor=me.structs.get('5-11');
+    me.structs.set('5-37',{...actor,id:'5-37'});
+    me.fleet.commandStruct='5-37';
+    Object.assign(actor,{typeId:striker,type:typeOf(striker),health:3});
+  }
   renameKin(me.playerId,'5-11','MoonberryBread');
   renameKin(rival.playerId,'5-22','DontShowMe');
   window.show('den');
@@ -44,7 +52,7 @@ async function clash({me,rival,paw,job,load,txq,empire}) {
       targetHealthAfter:hit?0:6,targetHealthMax:6,damage:hit?6:0,targetDestroyed:hit,
       targetCountered:hit,targetCounteredDamage:1,evadedByPlanetaryDefenses:!hit};
     const events=[{type:'EventAttack',data:{eventAttackDetail:{attackerStructId:'5-11',attackerPlayerId:me.playerId,
-      attackerStructTypeId:1,attackerHealthAfter:hit?5:6,eventAttackShotDetail:[shot]}}}];
+      attackerStructTypeId:striker,attackerHealthAfter:withBoar?(hit?2:3):(hit?5:6),eventAttackShotDetail:[shot]}}}];
     const height=hit?268:264;
     record('StructAttack',height,{operatingStructId:'5-11'},events);
     say(height,events);say(height,events);
@@ -62,6 +70,8 @@ try {
   for(const [width,height] of [[390,844],[320,568],[568,320],[1340,830]]){
     const p=await browser.newPage({isolated:true,width,height});
     const touch=width<800,still=width===320;
+    const withBoar=width===568||width===1340;
+    const hits=withBoar?3:2;
     const q=sel=>'document.querySelector('+JSON.stringify(sel)+')';
     const wait=expr=>p.waitFor(expr,{every:30,timeout:7000});
     const ready=sel=>wait(q(sel)+' && !'+q('.wipe'));
@@ -128,7 +138,7 @@ try {
       await ready('.prowl-actions .big');
       const mine='[data-key=next-mine]';
       assert.match(await p.eval(q(mine)+'.innerText'),/MoonberryBread/i);
-      await wait(q('.prowl-view .stage')+'.__hits?.length===2');
+      await wait(q('.prowl-view .stage')+'.__hits?.length==='+hits);
       await snap('entrance');
       await p.eval('enemySigns()');
       await ready('#signs .sign.on:last-child .sign-b');
@@ -149,22 +159,26 @@ try {
       assert(!await p.eval(q('.prowl-view')+'.textContent.includes("MoonberryBread")'));
       await p.eval('setLocked(false)');
       await p.eval('pounce(false)');await sleep(410);await snap('miss');
-      assert.equal(await p.eval(q('.prowl-view .stage')+'.__hits.length'),2);
+      assert.equal(await p.eval(q('.prowl-view .stage')+'.__hits.length'),hits);
       await sleep(780);
       await p.eval('pounce(true)');await sleep(160);await snap('solar');
       await sleep(170);await snap('contact');
       await sleep(160);await snap('fall');
-      await wait(q('.prowl-view .stage')+'.__hits?.length===1');
+      await wait(q('.prowl-view .stage')+'.__hits?.length==='+(hits-1));
       assert.equal(await p.eval('document.querySelectorAll(".fray li").length'),2,'duplicate callback');
       await p.eval('collect()');await ready('.raid-finish.loot');await sleep(790);
+      assert.match(await p.eval(q('.raid-star')+'.innerText'),/MoonberryBread.*KING KO/is);
+      assert.equal(await p.eval(q('.raid-finish canvas')+'.dataset.sig'),'ending-loot-'+(withBoar?8:1));
       assert.equal(await p.eval(q('.prowl-view .stage')+'.__hits.length'),0);
       await snap('loot');await tap('.raid-link');await ready('.raid-journal[open]');
       const recap=await p.eval(q('.raid-journal ol')+'.innerText');
+      assert.equal(await p.eval(q('.raid-journal .featured strong')+'.textContent'),'KING KO');
       assert.match(recap,/MoonberryBread/i);assert.match(recap,/BACK/);
       assert.deepEqual(recap.match(/#\d+/g),['#264','#268']);
       assert(!recap.includes('DontShowMe'));await sleep(160);await snap('log');
       await p.eval('setLocked(true)');
       await wait('!'+q('.raid-journal'));
+      assert(!await p.eval(q('.raid-star')+'.textContent.includes("MoonberryBread")'));
       await tap('.raid-link');await ready('.raid-journal[open]');
       assert(!await p.eval(q('.prowl-view')+'.textContent.includes("MoonberryBread")'));
       assert.equal(await p.eval('orders'),0);

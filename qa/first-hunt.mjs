@@ -33,6 +33,11 @@ async function attach({ me, rival, empire, load, typeOf }) {
   roster.load = async () => { counts.sweeps++; return roster.roster; };
   window.chart = mode => {
     const rows = chiefs.map(c=>({...c,ore:mode==='empty' ? 0 : c.ore}));
+    if (mode==='crowd') {
+      live.height=5500;
+      for (let n=1100;n<1180;n++) rows.push({id:'1-'+n,planetId:'2-'+n,name:'Marmot '+n,
+        guildId:'0-12',ore:n%8,lastAction:n%9===0?5499:200+n,fleetId:'9-'+n});
+    }
     if (mode==='reshuffle') rows.reverse();
     if (mode==='trail' || mode==='spooked') {
       live.height = 5500;
@@ -55,17 +60,18 @@ async function attach({ me, rival, empire, load, typeOf }) {
     roster.take({at:Date.now(),source:'chain',chiefs:mode==='gone' ? rows.filter(r=>r.id!=='1-22') : rows});
   };
   window.report = (state, id = location.hash.split('/').at(-1)) => {
-    const c = roster.get(id), away = state==='open';
+    const c = roster.get(id), incoming = state==='invader' || state==='stray', away = state==='open' || incoming;
     const f = { ...rival, playerId:id, account:-1, name:c.name, planetId:c.planetId,
-      fleetId:c.fleetId,ore:c.ore,lastAction:c.lastAction,readAt:Date.now()-(away ? 125000 : 0),
-      fleet:{ ...rival.fleet, status:away ? 'away' : 'onStation', locationId:away?'2-50':c.planetId },
+      fleetId:c.fleetId,ore:c.ore,lastAction:c.lastAction,readAt:Date.now()-(state==='open' ? 125000 : 0),
+      fleet:{ ...rival.fleet, status:away ? 'away' : 'onStation', locationId:incoming ? me.planetId : away?'2-50':c.planetId },
+      target:state==='stray'?rival.planet:incoming?me.planet:null,
       planet:{ Planet:{ id:c.planetId,owner:id,locationListCount:state==='full'?'1':'0' } },
     };
     const king = {...rival.structs.get(rival.fleet.commandStruct), online: state!=='nap'};
     f.structs = new Map([[king.id,king]]);
-    if (state==='bodyguard' || state==='partial') {
+    if (state==='bodyguard' || state==='partial' || incoming) {
       king.defenders = ['5-321'];
-      if(state==='bodyguard') f.structs.set('5-321',{...king,id:'5-321',type:typeOf(2),typeId:2,defenders:[]});
+      if(state!=='partial') f.structs.set('5-321',{...king,id:'5-321',type:typeOf(2),typeId:2,defenders:[]});
     }
     f.planet.planetAttributes = {planetaryShield:'25'};
     if (state==='fort' || state==='fallen') {
@@ -101,6 +107,7 @@ const browser = await launchChrome({gpu:true, extraArgs:[
 ]});
 try {
   for (const [width,height] of [[320,568],[568,320],[390,844],[1280,800]]) {
+    if (process.env.HUNT_WIDTH && Number(process.env.HUNT_WIDTH)!==width) continue;
     const p = await browser.newPage({isolated:true,width,height}), mobile = width<800;
     await p.setViewport(width,height,{mobile});
     await p.emulateMedia({'prefers-reduced-motion':'reduce'});
@@ -173,6 +180,8 @@ try {
       await status('unknown');
       const first = await p.eval(chosen);
       assert.match(await p.eval(q('.hunt-stamp')+'.innerText'),/Public map/);
+      assert.equal(await p.eval(q('.hunt-verdict strong')+'.innerText'),'MAP ONLY');
+      assert.match(await p.eval(q('.hunt-exposure')+'.innerText'),/Preview keeps your pack/);
       await shot('unknown');
       await tap('.hunt-freshen');
       await p.eval('report("full")');
@@ -268,6 +277,12 @@ try {
         await visibleActions();
         await shot('fort-'+state);
       }
+      assert.equal(await p.eval(q('.hunt-verdict strong')+'.innerText'),'SNATCH RISK');
+      await tap('.hunt-pack summary',true);
+      if (await p.eval('!'+q('.hunt-pack')+'.open')) await tap('.hunt-pack summary',true);
+      assert.match(await p.eval(q('.hunt-threats')+'.innerText'),/STAR BEAR ×15/);
+      await shot('threats');
+      await tap('.hunt-pack summary',true);
       await p.eval('report("nap")');
       await wait(q('.hunt-win'));
       await status('open');
@@ -278,6 +293,50 @@ try {
       assert(!await p.eval(q('.hunt-win, .hunt-recall, .hunt-pick')));
       assert.equal(await p.eval(q('.hunt-facts div:first-child dd')+'.innerText'),'NONE');
       await shot('changed');
+      await tap('.hunt-identity button',true);
+      await p.eval('chart("crowd")');
+      const start=await p.eval('counts');
+      await tap('.hunt-filters button:nth-child(2)');
+      await tap('.hunt-filters button:nth-child(3)');
+      const both='Array.from(document.querySelectorAll(".hunt-filters [aria-pressed=true]"),e=>e.innerText).join("/")';
+      assert.equal(await p.eval(both),'SHARD/IDLE');
+      await tap('.hunt-search input');
+      await p.type('marmot');
+      await tap('.hunt-pages button[title="Next page"]');
+      await shot('filters');
+      assert.deepEqual(await p.eval('counts'),start,'Filters, typing and paging must never scout');
+      await tap('.hunt-list li:nth-child(9) button',true);
+      const marker=await p.eval(chosen);
+      assert.match(marker,/^1-11\d\d$/);
+      await p.eval('keepReport=true;report("guarded")');
+      await status('guarded');
+      await tap(preview);
+      await wait(q('.rp-report, .prowl-return'));
+      await p.eval('history.back()');
+      await status('guarded');
+      await tap('.hunt-identity button',true);
+      assert.equal(await p.eval(q('.hunt-search input')+'.value'),'marmot');
+      assert.equal(await p.eval(both),'SHARD/IDLE');
+      assert.match(await p.eval(q('.hunt-pages')+'.innerText'),/2 \/ 2/);
+      await shot('back-to-list');
+      await tap('.prey[data-key="'+marker+'"]');
+      await p.eval('report("invader")');
+      await status('defend');
+      await visibleActions();
+      assert.equal(await p.eval(q(preview)+'.innerText'),'DEFEND');
+      assert.equal(await p.eval(q('.hunt-facts div:first-child dd')+'.innerText'),'3');
+      assert(!await p.eval('!!'+q('.hunt-win,.hunt-exposure,.hunt-recall')));
+      assert(!await p.eval(q('.hunt-report')+'.innerText.includes("WARD")'));
+      assert.match(await p.eval(q('.hunt-danger')+'.innerText'),/2 foes can reach your king/);
+      await shot('defend');
+      await p.eval('report("stray")');
+      await wait(q('.hunt-verdict[data-check="PARTIAL"]'));
+      assert.notEqual(await p.eval(q(preview)+'.innerText'),'DEFEND');
+      await tap('.hunt-identity button',true);
+      await tap('.hunt-filters button:nth-child(3)');
+      assert.equal(await p.eval(both),'SHARD');
+      await tap('.hunt-filters button:nth-child(2)');
+      assert.equal(await p.eval(both),'ALL');
       await p.eval('chart(); location.hash="#/hunt/lantern~1-22"');
       await wait(q('.hunt-map .hunt-village')+' && '+q(preview));
       assert.equal(await p.eval(q(preview)+'.getAttribute("href")'),'#/prowl/lantern~1-22');
@@ -288,6 +347,7 @@ try {
       await p.eval('location.hash="#/hunt/1-11"');
       await wait(q('.hunt-report [href="#/den"]'));
       assert(!await p.eval(q(preview)));
+      assert(!await p.eval('!!'+q('.hunt-reachers,.hunt-threats')),'The home pack is not a threat or a target');
       await p.eval('guest()');
       await wait(q('.hunt-report')+'.hidden && location.hash==="#/hunt"');
       await p.eval('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(true))))');
@@ -303,7 +363,7 @@ try {
       assert.equal(await p.eval('orders'),0);
       assert(!p.requests.some(r=>r.method==='POST'));
       assert.equal(p.exceptions.length,0);
-      console.log(width+'×'+height,'· Guide, longest idle 2+ loot, guards, Fox recall, Ward and snatch threats after king falls, stale/changed reports, preview, trip, village and practice passed');
+      console.log(width+'×'+height,'· Guide, quiet loot, guards, Fox recall, Ward, snatch threats, stale reports, preview, trip, stacked filters, page + scroll return, defense, village and practice passed');
     } catch (e) {
       await shot('error');
       console.error(width, await p.eval('[location.hash,document.body.innerText.slice(-500)]'),p.exceptions);

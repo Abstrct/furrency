@@ -46,7 +46,7 @@ export function beeLine(type: number, visit: number) {
 export function firstDeed(type: number, awake: boolean, blocked: boolean) {
   if (!awake && blocked) return '';
   switch (type) {
-    case 1: return awake ? 'Scout in Hunt. I’ll bravely guard the Den!' : 'Wake me to lead the pack. Bring my mane brush.';
+    case 1: return awake ? 'Scout in Hunt. When you send the pack, I go too!' : 'Wake me to lead the pack. Bring my mane brush.';
     case 14: return awake ? 'Keep Howl on for my dig. Ignore the tapping.' : 'Wake me for a daily dig. No questions.';
     case 15: return awake ? 'Keep Howl on for my shift. Tea at the bell.' : 'Wake me to forge a shard. One shift a day.';
     default: return '';

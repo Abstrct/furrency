@@ -87,6 +87,36 @@ function confirmedBlows(p: PlayerState, f: PlayerState, end: RaidEnding) {
   return blows;
 }
 
+type Star = {id:string; type:number; height:number; feat:string};
+
+// The last order can be a miss, or a hit on another target during the
+// snatch. Give the crown-breaking blow first billing. Only credit a Kin
+// named in a confirmed personal receipt for this trip.
+function raidStar(blows: ReturnType<typeof confirmedBlows>): Star|undefined {
+  let highlight:Star|undefined;
+  for(const {height,blow} of blows) {
+    if(!BEASTS[blow.attackerType])continue;
+    for(const shot of blow.shots) {
+      if(shot.evaded || !(shot.damage>0 || shot.hits || shot.targetFelled || shot.blockerFelled))continue;
+      const crown=shot.targetFelled && shot.targetType===KING_TYPE;
+      const feat=crown?'KING KO':shot.blockerFelled?'GUARD KO':shot.targetFelled?'KNOCKOUT':'POUNCE';
+      if(!highlight || feat!=='POUNCE' || highlight.feat==='POUNCE')
+        highlight={id:blow.attackerId,type:blow.attackerType,height,feat};
+      if(crown)return highlight;
+    }
+  }
+  return highlight;
+}
+
+/** Names are a private HUD layer. The illustration and its cache key
+ * only need the species, so neither can retain a local nickname. */
+export function starRibbon(star:Star, player:string) {
+  const species=beastName(star.type);
+  const name=privatePack(player)?kinName(player,star.id,star.type):species;
+  return h('span',{class:'raid-star',title:species+' · #'+star.height.toLocaleString()},
+    glyph('ribbon',21),h('bdi',null,name),h('b',null,star.feat));
+}
+
 // A rival's fallen king opens the snatch. It doesn't prove the player ever
 // started or finished it. Within one block we can't tell which king fell first.
 function lostCrowns(blows: ReturnType<typeof confirmedBlows>, end: RaidEnding) {
@@ -96,7 +126,7 @@ function lostCrowns(blows: ReturnType<typeof confirmedBlows>, end: RaidEnding) {
     'Both kings fell. Your pack lost the raid without a claim.';
 }
 
-function blowPanel(height:number, blow:Blow, player?:string) {
+function blowPanel(height:number, blow:Blow, player?:string, star?:Star) {
   const shot = blow.shots[0];
   const icon = (id:number, enemy:boolean) => BEASTS[id] ?
     kinIcon(id,88,{still:true,crown:id === KING_TYPE,enemy,lunge:enemy ? 0 : .6}) : glyph('kin',42);
@@ -105,10 +135,12 @@ function blowPanel(height:number, blow:Blow, player?:string) {
     return id === blow.attackerType && blow.shots.some(s => s.targetType === id)
       ? (who === blow.attackerId ? 'YOUR ' : 'THEIR ') + name : name;
   });
-  return h('li', {class:'raid-blow'},
+  const featured=star && star.height===height && star.id===blow.attackerId;
+  return h('li', {class:'raid-blow'+(featured?' featured':'')},
     h('div',{class:'raid-duel','aria-hidden':'true'},icon(blow.attackerType,false),
       h('i',null,glyph(shot.evaded ? 'hide' : shot.blockerId ? 'guard' : 'pounce',22)),icon(shot.targetType,true)),
-    h('div',{class:'raid-hit'},h('small',null,'#' + height.toLocaleString()),h('b',null,head),
+    h('div',{class:'raid-hit'},h('small',null,'#' + height.toLocaleString(),
+      featured && h('strong',null,glyph('ribbon',16),star.feat)),h('b',null,head),
       h('div',null,bits.map(b=>h('span',{class:b.tone},b.text)))));
 }
 
@@ -116,13 +148,12 @@ function endingArt(end:RaidEnding): EndingArt {
   return end.kind === 'won' ? end.seized ? 'loot' : 'empty' : end.kind;
 }
 
-/** The last confirmed striker gets the photo with their Chief. Sun Lion
- * joins unopposed runs and shares the consolation cocoa. */
-export function raidPortrait(end:ProwlResult,p:PlayerState,f:PlayerState):Spoils {
+/** Sun Lion joins unopposed runs and shares the consolation cocoa. */
+export function raidPortrait(end:ProwlResult,p:PlayerState,f:PlayerState):{art:Spoils;star?:Star} {
   const look=privatePack(p.playerId)?readChief(p.playerId):normalizeChief(null);
-  if('shards' in end)return {kind:end.kind,look,pal:end.kind==='stolen'?14:KING_TYPE};
-  const last=end.kind==='won' ? confirmedBlows(p,f,end).at(-1)?.blow.attackerType : undefined;
-  return {kind:endingArt(end),seized:end.kind==='won'?end.seized:0,look,pal:last && BEASTS[last]?last:KING_TYPE};
+  if('shards' in end)return {art:{kind:end.kind,look,pal:end.kind==='stolen'?14:KING_TYPE}};
+  const star=end.kind==='won'?raidStar(confirmedBlows(p,f,end)):undefined;
+  return {star,art:{kind:endingArt(end),seized:end.kind==='won'?end.seized:0,look,pal:star?.type??KING_TYPE}};
 }
 
 function journal(opener: HTMLButtonElement, p: PlayerState, f: PlayerState, end: RaidEnding, again: () => void) {
@@ -134,9 +165,10 @@ function journal(opener: HTMLButtonElement, p: PlayerState, f: PlayerState, end:
   const current = () => opener.isConnected && !opener.closest('[hidden]') && opener.dataset.key === key;
   const list = h('ol', { 'aria-label': 'Your confirmed blows', tabIndex: 0 });
   const blows = confirmedBlows(p,f,end);
+  const star=end.kind==='won'?raidStar(blows):undefined;
   const crowns = lostCrowns(blows,end);
   const owner=privatePack(p.playerId)?p.playerId:undefined;
-  for (const {height,blow} of blows) list.append(blowPanel(height,blow,owner));
+  for (const {height,blow} of blows) list.append(blowPanel(height,blow,owner,star));
   if (!list.children.length) list.append(h('li', {class:'raid-quiet'}, 'No pounces recorded for this trip on this device.'));
   const sheet = h('dialog', { class:'raid-journal', 'aria-label':'Raid log' });
   const close = () => { sheet.close(); sheet.remove(); watch.disconnect(); };
@@ -144,7 +176,7 @@ function journal(opener: HTMLButtonElement, p: PlayerState, f: PlayerState, end:
   const done = h('button', {class:'cbtn yellow', type:'button', autofocus:true, onclick:close}, 'DONE');
   sheet.append(h('header',null, h('h2',null,'RAID LOG'),h('span',null,'vs ' + playerName(f))),
     h('h3',null,'YOUR POUNCES'),list,
-    h('footer',null,fieldPanel(endingArt(end)),h('div',null,
+    h('footer',null,fieldPanel(endingArt(end),star?.type),h('div',null,
       h('b',null,resultName(end)),h('small',null,'#' + end.height.toLocaleString()),
       crowns ? h('p',null,crowns + ' Guard your king through the snatch.') : null)),
     h('nav',null, done, position(p,end) === 'home' ?
@@ -182,7 +214,7 @@ function defenseCard(end:DefenseResult, f:PlayerState) {
       link('#/homecoming/stars','paper','star','REMEMBER KIN')));
 }
 
-export function raidCard(end: ProwlResult, p: PlayerState, f: PlayerState, path: ReturnType<typeof scoutPath>, again: () => void) {
+export function raidCard(end: ProwlResult, p: PlayerState, f: PlayerState, path: ReturnType<typeof scoutPath>, again: () => void, star?:Star) {
   if('shards' in end)return defenseCard(end,f);
   const art = endingArt(end);
   const crowns = art === 'defeat' ? lostCrowns(confirmedBlows(p,f,end),end) : '';
@@ -194,7 +226,7 @@ export function raidCard(end: ProwlResult, p: PlayerState, f: PlayerState, path:
   const label = resultName(end);
   const story = art === 'empty' || art === 'loot' ? 'Raid won' : art === 'retreat' ? 'No claim' : crowns ? 'Both fell' : 'King down';
   return h('section', {class:'prize raid-finish ' + art, 'aria-label':'Confirmed raid result'},
-    fieldPanel(art),
+    fieldPanel(art,star?.type),
     h('div', {class:'raid-stamp',role:'status'},
       h('div',null, h('b',null,story), h('span',null,status)),
       h('strong', {class:label.length > 12 ? 'many' : ''},label),

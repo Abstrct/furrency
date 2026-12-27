@@ -130,6 +130,12 @@
   .kb-dialog header { min-height:46px; font-size:20px; }
   .kb-history { max-height:94px; min-height:94px; }
 }
+/* Show an entire first expedition at once on a tall phone. Reserve
+   the extra row only when the history actually has a third entry. */
+@media (width<650px) and (height>=750px) {
+  .kb-page:has(.kb-history button:nth-child(3)) .kb-friend { width:min(100%,30dvh - 40px); }
+  .kb-history { max-height:132px; }
+}
 @media (width<485px) and (height<750px) {
   .kb-hero { display:grid; grid-template-columns:46% 54%; min-height:130px; }
   .kb-hero .kb-friend { width:100%; grid-row:1; grid-column:1; }
@@ -159,4 +165,42 @@
   .kb-form label { font-size:18px; }
   .kb-form input { padding:3px 6px; margin-top:3px; }
   .kb-form p,.kb-form>div { margin:4px 0; font-size:12px; }
+}
+
+.kb-dialog[data-welcome=true] header>svg { color:var(--yellow); }
+.kb-label .kb-edit { flex-direction:column; gap:1px; font:12px/1 var(--boom); }
+.kb-label .kb-edit svg { width:18px; }
+.kb-label h2[data-long=true] { font-size:clamp(20px,5vw,26px); }
+@media (height<510px) and (width>=485px) {
+  .kb-form input { min-height:44px; font-size:17px; }
+  .kb-tabs button { min-height:40px; }
+  .kb-care button, .kb-form button { min-height:44px; }
+  .kb-history { min-height:80px; max-height:80px; }
+  .kb-history button { min-height:40px; }
+  .kb-hero .kb-friend { width:min(100%,48dvh); }
+}
+@media (height<346px) and (width<660px) {
+  .kb-hero .kb-friend { width:min(100%,44dvh); }
+  .kb-label h2[data-long=true] { font-size:17px; }
+  .kb-form label { font-size:17px; }
+  .kb-info { gap:3px; }
+  .kb-dialog .kb-choice { padding:1px!important; }
+  .kb-choice canvas { width:27px; }
+  .kb-progress { margin-top:4px; }
+}
+@media (height<550px) and (width<485px) {
+  .kb-dialog { padding-bottom:6px; max-height:calc(100dvh - 14px); }
+  .kb-page,.kb-info { gap:6px; }
+  .kb-hero { grid-template-columns:39% 61%; min-height:100px; padding:3px 7px 4px 1px; }
+  .kb-hero .kb-friend { width:min(100%,103px); }
+  .kb-hero::after { left:4%; }
+  .kb-line { font-size:12px; }
+  .kb-care button, .kb-form button { min-height:44px; }
+  .kb-label h2[data-long=true] { font-size:17px; }
+  .kb-choice canvas { width:30px; }
+  .kb-history { min-height:82px; max-height:82px; }
+  .kb-history button { min-height:41px; }
+  .kb-progress,.kb-foot { margin-top:6px; }
+  .kb-form p,.kb-form>div { margin:5px 0; font-size:12px; }
+  .kb-form input { font-size:16px; min-height:44px; padding:5px; }
 }

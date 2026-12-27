@@ -331,17 +331,24 @@
 .den-trip { font: 700 15px/1.32 var(--ui); }
 .den-trip p { margin: 0; }
 .den-trip-intro {
-  display: flex; gap: 10px; align-items: center; padding: 10px;
-  background: #182047; color: var(--paper); border-radius: 10px;
+  display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; padding: 10px;
+  background: linear-gradient(115deg,#364680,#182047 55%); color: var(--paper); border-radius: 10px;
 }
-.den-trip-intro svg { color: var(--yellow); flex: none; }
+.den-trip-intro canvas { background: var(--yellow); border-radius: 50%; border: 3px solid var(--ink); }
+.den-trip-intro strong { color: var(--yellow); overflow-wrap: anywhere; }
+.den-trip-intro .cbtn { min-height:44px; }
 .den-trip ol { padding: 0; margin: 6px 0 0; }
 .den-trip li { display: flex; align-items: center; gap: 12px; padding: 10px 0; }
 .den-trip li + li { border-top: 1px dashed #7c82a7; }
 .den-trip li canvas { flex: none; background: #ffdc8e; border-radius: 12px; border: 2px solid var(--ink); }
 .den-trip li:nth-child(even) canvas { background: #94edee; }
 .den-trip strong { display: block; text-transform: uppercase; font: 22px/1 var(--boom); margin-bottom: 4px; }
-.den-trip-foot { font-size: 13px; color: #514769; padding-bottom: 4px; }
+.den-trip-intro > div { min-width:0; overflow-wrap:anywhere; }
+@media (max-width: 610px), (max-height: 620px) {
+  .den-trip-intro { grid-template-columns:auto 1fr; gap:6px 9px; }
+  .den-trip-intro canvas { width:56px !important; height:auto !important; }
+  .den-trip-intro .cbtn { grid-column:1/-1; padding:3px; }
+}
 .den-trip-actions { position: sticky; bottom: 0; display: flex; gap: 8px; padding: 10px 0 14px; background: var(--paper); }
 .den-trip-actions .cbtn { flex: 1; padding: 5px; font-size: 20px; }
 @media (max-width: 500px), (max-height: 620px) {
@@ -361,6 +368,20 @@
   .den-trip ol { margin-top: 2px; }
   .den-trip li { padding-block: 5px; }
   .den-trip-actions { padding-block: 8px 10px; }
+}
+@media (min-width: 520px) and (max-height: 460px) {
+  .den-trip-dialog.veil { padding:5px max(8px,env(safe-area-inset-left)) 9px max(8px,env(safe-area-inset-right)); }
+  .den-trip-dialog > .panel { width:min(820px,100%); max-height:calc(100dvh - 14px); padding:4px 9px 8px; }
+  .den-trip-dialog .dlg-head { top:-4px; margin-bottom:2px; }
+  .den-trip { display:grid; grid-template-columns:40% 1fr; gap:6px 12px; align-items:center; }
+  .den-trip-intro { display:flex; align-self:stretch; flex-direction:column; justify-content:center; text-align:center; }
+  .den-trip-intro .cbtn { width:100%; }
+  .den-trip-intro canvas { width:46px !important; }
+  .den-trip ol { grid-area:1 / 2 / 3; margin:0; }
+  .den-trip-actions { position:static; gap:5px; padding:0; }
+  .den-trip-actions .cbtn { font-size:16px; padding-inline:2px; }
+  .den-trip-actions svg { display:none; }
+  .den-trip li canvas { width:40px !important; }
 }
 .den-view .omen {
   flex-wrap: nowrap; width: min(100%, 460px); gap: 8px; padding: 3px 4px 3px 10px;
@@ -536,6 +557,9 @@
 /* The ticket and the guided first turn carry their own queue feedback. */
 body[data-route=den]:has(.den-landing:not([hidden]),.den-trip-open,.den-raid-check) .deed:not(.failed) { display: none; }
 body[data-route=den] .sign:not(:has(.sign-b)) { pointer-events: none; }
+/* The island has its own persistent report. A second copy can cover
+   both the name of the fallen guard and the button to defend. */
+body[data-route=den]:has(.den-view .den-news) #signs .sign.enemy { display:none; }
 
 /* Keep Daily outside the scrolling roster, including on a full island. */
 .den-view .den-pack > .den-daily {
@@ -747,3 +771,53 @@ body[data-route=den] .sign:not(:has(.sign-b)) { pointer-events: none; }
 .den-view .den-identity h3[title]+.boomtxt { font-size:16px!important; line-height:1.1; overflow-wrap:anywhere; }
 .den-side .den-identity h3[title]+.boomtxt { grid-column:1/-1; }
 .den-wide .kinrow .nm { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+
+/* The arrival replaces only local controls. This stays readable even when
+   a selected Kin covers the usual sky banner. */
+.dc-welcome { margin:17px 0 5px; }
+.den-view .dc-welcome .den-quote { display:flex; min-height:48px; }
+.den-view .dc-welcome .den-quote b { display:block; background:#92f499; color:var(--ink); font-size:16px; margin:0; }
+.den-view .dc-welcome .acts .cbtn { min-height:44px; }
+.den-view .dc-welcome svg.gl { flex:none; }
+.den-cover-dock .dock, .den-cover-omens :is(.omens,.dc-response) { visibility:hidden; }
+@container (height<360px) {
+  .den-view .dc-building .acts { grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; }
+  .den-view .dc-building .acts .cbtn { font-size:14px; padding-inline:2px; gap:3px; }
+  .den-view .dc-building .acts .cbtn svg { width:15px; }
+  .den-view .dc-welcome .den-quote { font-size:13px; min-height:43px; }
+}
+
+/* On a short phone keep the group buttons beside the shelf, rather than
+   spending the entire viewport on the legend. The whole tile is a target. */
+@media (height<505px) and (width>=490px) {
+  .den-dialog:has(.dc-gallery:not([hidden])) { padding:5px 8px 10px; }
+  .den-dialog .panel:has(.dc-gallery:not([hidden])) {
+    padding:4px 8px 7px; max-height:calc(100dvh - 15px); overflow:hidden;
+  }
+  .den-dialog .panel:has(.dc-gallery:not([hidden])) .dlg-head { position:relative; inset:auto; margin:0 0 3px; align-items:center; }
+  .den-dialog .panel:has(.dc-gallery:not([hidden])) h2 { font-size:29px; }
+  .dc-gallery { display:grid; grid-template-columns:clamp(147px,28%,200px) minmax(0,1fr); height:calc(100dvh - 82px); gap:10px; }
+  .dc-sidebar, .dc-choices { min-width:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; }
+  .dc-sidebar { padding:2px 2px 6px; }
+  .dc-sidebar .dc-credit { gap:4px; margin-bottom:6px!important; }
+  .dc-sidebar .dc-credit .chip { font:14px var(--boom); letter-spacing:.01em; padding:3px; }
+  .dc-sidebar .den-call-wait, .dc-sidebar .den-call-help { display:block; font:800 12px/1.2 var(--ui); padding:7px; margin:0 0 7px; }
+  .dc-sidebar .den-call-wait svg,.dc-sidebar .den-call-help svg { display:none; }
+  .dc-sidebar:has(.den-call-help:not([hidden])) #dc-intro { display:none; }
+  .dc-sidebar .call-jumps { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px 5px; margin:0; }
+  .dc-sidebar .call-jumps button { flex-direction:row; font-size:15px; padding:1px; gap:2px; letter-spacing:0; min-height:44px; }
+  .dc-sidebar .call-jumps button:last-child:nth-child(odd) { grid-column:1/-1; }
+  .dc-choices { padding:0 6px 7px 1px; }
+  .dc-choices .grouph { margin:9px 0 5px; font-size:22px; gap:6px; scroll-margin:0; }
+  .dc-choices .grouph:first-child { margin-top:0; }
+  .dc-choices .grouph svg { width:22px; height:22px; }
+  .dc-choices .callgrid { grid-template-columns:repeat(auto-fill,minmax(min(144px,100%),1fr)); gap:9px; }
+  .dc-choices .callcard:not(.dc-send) { padding:4px 3px; border-width:2px; gap:3px; }
+  .dc-choices .callcard .nm { font-size:19px; letter-spacing:.01em; }
+  .dc-choices .callcard .chip { font-size:10px; letter-spacing:0; padding:2px; }
+  .dc-choices .callcard .tag { font-size:10px; letter-spacing:.015em; }
+  .dc-choices .callcard .why { font-size:14px; padding-inline:4px; }
+  .dc-choices .callcard canvas { width:clamp(54px,20dvh,83px)!important; height:auto!important; }
+  .dc-choices .callcard .first { font-size:13px; right:1px; }
+  .dc-choices .callcard .dc-card-action { min-height:24px; }
+}

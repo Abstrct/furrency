@@ -8,7 +8,7 @@ import { typeOf } from '../src/data/catalogue';
 import type { PlayerState } from '../src/game/empire';
 import { denStatus, FullSkies, reportAge } from '../src/game/hunt-guide';
 import { scoutPath } from '../src/game/scout-path';
-import { betterPick, inspectDen, quietLoot, scoutPool, stillThere, trailOrder } from '../src/screens/hunt-trail';
+import { betterPick, filterDen, filterOn, inspectDen, quietLoot, scoutPool, stillThere, toggleFilter, trailOrder } from '../src/screens/hunt-trail';
 
 const calls: string[] = [];
 let failure: 'none' | 'stalled' | 'missing' | 'down' = 'none';
@@ -84,6 +84,16 @@ const quiet = { id: 'quiet', mine: false, ore: 1, nap: 601 };
 const rival = { id: 'rival', mine: false, ore: 4, nap: 1 };
 const empty = { id: 'empty', mine: false, ore: 0, nap: 8000 };
 const pool = [own, empty, quiet, rival];
+ok(toggleFilter('rich','nap')==='quiet' && toggleFilter('nap','rich')==='quiet' &&
+  toggleFilter('quiet','nap')==='rich' && toggleFilter('quiet','rich')==='nap' &&
+  toggleFilter('quiet','all')==='all' && toggleFilter('nap','nap')==='all' &&
+  filterOn('quiet','rich') && filterOn('quiet','nap') && !filterOn('quiet','all'),
+  'idle and shard can stack and one filter can be removed without clearing the other');
+ok(pool.filter(d=>filterDen(d,'quiet')).map(d=>d.id).join()==='quiet' &&
+  pool.filter(d=>filterDen(d,'nap')).map(d=>d.id).join()==='empty,quiet' &&
+  pool.filter(d=>filterDen(d,'rich')).map(d=>d.id).join()==='quiet,rival' &&
+  !filterDen({...own,nap:999},'quiet') && !filterDen({...quiet,nap:Infinity},'quiet'),
+  'combined filter requires both actual shards and an idle estimate and excludes home');
 ok(scoutRival(pool, null) === quiet, 'scouting favors a quiet rival with loot');
 ok(scoutRival(pool, quiet.id) === rival, 'scout again skips the open report and prioritizes loot');
 ok(scoutRival([own, empty], null) === empty && !scoutRival([own], null), 'a quiet chart remains explorable without targeting yourself');
@@ -186,7 +196,7 @@ ok(group.title==='NO GUARDS' && !group.pick && group.danger.includes('1 foe coul
   'a free fighter can hit the king during snatch even without guarding');
 covered.structs.get('5-22')!.online = false;
 covered.planet!.planetAttributes = {planetaryShield:'275'};
-ok(scout(covered).state==='open' && !scout(covered).pick && scout(covered).danger.includes('High Ward') && scout(covered).danger.includes('1 foe'),
+ok(scout(covered).state==='open' && scout(covered).title==='SNATCH RISK' && !scout(covered).pick && scout(covered).danger.includes('High Ward') && scout(covered).danger.includes('1 foe'),
   'an open den with a standing pack and high Ward is still a danger');
 bodyguard.online = false;
 ok(!scout(covered).pick && !scout(covered).danger.includes('foe'),'a high Ward alone suppresses the pick and sleeping fighters do not threaten');
@@ -202,8 +212,18 @@ sleeper.structs.get('5-23')!.online = false;
 const sleeping = scout(sleeper,me,{...den,id:'1-23',planetId:'2-23',fleetId:'9-23'});
 ok(sleeping.title==='OPEN' && sleeping.pick && betterPick(one.pick,sleeping.pick)===sleeping.pick,
   'a fresh undefended den outranks a duel');
-ok(!scout({...solo,fleet:{...solo.fleet!,status:'away',locationId:me.planetId}}).pick,
+const invasion:PlayerState={...solo,fleet:{...solo.fleet!,status:'away',locationId:me.planetId}};
+const defense=scout(invasion);
+ok(!defense.pick && defense.title==='DEN ALERT' && defense.defending && !defense.raiding &&
+  defense.threats.length===1 && !defense.danger.includes('snatch'),
   'a rival attacking my own den is a defense situation, never a first raid lead');
+const unexpected=scout({...invasion,target:solo.planet});
+ok(!unexpected.defending && !unexpected.pick && unexpected.stamp==='PARTIAL',
+  'a contradictory target cannot start a defense or earn a star');
+const out:PlayerState={...me,fleet:{...me.fleet!,status:'away',locationId:solo.planetId},target:solo.planet};
+ok(scout(solo,out).raiding && !scout(invasion,out).defending &&
+  !scout(solo,{...out,target:me.planet}).raiding,
+  'match Prowl when the pack is away and do not call a defense when both packs are away');
 ok(!scout({...solo,planet:null}).pick && !scout({...solo,readAt:60_000}).pick && !scout({...solo,readAt:now+1}).pick &&
   !scout({...solo,ore:0},me,{...den,ore:0}).pick && !scout({...solo,planet:{Planet:{...solo.planet!.Planet,locationListCount:'1'}}}).pick,
   'missing, expired, future, empty and full dens never get the star');

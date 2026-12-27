@@ -17,6 +17,40 @@ export type Spoils = {look: ChiefLook; pal:number} & (
 const snow='#fffbe7';
 const turquoise='#80f6ef';
 
+/** After the last defender falls, the porch stays lit. The little Den
+ * is part of the cached scenery, not a fighter or a claim indicator. */
+export function waitingDen(c:Pen,x:number,y:number,size:number) {
+  const {at,shape,oval,line,box,gradient,spark,heart}=studio(c);
+  c.save();c.lineJoin=c.lineCap='round';
+  at(x,y,size/320,0,()=>{
+    halo(c,0,13,168,'#fff1c4');
+    shape('M-143 52L-68 112L-41 107L-13 144L24 105L51 119L139 52Z',
+      gradient(50,145,'#805296','#2a2148'),9);
+    shape('M-95 77L-13 138L-43 80L32 89L12 130L81 81Z','#522d70');
+    oval(0,47,143,34,turquoise,9);
+    oval(0,44,130,23,'#2388ad');
+    shape('M-100 41V-35L-25 -82H29L102 -33V42Q26 68 -100 41Z',
+      gradient(-61,48,'#ffca81','#fb7b50'),8);
+    box(53,-105,33,70,5,'#d65d60',7);
+    box(47,-112,44,19,4,'#ffc288',7);
+    for(const [dx,dy,r] of [[74,-128,8],[89,-144,10],[111,-143,6]])oval(dx,dy,r,r,snow);
+    shape('M-127 -31Q-92 -48 -66 -105L-45 -72Q-12 -105 23 -77L57 -107L77 -67Q99 -40 126 -33L116 -4L76 -22L67 -12Q-1 -53 -64 -12L-78 -21L-120 -9Z',
+      gradient(-97,-4,turquoise,'#0093bb','#335bae'),9);
+    line('M-97 -42L-75 -61M-38 -66Q-10 -83 12 -71M47 -74L54 -82',snow,6);
+    shape('M-37 56V15A37 37 0 0 1 37 15V56Z','#653256',8);
+    shape('M-26 53V19A26 26 0 0 1 26 19V53Z',gradient(-2,55,'#f77046',gold,snow));
+    for(const side of [-1,1]) {
+      oval(side*70,13,16,16,gold,6);
+      at(side*70,13,1,0,()=>line('M-14 0H14M0 -14V14',plum,4));
+      spark(side*132,-58,14,snow);
+    }
+    heart(0,-56,21,-.1,rose);
+    shape('M-27 53H28L53 68H-50Z','#ffe5a0');
+    halo(c,0,28,64,'#fff2b2');
+  });
+  c.restore();
+}
+
 function jewel(b:Studio) {
   const {shape,line,spark,gradient}=b;
   shape('M0 -82L53 -27L37 34L-2 82L-49 36L-60 -28Z',gradient(-70,72,'#ffdfed','#ff4576','#8a1559'),9);

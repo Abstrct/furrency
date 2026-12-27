@@ -2,6 +2,24 @@
    especially alongside the fight on a rotated phone. */
 .prowl-view .strike:has(.raid-finish) { container: raid-dock / inline-size; }
 .prowl-view:has(.raid-finish) .fray { display:none; }
+/* The actual striker gets top billing without covering the portrait. */
+.raid-star {
+  display:flex; gap:7px; align-items:center; padding:3px 5px 3px 10px; max-width:100%; min-width:0;
+  border:3px solid var(--ink); border-radius:9px; box-shadow:0 3px var(--ink);
+  font:23px/1 var(--title); color:var(--ink); transform:rotate(-1deg);
+  background:linear-gradient(115deg,#ffb93e,#fff3a8 26%,#ffdf36 65%,#f7a932);
+}
+.raid-star bdi { min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.raid-star svg { flex:none; }
+.raid-star b {
+  flex:none; background:var(--ink); color:var(--yellow); letter-spacing:.035em;
+  padding:4px 7px; border-radius:5px; font:18px/1 var(--boom);
+}
+@media (max-width:560px),(max-height:570px) {
+  .raid-star { font-size:17px; gap:4px; padding:2px 4px 2px 6px; }
+  .raid-star svg { width:17px; }
+  .raid-star b { font-size:14px; padding:3px 5px; }
+}
 /* The King's Pay Back sign can outlive the fight by half a minute. Dock the
    live region in the free arena, keeping older reports reachable by scroll
    and keyboard without laying any of them over the result controls. */
@@ -40,7 +58,7 @@ body:has(#signs .sign) .prowl-view:has(.raid-finish) .warbar {
   body[data-route=prowl]:has(.raid-finish) #signs {
     top:calc(var(--top) + env(safe-area-inset-top) + 4px);
   }
-  body:has(#signs .sign) .prowl-view:has(.raid-finish) .warbar span.chip { display:none; }
+  body:has(#signs .sign) .prowl-view:has(.raid-finish) .warbar :is(span.chip,.raid-star) { display:none; }
   body:has(#signs .sign) .prowl-view:has(.raid-finish) .warbar { min-height:48px; left:6px; transform:none; }
   body[data-route=prowl]:has(.raid-finish):has(.prowl-village) #signs { width:min(400px,100vw - 90px); }
 }
@@ -187,6 +205,9 @@ body:has(#signs .sign) .prowl-view:has(.raid-finish) .warbar {
 }
 .raid-hit { padding:8px 10px; min-width:0; overflow-wrap:anywhere; }
 .raid-hit small { display:block; margin-bottom:3px; }
+.raid-blow.featured { box-shadow:inset 0 0 0 2px var(--yellow); }
+.raid-blow.featured small { display:flex; align-items:center; gap:7px; flex-wrap:wrap; }
+.raid-blow.featured strong { display:flex; gap:3px; align-items:center; color:var(--yellow); font:16px/1 var(--boom); }
 .raid-hit div { display:flex; flex-wrap:wrap; gap:4px; margin-top:5px; }
 .raid-hit span { color:var(--cyan); background:#10112f; padding:3px 6px; border-radius:5px; font-size:13px; }
 .raid-journal li :is(.back,.fell) { color:#ff94a6; }

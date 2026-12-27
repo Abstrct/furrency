@@ -49,7 +49,9 @@ async function fixture() {
   };
   test.arrive = () => {
     paw.playerId = '1-11';
-    empire.players.set(paw.playerId,{playerId:paw.playerId,planetId:'2-11',name:paw.label,structs:new Map(),
+    const king={id:'5-11',typeId:1,built:true};
+    empire.players.set(paw.playerId,{playerId:paw.playerId,planetId:'2-11',name:paw.label,structs:new Map([[king.id,king]]),
+      fleet:{commandStruct:king.id,locationId:'2-11',status:'onStation'},
       online:true,readAt:Date.now(),ore:0,alpha:0n,capacity:20000000n,connectionCapacity:0n,load:0n,structsLoad:0n});
     wallet.emit(); empire.emit();
   };
@@ -173,6 +175,15 @@ try {
       await p.eval('pawTest.arrive()'); await panel('found','.pact-homecoming '+portrait);
       assert(outfit===await p.eval(q(portrait)+'.toDataURL()'),'Arrival lost the Chief outfit');
       assert.equal(await p.eval(q('.pact-panel .big')+'.textContent.trim()'),'ENTER DEN');
+      const chip='.pact-names button:first-child';
+      assert.equal(await p.eval(q(chip)+'.getAttribute("aria-pressed")'),'false');
+      await tap(chip);
+      await p.eval('pawTest.refresh()');
+      assert.equal(await p.eval(q(chip)+'.getAttribute("aria-pressed")'),'true');
+      assert.equal(await p.eval('JSON.parse(localStorage.getItem("furrency.kin.v1.1-11.5-11")).nickname'),await p.eval(q(chip)+'.textContent'));
+      assert.equal(await p.eval(q('.pact-welcome strong')+'.textContent'),'JUNIPER');
+      await tap(chip);
+      assert.equal(await p.eval(q(chip)+'.getAttribute("aria-pressed")'),'false');
       assert.equal(await p.eval('pawTest.orders'),0);
       assert(!p.requests.some(r=>r.method!=='GET' || r.url.includes('/__relay/')));
       assert.deepEqual(p.exceptions,[]);

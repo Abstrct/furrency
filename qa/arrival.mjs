@@ -52,7 +52,18 @@ try {
     const setup = async () => {
       await wait('!document.querySelector("#boot") && !!document.querySelector(".den-drill")');
       await p.eval('document.fonts.ready.then(()=>true)');
-      await p.eval('('+fixtures.toString()+')()');
+      await p.eval('('+fixtures.toString()+`)(async({me,load,empire,typeOf})=>{
+        const {renameKin}=await load('game/kin-bonds');
+        window.changePack=stage=>{
+          const id='5-33';
+          const king=me.structs.get(me.fleet.commandStruct);
+          renameKin(me.playerId,king.id,'Marmalade');
+          renameKin(me.playerId,id,'Sprinkle');
+          king.defenders=stage==='guard'?[id]:[];
+          me.structs.set(id,{id,typeId:9,type:typeOf(9),built:stage!=='calling',online:stage!=='calling',ambit:'land',health:3});
+          empire.emit();
+        };
+      })`);
     };
     try {
       await p.goto(app+'#/den');
@@ -111,6 +122,24 @@ try {
       assert(await p.eval(q('.omens')+'.getBoundingClientRect().bottom >= '+q('.den-trip-line')+'.getBoundingClientRect().bottom-1'),'cropped first guide');
       await shot('den');
       await tap('.den-trip-open');
+      await check('Raid Preview');
+      await check('Your King goes too');
+      await sleep(260);
+      assert(await p.eval(`const el=${q('.den-trip-dialog .panel')};return el.scrollWidth<=el.clientWidth && el.scrollHeight<=el.clientHeight+1`),'guide does not fit '+width);
+      await shot('guide');
+      await tap('.den-trip-intro [data-key=rhino]');
+      await wait(q('.dc-send'));
+      assert.equal(await p.eval('orders'),0);
+      await tap('.den-dialog .x');
+      await tap('.den-trip-open');
+      await p.eval('changePack("calling")');
+      await check('Wait for your guard');
+      await p.eval('changePack("ready")');
+      await check('Choose Guard');
+      await p.eval('changePack("guard")');
+      await check('Sprinkle is on guard');
+      await check('MARMALADE + SPRINKLE');
+      await shot('team');
       const reads = await p.eval('reads');
       await tap('.den-trip-actions [href="#/practice/den"]');
       await wait(q('.drill-act'));
@@ -122,7 +151,8 @@ try {
       const prowl = () => p.eval('location.hash="#/prowl/1-22"');
       await show('preview'); await prowl();
       await tap('.tactic-open');
-      await check('Each pounce');
+      await wait(q('.tactic-sheet[open] .tactic-choice'));
+      await check('A hit or miss resets Pulse');
       await shot('cost');
       await tap('.tactic-choice');
       assert.equal(await p.eval(q('.tactic-sheet')+'.open'),false);

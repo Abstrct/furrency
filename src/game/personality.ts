@@ -213,6 +213,9 @@ const deeds = {
   MsgStructAttack: 'our last pounce',
   MsgStructDefenseSet: 'guard duty',
   MsgStructStealthActivate: 'going undercover',
+  MsgPlanetExplore: 'finding our Den',
+  MsgFleetMove: 'leading our prowl',
+  MsgPlanetRaidComplete: 'bringing the pack home',
 } as const;
 export interface KinMemory { pet: number; play: number; height: number; deed: string }
 export function kinMemory(value?: unknown): KinMemory {
@@ -228,6 +231,27 @@ interface Receipt {
   playerId?: string;
   height?: number;
   msgs: { typeUrl: string; value: Record<string, unknown> }[];
+  events?: { type: string; data: unknown }[];
+}
+
+// A newer King can occupy the same throne. Only the leader identified in
+// this order's own receipt can remember the expedition.
+function leaderOf(job: Receipt, name: string, value: Record<string, unknown>) {
+  const events = job.events;
+  if (!Array.isArray(events)) return;
+  const details = (type: string) => events.filter(e => e?.type === type && e.data && typeof e.data === 'object')
+    .map(e => e.data as Record<string, unknown>);
+  const exploring = name === 'MsgPlanetExplore', leaving = name === 'MsgFleetMove';
+  const fleets = details('EventFleet').filter(f => f.owner === job.playerId &&
+    typeof f.id === 'string' && /^9-[1-9]\d*$/.test(f.id) && (exploring || f.id === value.fleetId));
+  if (fleets.length !== 1) return;
+  const f = fleets[0];
+  if (f.status !== (leaving ? 'away' : 'onStation')) return;
+  if (exploring) return value.playerId === job.playerId ? f.commandStruct : undefined;
+  const raids = details('EventRaid').filter(r => r.fleetId === f.id);
+  if (raids.length !== 1 || raids[0].status !== (leaving ? 'initiated' : 'raidSuccessful')) return;
+  if (leaving && (!value.destinationLocationId || raids[0].planetId !== value.destinationLocationId)) return;
+  return f.commandStruct;
 }
 
 /** A later receipt may arrive first. Remember a confirmed deed at most once,
@@ -238,7 +262,10 @@ export function recallDeeds(job: Receipt, playerId: string, memoryFor: (unit: st
   for (const { typeUrl, value } of job.msgs) {
     const name = typeUrl.slice(typeUrl.lastIndexOf('.') + 1) as keyof typeof deeds;
     if (!Object.hasOwn(deeds, name)) continue;
-    const actor = name === 'MsgStructAttack' ? value.operatingStructId : name === 'MsgStructDefenseSet' ? value.defenderStructId : value.structId;
+    const actor = name === 'MsgStructAttack' ? value.operatingStructId :
+      name === 'MsgStructDefenseSet' ? value.defenderStructId :
+      name === 'MsgPlanetExplore' || name === 'MsgFleetMove' || name === 'MsgPlanetRaidComplete'
+        ? leaderOf(job,name,value) : value.structId;
     if (typeof actor !== 'string') continue;
     const memory = memoryFor(actor);
     if (!memory || memory.height >= job.height) continue;

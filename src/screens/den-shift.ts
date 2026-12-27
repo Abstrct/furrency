@@ -20,10 +20,11 @@ import { dayLeft, outstanding, glowGap, orderNotice, workNotice, type Notice } f
 import { live } from '../chain/live';
 import { num } from '../chain/lcd';
 import { pow } from '../pow/pow';
+import { howlSeconds } from '../pow/howl';
 import { wallet } from '../wallet/wallet';
 import { txq } from '../wallet/queue';
 import { typeOf } from '../data/catalogue';
-import { beastName, fmtAlpha } from '../lore';
+import { beastName, fmtAlpha, fmtSeconds } from '../lore';
 import { playerName } from '../realm';
 import type { Ctx } from './types';
 
@@ -56,12 +57,18 @@ type Navigation = {
 function device(p:PlayerState, s:OwnedStruct):Notice {
   const kind = !s.built ? 'build' : s.typeId === 14 ? 'mine' : 'refine';
   const task = pow.active.find(t => t.playerId === p.playerId && t.objectId === s.id && t.kind === kind);
+  const finished = !!task && pow.enough(task);
+  const ready = !!task?.best && task.best.score <= pow.limitNow(task) && (!task.holdUntil || task.holdUntil <= live.height);
+  // Match the Den's estimate. It cannot predict a retry, an expired step
+  // or the time it will take the world to confirm a submitted move.
+  const seconds = finished && !ready && task.refusedAt == null && !task.holdUntil && !task.waits &&
+    (task.status === 'idle' || task.status === 'hashing') ? howlSeconds(task) : null;
+  const estimate = seconds !== null && Number.isFinite(seconds) && seconds >= 3 &&
+    (!task?.deadline || live.now()/1000 + seconds < task.deadline) ? '~'+fmtSeconds(seconds) : '';
   return workNotice({
     leader:leader.isLeader, unlocked:wallet.unlocked, enabled:pow.settings.enabled, autoSubmit:pow.settings.autoSubmit,
     sending:task?.status === 'submitting', working:task?.status === 'hashing',
-    finished:!!task && pow.enough(task),
-    ready:!!task?.best && task.best.score <= pow.limitNow(task) && (!task.holdUntil || task.holdUntil <= live.height),
-    blocked:!!task?.waits,
+    finished, ready, estimate, calling:kind === 'build', blocked:!!task?.waits,
   });
 }
 
@@ -133,8 +140,9 @@ function advice(p: PlayerState, type:number, s: OwnedStruct|undefined, day: Shif
       '“Six daily forges in a row turn a shard into Alpha. Guard it until I finish.”', action:'call'};
   }
   return {title:day?.restarted ? 'FRESH RUN' : 'READY TO WAKE',help:day?.restarted ?
-    '“Back to the first step. We need one every day in a row.”' :
+    '“Back to the first step. Wake me today to restart the '+(mole ? 'dig' : 'forge')+'.”' :
     mole ? '“Wake me to dig. I packed my lucky spoon.”' :
+      day?.next===1 && day.required===6 ? '“Wake me six days in a row to forge Alpha. Guard that shard until I finish!”' :
       day?.next===day?.required ? '“Last forge! Wake me and guard the shard until my work lands.”' :
       '“Wake me for today’s forge. Miss a day and we start over!”', action:'inspect'};
 }

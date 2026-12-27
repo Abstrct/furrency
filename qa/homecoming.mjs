@@ -32,6 +32,23 @@ async function setup({me,rival,load,empire,typeOf}){
   window.lockPaw=yes=>{window.locked=yes;empire.emit();};
   window.unread=()=>hasNewMail(pid);
   window.repeat=()=>empire.emit();
+  // Replay a guard taking the last hit. Exercise only the alert reader, never
+  // the shared feed or the queue. The snapshot may have reported a loss first.
+  const {live}=await load('chain/live'), {startAlarms,losses}=await load('ui/alarms');
+  window.guardFalls=()=>{
+    let announce;
+    const listen=live.onTx;
+    live.onTx=handler=>{announce=handler;};
+    try{startAlarms(()=>{});}finally{live.onTx=listen;}
+    losses.seen(pid);
+    losses.add(pid,'BOULDER BOAR LOST',null,fresh);
+    const shot={targetStructId:king.id,blockedByStructId:fresh,blockerDestroyed:true};
+    const attack={attackerPlayerId:rival.playerId,eventAttackShotDetail:[shot]};
+    const tx={height:105,events:[{type:'EventAttack',data:{eventAttackDetail:attack}}]};
+    announce(tx);announce(tx);
+    me.structs.delete(fresh);empire.emit();
+    return losses.list(pid);
+  };
   empire.players.set(rival.playerId,rival);
   empire.players.set(pid,me);empire.emit();
 }
@@ -96,6 +113,19 @@ try{
       assert.doesNotMatch(await content(),/Pancake|Marshmallow|Prickle/);
       await p.eval('lockPaw(false)');
       assert.match(await content(),/1 LIT/);
+      const log=await p.eval('guardFalls()');
+      assert.equal(log.length,1);
+      assert.equal(log[0].unit,'5-40');
+      assert.equal(log[0].guarded,true);
+      assert(!JSON.stringify(log).includes('Marshmallow'));
+      await p.eval('location.hash="#/den"');
+      await p.waitFor(q('.omens')+'?.textContent.includes("Marshmallow fell guarding") && !document.querySelector(".wipe")');
+      await sleep(380);
+      assert(await p.eval(`const a=${q('.den-news button')}, r=a.getBoundingClientRect();
+        return a.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))`),'loss button covered');
+      await shot('guard');
+      await p.eval('lockPaw(true)');
+      await p.waitFor('!document.body.innerText.includes("Marshmallow")');
       assert.equal(await p.eval('orders'),0);
       assert.deepEqual(p.exceptions.map(x=>x.text),[]);
       console.log(width+' × '+height+' · mail, changes, rivals, memorial, idle redraw and privacy passed');

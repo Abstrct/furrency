@@ -78,6 +78,24 @@ const copy=readBond(p,a);
 copy.marks.fill(10);
 assert.deepEqual(readBond(p,a).marks.filter(Boolean).sort(),[20,30,50]);
 assert.deepEqual(unpackBond({pet:-2,pin:8,nickname:'<bad>',marks:['3',0,{},-4]}),unpackBond());
+// A non-attacking leader still remembers the journey. No guessing from
+// the current roster after a succession, a retreat or an incomplete read.
+const king='5-555', successor='5-556', fleetId='9-45';
+const leader=(id:string)=>id===king;
+const squad={type:'EventFleet',data:{id:fleetId,owner:p,commandStruct:king,status:'onStation'}};
+const won={type:'EventRaid',data:{fleetId,status:'raidSuccessful'}};
+const home={...job,height:80,msgs:[{typeUrl:'/qa.MsgPlanetRaidComplete',value:{fleetId}}],events:[squad,won]};
+for (const events of [[],[won],[squad],[squad,won,won],[squad,squad,won],
+  [squad,{...won,data:{fleetId,status:'initiated'}}],[won,{...squad,data:{...squad.data,owner:q}}],
+  [won,{...squad,data:{...squad.data,id:'9-123'}}]]) assert(!collectDeeds(p,[{...home,events}],leader).size);
+assert(!collectDeeds(p,[home],id=>id===successor).size);
+const departure={...home,height:70,msgs:[{typeUrl:'/qa.MsgFleetMove',value:{fleetId,destinationLocationId:'2-25'}}],
+  events:[{...squad,data:{...squad.data,status:'away'}},{...won,data:{fleetId,status:'initiated',planetId:'2-25'}}]};
+const arrival={...home,height:60,msgs:[{typeUrl:'/qa.MsgPlanetExplore',value:{playerId:p}}],events:[squad]};
+assert.deepEqual([...collectDeeds(p,[home,departure,arrival],leader)],[king]);
+assert.deepEqual(readBond(p,king).marks.filter(Boolean),[60,70,80]);
+assert.equal(readBond(p,king).deed,'bringing the pack home');
+assert.equal(readBond(p,successor).deed,'');
 const id='5-201';
 store.set('furrency.kin.v1.'+p+'.'+id,'{broken');
 assert.equal(kinName(p,id,14),beastName(14));

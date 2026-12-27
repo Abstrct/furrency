@@ -13,7 +13,7 @@ import { wallet } from '../wallet/wallet';
 import { enlisting } from '../game/enlist';
 import { txq, type TxJob } from '../wallet/queue';
 import { claimJob, releaseClaim } from '../core/claims';
-import { STRUCT_TYPES, AMBIT_FLAG, type Ambit, type StructType } from '../data/catalogue';
+import { STRUCT_TYPES, typeOf, AMBIT_FLAG, type Ambit, type StructType } from '../data/catalogue';
 import { num } from '../chain/lcd';
 import { live } from '../chain/live';
 import { isRig, pow } from '../pow/pow';
@@ -34,6 +34,7 @@ import { hasNewMail } from '../game/homecoming';
 import { kinLine, kinMemory, kinMood, type BondCue, type KinCue, type KinMemory } from '../game/personality';
 import { careFor, collectDeeds, friendLine, readBond, watchBonds } from '../game/kin-bonds';
 import { pinIcon } from '../ui/kin-pins';
+import { firstTripGuide } from './first-trip';
 import { friendCard } from './den-friend';
 import { beeLine, denHello, denHost, firstDeed } from '../game/den-welcome';
 import { denQueue } from '../game/arrival';
@@ -84,6 +85,9 @@ export function den(ctx: Ctx): Screen {
   const personal = (owner:string) => !watching && wallet.unlocked && wallet.active?.playerId===owner;
 
   let sel: string | null = null, summary = false;
+  // A finished Call must never put Nap or Guard under a finger aimed at
+  // Practice or Scout. Only an explicit choice opens the new Kin's controls.
+  let awaitingArrival: string | null = null;
   let details: ReturnType<typeof friendCard> | undefined;
   const livePlayer = new Proxy({} as PlayerState, { get: (_t, k) => { const q = player() as unknown as Record<string | symbol, unknown> | null; const v = q?.[k]; return typeof v === 'function' ? (v as (...a: unknown[]) => unknown).bind(q) : v; } });
   const names=rivalNames(()=>{if(!gone)paint();});
@@ -223,14 +227,23 @@ export function den(ctx: Ctx): Screen {
   function recall(p: PlayerState, jobs: TxJob[]) {
     return collectDeeds(p.playerId,jobs,id=>p.structs.has(id));
   }
-  function openFriend(owner:string, id:string, type:number) {
+  function openFriend(owner:string, id:string, type:number, welcome=false) {
     const read=()=>{
       const now=player(), unit=now?.structs.get(id);
       return !gone && personal(owner) && mine() && now?.playerId===owner && sel===id && unit?.built && !unit.destroyed && unit.typeId===type ? unit : undefined;
     };
     if (!read()) return;
     details?.close();
-    details=friendCard({owner,id,type,read,touch:cue=>bond(id,type,cue),refresh:paint});
+    details=friendCard({owner,id,type,read,welcome,touch:cue=>bond(id,type,cue),refresh:paint});
+  }
+  function meet(id:string) {
+    const p=player(), kin=p?.structs.get(id);
+    if (!p || !mine() || !kin?.built || kin.destroyed) return;
+    if (joined?.id===id) joined=null;
+    pick(id);
+    if (!personal(p.playerId)) return;
+    cardEl.querySelector<HTMLElement>('.kb-open')?.focus({preventScroll:true});
+    openFriend(p.playerId,id,kin.typeId,true);
   }
   const pals = () => SHOWCASE.filter(([id]) => home.hearts[id] > 0).length;
   function bond(id: string | null, type: number, cue: BondCue) {
@@ -286,7 +299,7 @@ export function den(ctx: Ctx): Screen {
     const count = s ? m.pet + m.play : home.hearts[type] ?? (m.pet + m.play);
     const asleep = s && !s.online;
     const cue = asleep ? 'rest' : reply?.cue === 'rest' ? 'greet' : reply?.cue ?? 'greet';
-    const guidance = s && !reply && !hasProwled(livePlayer) ? firstDeed(type, s.online, !!wakeBlock(s)) : '';
+    const guidance = s && !reply && (isRig(s) || !hasProwled(livePlayer)) ? firstDeed(type, s.online, !!wakeBlock(s)) : '';
     const line = guidance || (s ? friendLine(s.id,type,cue,reply?.variant ?? count%3) :
       cue === 'greet' ? reply?.line ?? denHello(type, home, m) : kinLine(type, cue, reply?.variant ?? (count ? 1 : 0)));
     const friend = [bondName(count), count ? [glyph('fur', 14), count] : null];
@@ -338,6 +351,7 @@ export function den(ctx: Ctx): Screen {
     reply = null;
     summary = overview;
     sel = id; scene.selected = id;
+    awaitingArrival=id && player()?.structs.get(id)?.built===false ? id : null;
     if (id) {
       audio.click();
       const kin = player()?.structs.get(id);
@@ -585,6 +599,7 @@ export function den(ctx: Ctx): Screen {
   function paintCard(p: PlayerState | null, card: HTMLElement = cardEl) {
     clear(card);
     const s = p && sel ? p.structs.get(sel) : undefined;
+    card.classList.toggle('dc-building',!!s && !s.built);
     card.classList.toggle('idle', !s);
     card.classList.toggle('expanded', summary);
     if (!p || !s || !s.type) {
@@ -599,19 +614,36 @@ export function den(ctx: Ctx): Screen {
     const zone = totem ? 'TOTEM' : REALM_NAME[realmOf(s)];
     const owner=p.playerId;
     const bond=mine() && personal(owner) && s.built && !s.destroyed ? readBond(owner,s.id) : null;
+    const welcome=mine() && s.built && awaitingArrival===s.id;
     const portrait=kinIcon(s.typeId, 100, { seedFrom: s.id, crown: s.typeId === 1, asleep: s.built && !s.online, building: s.built ? null : buildProgress(s), hp: s.health / t.maxHealth });
     card.append(
       h('div', { class: 'row den-head', style: { flexWrap: 'nowrap', alignItems: 'flex-start', gap: '10px' } },
         h('button', { type: 'button', class: 'x', 'aria-label': 'Close', onclick: () => pick(null) }, glyph('close', 18, '#FFF8E7')),
         bond ? h('button',{class:'den-portrait kb-open',type:'button','aria-haspopup':'dialog',
           'aria-label':'Friend card for '+(bond.nickname || L.name), title:'Nickname, pins and deeds',
-          onclick:()=>openFriend(owner,s.id,s.typeId)},portrait,bond.pin?pinIcon(bond.pin):null,
+          onclick:()=>welcome?meet(s.id):openFriend(owner,s.id,s.typeId)},portrait,bond.pin?pinIcon(bond.pin):null,
           h('span',null,glyph('fur',14),'FRIEND')) : h('div',{class:'den-portrait'},portrait),
         h('div', { class: 'den-identity' },
           h('div', { class: 'row', style: { gap: '4px' } }, h('span', { class: 'chip', style: { color: totem ? 'var(--yellow)' : REALM_COLOR[realmOf(s)] } }, zone), h('span', { class: 'chip', style: { color } }, st)),
           h('h3', { title:bond?.nickname || null,style: { fontSize: '30px', color: 'var(--yellow)', marginTop: '6px' } }, bond?.nickname || L.name),
           h('div', { class: 'boomtxt', style: { fontSize: '20px', color: 'var(--pink)' } }, bond?.nickname ? L.name+' · '+L.role : L.role),
-          h('div', { style: { marginTop: '4px' } }, hearts(s.health, t.maxHealth)))),
+          h('div', { style: { marginTop: '4px' } }, hearts(s.health, t.maxHealth)))));
+    if (welcome) {
+      card.append(h('section',{class:'dc-welcome'},
+        h('div',{class:'den-quote',role:'status'},h('b',null,'JOINED!'),
+          h('span',null,(isRig(s) && firstDeed(s.typeId,s.online,!!wakeBlock(s))) ||
+            friendLine(s.id,s.typeId,s.online?'greet':'rest',2))),
+        h('div',{class:'acts'},
+          isRig(s) ? h('button',{type:'button',class:'cbtn small yellow',onclick:report.open},glyph('dig',18),'DAILY') :
+            bond ? h('button',{type:'button',class:'cbtn small yellow','aria-haspopup':'dialog',onclick:()=>meet(s.id)},glyph('fur',18),'MEET') : null,
+          h('button',{type:'button',class:'cbtn small cyan',onclick:()=>{
+            if (joined?.id===s.id) joined=null;
+            pick(s.id);
+            cardEl.querySelector<HTMLElement>('.x')?.focus({preventScroll:true});
+          }},glyph('pack',18),'ACTIONS'))));
+      return;
+    }
+    card.append(
       h('dl', { class: 'facts' },
         h('div', null, h('dt', null, 'GLOW'), h('dd', null, `−${fmtMana(t.passiveDraw)}`)),
         totem ? h('div', null, h('dt', null, s.typeId === 14 ? 'DIG' : s.typeId === 15 ? 'FORGE' : 'CALL'), h('dd', null, isRig(s) ? stepsOf(s) || 'DAILY' : pace(t.buildDifficulty))) : h('div', null, h('dt', null, 'HITS'), h('dd', null, s.typeId === 1 ? 'OWN ZONE' : reach.length ? reach.map((r) => REALM_NAME[r]).join(' ') : '—')),
@@ -681,34 +713,36 @@ export function den(ctx: Ctx): Screen {
   // invitation and actually sending a pack are intentionally separate.
   const skippedTrips = new Set<string>();
   const skipKey = (chief: string) => 'furrency.path.skip.' + chief;
-  let briefing: { chief: string; veil: HTMLElement } | null = null;
+  let briefing: { chief: string; veil: HTMLElement; guide: ReturnType<typeof firstTripGuide> } | null = null;
   function dismissTrip(chief: string) {
     skippedTrips.add(chief);
     mark(skipKey(chief));
     paint();
     dockEl.querySelector<HTMLElement>('a[href="#/hunt"]')?.focus({ preventScroll: true });
   }
+  function offerRhino(p: PlayerState) {
+    const rhino = typeOf(9);
+    return personal(p.playerId) && !!rhino && !calling(p, 9) && !buildBlock(p, rhino) && !!freeFor(p, rhino);
+  }
   function firstTrip(chief: string) {
     const p = player();
     if (!p || p.playerId !== chief || !mine() || hasProwled(p) || briefing?.veil.isConnected) return;
-    const step = (type: number, title: string, words: string) => h('li', null,
-      kinIcon(type, 74, { crown: type === 1, still: true, seedFrom: 'first-trip' }),
-      h('div', null, h('strong', null, title), h('p', null, words)));
-    const guide = h('div', { class: 'den-trip' },
-      h('p', { class: 'den-trip-intro' }, glyph('king', 26),
-        'Sun Lion says, “Have a look in Hunt. I’ll stand guard… from here.”'),
-      h('ol', null,
-        step(3, '1 · Find a shard', 'Scout Now opens Hunt with the Shard filter on. Look for OPEN · No king on guard. Plan Raid previews the matchup.'),
-        step(1, '2 · Compare the cost', 'Tap Tactics to preview Pulse and risk. Send Pack takes your king away, exposing shards at home.'),
-        step(8, '3 · Watch their king', 'King on guard? Check your odds and Pounce. Leap changes zones. Pulse refills as you wait.'),
-        step(14, '4 · Stay for the snatch', 'No king on guard? Keep this tab open with Howl and auto claim on. Wait for the result.')),
-      h('p', { class: 'den-trip-foot' }, 'Friendship and arcade scores never change live loot.'),
-      h('div', { class: 'den-trip-actions' },
-        h('a', { class: 'cbtn yellow', href: '#/hunt/shards' }, glyph('hunt', 21), 'SCOUT NOW'),
-        h('a', { class: 'cbtn paper', href: '#/practice/den' }, glyph('pounce', 21), 'PRACTICE')));
-    const veil = dialog('FIRST PROWL', 'var(--yellow)', [guide]);
+    const king = [...p.structs.values()].find(s => s.typeId === 1 && !s.destroyed);
+    if (!king?.online) return;
+    const guide = firstTripGuide(id => {
+      if (!veil.isConnected || !personal(chief) || player()?.playerId !== chief) return;
+      veil.remove();
+      meet(id);
+    }, () => {
+      const now = player();
+      if (!veil.isConnected || now?.playerId !== chief || !mine() || !offerRhino(now)) return;
+      veil.remove();
+      callDialog(now, undefined, 9);
+    });
+    guide.update(p, king, personal(chief), offerRhino(p));
+    const veil = dialog('FIRST PROWL', 'var(--yellow)', [guide.el]);
     veil.classList.add('den-trip-dialog');
-    briefing = { chief, veil };
+    briefing = { chief, veil, guide };
   }
 
   function homeButton(p:PlayerState, dock:boolean, held=false) {
@@ -789,7 +823,8 @@ export function den(ctx: Ctx): Screen {
     let invited: string | null = null;
     const list: { rank: number; draw: () => HTMLElement }[] = [];
     const add = (rank: number, c: string, g: GlyphName, text: string, a?: [string, () => void]) =>
-      list.push({ rank, draw: () => h('div', { class: g === 'words' ? 'omen den-backup' : 'omen', style: { '--c': c } },
+      list.push({ rank, draw: () => h('div', { class: g === 'words' ? 'omen den-backup' :
+        g === 'warn' || g === 'prowl' && a ? 'omen den-news' : 'omen', style: { '--c': c } },
         glyph(g, 24, '#0A0612'), h('span', null, text),
         a && h('button', { type: 'button', class: 'cbtn small ink', onclick: a[1],
           'aria-label': g === 'words' ? 'Words not kept. Keep your words' : null }, a[0])) });
@@ -817,11 +852,11 @@ export function den(ctx: Ctx): Screen {
         list.push({ rank:type === 1 ? -2 : 1, draw: () => callBanner({ ...wait, type, stage:'wait', action, run, cheer:el => cheer(type,el) }) });
       } else if (progress) add(1,'var(--cyan)','wait','CALL · '+denQueue(progress),practice);
       else if (active) add(1,'var(--cyan)','wait','WAKE · '+denQueue(active),practice);
-      else if (arriving?.built && !arriving.destroyed && linkReady()) {
+      else if (arriving?.built && !arriving.destroyed && awaitingArrival!==arriving.id && linkReady()) {
         const daily = isRig(arriving);
         list.push({ rank:1, draw: () => callBanner({ type:arriving.typeId, stage:'joined',
           note:daily ? 'See today’s work' : 'Come say hello!', action:daily ? 'DAILY' : 'MEET',
-          run:() => { joined=null; if (daily) { paint(); report.open(); } else pick(arriving.id); } }) });
+          run:() => { if (daily) { joined=null; paint(); report.open(); } else meet(arriving.id); } }) });
       }
       // Recovery is always visible, even when both slots would otherwise go to loss and revenge.
       // These shortcuts open the call picker or the king's card. Only the player can send a deed.
@@ -856,8 +891,13 @@ export function den(ctx: Ctx): Screen {
       }
       if (last) {
         const rival=typeof last.by==='string' && /^1-[1-9]\d*$/.test(last.by) ? last.by : '';
+        if (rival && !attacker) names.resolve(rival);
         const by = rival ? who(rival) : '';
-        add(-1, 'var(--pink)', 'warn', `LOST · ${lost.map((x) => x.text).slice(-3).join(' · ')}${by ? ` · ${by}` : ''}`, ['SEEN', () => losses.seen(p.playerId)]);
+        const news = lost.slice(-3).map(x => {
+          const nick = x.unit && personal(p.playerId) && readBond(p.playerId,x.unit).nickname;
+          return nick ? nick + (x.guarded ? ' fell guarding' : x.by ? ' fell' : ' missing') : x.text;
+        });
+        add(-1, 'var(--pink)', 'warn', `LOST · ${news.join(' · ')}${by ? ` · ${by}` : ''}`, ['SEEN', () => losses.seen(p.playerId)]);
         if (rival && ready && !attacker && !trip) add(-1, 'var(--orange)', 'pounce', `PAY BACK · ${by}`, ['FIGHT', () => ctx.go(`#/prowl/${rival}`)]);
       }
       if (m && wallet.unlocked && wallet.deviceSealed && !wallet.backedUp) add(0, 'var(--pink)', 'words', 'WORDS NOT KEPT', ['KEEP', () => ctx.pact('words')]);
@@ -890,26 +930,31 @@ export function den(ctx: Ctx): Screen {
           owned(p, 15) || calling(p, 15) || buildBlock(p) ? ['DAILY', report.open] : ['+ FORGE BADGER', () => callDialog(p, undefined, 15)]);
         else add(1, 'var(--yellow)', 'shard', `${shards(p.ore)} · SNATCH`, ['PROWL', () => ctx.go(`#/prowl/${p.playerId}`)]);
       }
+      const invite = orders && !trip && ready && p.planetId && !raiders.length && !lost.length &&
+        !hasProwled(p) && !skippedTrips.has(p.playerId) && !flag(skipKey(p.playerId));
+      // A brand new island has room for one invitation. Daily still offers Dig Mole.
+      const solo = invite && ![...p.structs.values()].some(s => !s.destroyed && s !== king);
       const mole = m ? idle('mine') : undefined;
       if (mole) { const d = due(mole, 'DIG'); add(d.late ? 0 : 1, 'var(--orange)', 'dig', d.text, wake(mole)); }
       if (!m && p.fleet?.status === 'away') add(1, 'var(--cyan)', 'prowl', 'PACK AWAY · OPEN');
       const ground = num(p.planet?.gridAttributes?.ore);
       if (!p.planetId || (p.planet && ground <= 0 && p.ore === 0)) add(2, 'var(--cyan)', 'roam', p.planetId ? 'DEN EMPTY' : 'NO DEN', m ? ['ROAM', () => deed(p, () => exploreConfirmed(p), false)] : undefined);
-      else if (m && !attacker && !type && !arriving && linkReady() && ground > 0 && !owned(p, 14) && !calling(p, 14) && !buildBlock(p))
+      else if (m && !solo && !attacker && !type && !arriving && linkReady() && ground > 0 && !owned(p, 14) && !calling(p, 14) && !buildBlock(p))
         list.push({ rank:2, draw:() => callBanner({ type:14, stage:'invite', note:'3 daily digs → 1 shard', action:'MEET', run:() => callDialog(p, undefined, 14) }) });
       if (orders) {
         if (trip) omens.append(raidBanner(p,orders));
         const done = [...p.structs.values()].find((s) => s.typeId === 14 && !s.destroyed && dayOf(s)?.next === null);
         if (done) add(3, 'var(--cyan)', 'dig', `DIG ${stepsOf(done)} DONE · NEXT 00:00 UTC`, ['DAILY', report.open]);
-        if (!hasProwled(p) && !trip && ready && p.planetId && !raiders.length && !lost.length &&
-            !skippedTrips.has(p.playerId) && !flag(skipKey(p.playerId))) {
+        if (invite && king) {
+          if (briefing?.chief === p.playerId && briefing.veil.isConnected)
+            briefing.guide.update(p, king, personal(p.playerId), offerRhino(p));
           const chief = p.playerId;
           invited = chief;
           omens.append(h('div', { class: 'path' },
             h('button', { type: 'button', class: 'den-trip-open', 'aria-haspopup': 'dialog', 'aria-label': 'First prowl guide',
               onclick: () => firstTrip(chief) }, glyph('book', 18), 'FIRST PROWL'),
-            h('a', { class: 'den-trip-line', href: '#/hunt/shards', 'aria-label': 'Sun Lion says, scout for shards in Hunt' },
-              kinIcon(1, 40, { crown: true, still: true }), h('span', null, '“Scout in Hunt. I’ll guard!”'), glyph('go', 16)),
+            h('a', { class: 'den-trip-line', href: '#/hunt/shards', 'aria-label': 'Scout for shards in Hunt' },
+              kinIcon(1, 40, { crown: true, still: true }), h('span', null, 'Scout for shards'), glyph('go', 16)),
             h('button', { type: 'button', class: 'den-trip-hide', 'aria-label': 'Dismiss first prowl tip',
               onclick: () => dismissTrip(chief) }, glyph('close', 16))));
         }
@@ -1038,7 +1083,7 @@ export function den(ctx: Ctx): Screen {
       // Put the two Root fighters beside each other. Both can reach a starting king.
       ['PACK', 'pack', [8, 9, 10, 2, 3, 4, 5, 6, 7, 11, 12, 13]],
     ];
-    const box = h('div');
+    const box = h('div',{class:'dc-choices'});
     const jumps = h('nav', { class: 'call-jumps', 'aria-label': 'Jump to a group' });
     if (!only) for (const [title, g, ids] of GROUPS) {
       const types = ids.map((id) => STRUCT_TYPES.find((t) => t.id === id)).filter((t): t is StructType => !!t)
@@ -1067,15 +1112,16 @@ export function den(ctx: Ctx): Screen {
         })));
     }
     const title = slot ? `CALL · ${REALM_NAME[slot.zone]}` : 'CALL';
-    const gallery = h('div',null,
-      h('div', { class: 'row', style: { marginBottom: '10px' } },
+    const gallery = h('div',{class:'dc-gallery'},
+      h('div',{class:'dc-sidebar'},
+      h('div', { class: 'row dc-credit', style: { marginBottom: '10px' } },
         h('span', { class: 'chip fill', style: { '--c': 'var(--cyan)' } }, 'GLOW ', h('span',{class:'dc-spare'},glow)),
         h('span', { class: 'chip fill', style: { '--c': 'var(--paper)' } }, 'PULSE ', h('span',{class:'dc-pulse'},pulse))),
       h('p', { id: 'dc-intro', class: 'den-call-wait' }, glyph('wait', 22),
         h('span', null, h('strong', null, 'Pick a Kin to meet them. '),
           pow.settings.enabled ? 'Keep this tab open for Howl. Calls can take minutes.' : 'Turn on Howl and keep this tab open to finish.')),
       help,
-      jumps.childElementCount > 1 ? jumps : null, box);
+      jumps.childElementCount > 1 ? jumps : null), box);
     const veil = dialog(title,'var(--pink)',[gallery],true);
     const panel = veil.querySelector<HTMLElement>('[role="dialog"]')!;
     const heading = panel.querySelector('h2')!;
@@ -1182,7 +1228,12 @@ export function den(ctx: Ctx): Screen {
   let dayWas = '';
   function paintDay() {
     const now = [linkReady(), mine() && submittingClaim(livePlayer), ...[...(player()?.structs.values() ?? [])].map((s) => {
-      if (!s.built && s.id === sel && mine()) return callWait(livePlayer,s).action;
+      if (!s.built && !s.destroyed && mine()) {
+        // The sky ribbon is often the only Call status on screen. React to
+        // a local Howl change there even when the card isn't selected.
+        const wait=callWait(livePlayer,s);
+        return [s.id,wait.action,wait.note].join();
+      }
       const d = dayOf(s);
       return d ? [s.id,d.state,d.done,d.required,d.deadline,pow.rig(s.id)?.activation].join() : '';
     })].join();
@@ -1222,7 +1273,7 @@ export function den(ctx: Ctx): Screen {
       shownFor = p?.playerId ?? null;
       stopHome = watchHome(shownFor, updateHome);
       if (shownFor && !watching) stopBonds=watchBonds(shownFor,paint);
-      sel = null; scene.selected = null; summary = false; raiders = []; raidCheckAt = 0;
+      sel = null; awaitingArrival=null; scene.selected = null; summary = false; raiders = []; raidCheckAt = 0;
       reply = null; home = readHome(shownFor); knownKin = '';
       response.hidden=true; joined = null; cheers = 0;
     }
@@ -1241,7 +1292,7 @@ export function den(ctx: Ctx): Screen {
       const ids = [...p.structs.keys()].join('|');
       if (ids !== knownKin) { knownKin = ids; recall(p, txq.jobs); }
     }
-    if (p && sel && (!p.structs.has(sel) || p.structs.get(sel)?.destroyed)) { sel = null; scene.selected = null; }
+    if (p && sel && (!p.structs.has(sel) || p.structs.get(sel)?.destroyed)) { sel = null; awaitingArrival=null; scene.selected = null; }
     checkRaiders();
     paintLanding(p);
     if (!p || !intro.hidden) preview();
@@ -1270,6 +1321,15 @@ export function den(ctx: Ctx): Screen {
     el.classList.toggle('den-wide', wide);
     el.classList.toggle('den-side', strip);
     el.classList.toggle('den-stacked', stacked);
+    const card=cardEl.getBoundingClientRect();
+    // On small screens this sheet can cover the controls underneath. Keep
+    // their layout stable, but never offer a sliver of a button or a hidden
+    // keyboard target through the sheet.
+    const covered=(r:DOMRect)=>!wide && card.width>0 && r.width>0 && card.left<r.right &&
+      card.right>r.left && card.top<r.bottom && card.bottom>r.top;
+    const dock=dockEl.getBoundingClientRect(), top=omensEl.getBoundingClientRect();
+    el.classList.toggle('den-cover-dock',covered(dock));
+    el.classList.toggle('den-cover-omens',covered(top));
     if (!intro.hidden) {
       const card = intro.getBoundingClientRect();
       scene.inset = { l: stacked ? 0 : Math.min(c.width * .48, card.right - c.left), r: 0, b: stacked ? Math.max(0, c.bottom - card.top - (c.height < 510 ? 12 : 24)) : 0, t: 0 };
@@ -1280,8 +1340,7 @@ export function den(ctx: Ctx): Screen {
       bee.style.top = Math.max(edge, land - s * 1.06) + 'px';
       return;
     }
-    const pack = packEl.getBoundingClientRect(), card = cardEl.getBoundingClientRect();
-    const dock = dockEl.getBoundingClientRect(), top = omensEl.getBoundingClientRect();
+    const pack = packEl.getBoundingClientRect();
     const l = (wide || strip) && pack.width ? pack.right - c.left + 8 : 0;
     const r = wide && card.width ? c.right - card.left + 8 : strip && dock.width ? c.right - dock.left + 8 : 0;
     const b = wide ? (dock.height ? c.bottom - dock.top + 4 : 0) : strip || !pack.height ? 0 : c.bottom - pack.top + 5;

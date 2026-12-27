@@ -11,6 +11,7 @@ async function setup({me, rival, paw, job, load, typeOf, txq, empire}) {
   const { live } = await load('chain/live'), { pow } = await load('pow/pow'), { leader } = await load('core/leader');
   show('chief');
   const king = me.structs.get('5-11');
+  const arrived = new Map();
   window.kingStage=stage=>{
     king.built=stage!=='building';
     king.online=stage==='ready';
@@ -18,6 +19,10 @@ async function setup({me, rival, paw, job, load, typeOf, txq, empire}) {
   };
   pow.save = pow.submit = () => { window.orders++; throw Error('Unexpected device action'); };
   pow.schedule = () => {};
+  window.autoHowl=enabled=>{
+    pow.settings.enabled=enabled;
+    pow.emit();
+  };
   window.stageCall = (stage, typeId = 14) => {
     const id = '5-' + typeId, type = typeOf(typeId);
     paw.playerId = stage === 'switch' ? rival.playerId : me.playerId;
@@ -26,7 +31,7 @@ async function setup({me, rival, paw, job, load, typeOf, txq, empire}) {
     pow.tasks.clear();
     leader.isLeader = stage !== 'other';
     window.locked = stage === 'locked';
-    me.structs = stage === 'lost' ? new Map() : new Map([[king.id,king]]);
+    me.structs = stage === 'lost' ? new Map() : new Map([[king.id,king],...arrived]);
     me.ore = typeId === 15 ? 1 : 0;
     me.capacity = stage === 'low' ? 300000n : stage === 'gallery' ? 500000000n : 20000000n;
     if (stage === 'gallery') for (const holder of [me.planet.Planet, me.fleet])
@@ -40,8 +45,9 @@ async function setup({me, rival, paw, job, load, typeOf, txq, empire}) {
       txq.jobs.push(j);
     } else if (!['new','low','lost','switch','gallery'].includes(stage)) {
       const built = stage==='arrived';
-      me.structs.set(id,{id,typeId,type,built,online:built,health:type.maxHealth,defenders:[],slot:0,
+      me.structs.set(id,{id,typeId,type,built,online:built,health:type.maxHealth,defenders:[],slot:typeId===9?1:0,
         locationId:type.category==='planet'?me.planetId:me.fleetId,ambit:'land'});
+      if (built) arrived.set(id,me.structs.get(id));
       if (!built) pow.tasks.set(id,{id,playerId:me.playerId,objectId:id,kind:'build',label:'HOWL · CALL',
         blockStart:65,firstLegal:100,range:250,hashes:0,rate:0,workers:0,status:'idle',best:null});
     }
@@ -69,7 +75,9 @@ try {
     const tap = async sel => {
       await ready(sel);
       const [x,y,visible] = await p.eval(`
-        const el=${q(sel)}, b=el.getBoundingClientRect(), x=b.left+b.width/2,y=b.top+b.height/2;
+        const el=${q(sel)};
+        if (el.matches('[data-key]')) el.scrollIntoView({block:'nearest',inline:'center',behavior:'instant'});
+        const b=el.getBoundingClientRect(), x=b.left+b.width/2,y=b.top+b.height/2;
         return [x,y,el.contains(document.elementFromPoint(x,y))];`);
       assert(visible,sel+' covered at '+width);
       if (mobile) {
@@ -109,8 +117,10 @@ try {
       await ready(boar+':enabled');
       await p.key('Escape'); await sleep(130);
       await ready('.den-courier[data-stage="joined"]');
-      await tap('.dc-action'); await tap('.den-card .x');
+      await tap('.dc-action'); await ready('.kb-dialog[open][data-welcome=true]');
+      await shot('new-lion'); await tap('.kb-quit'); await tap('.den-card .x');
       await ready('.den-trip-open');
+      await tap('.den-trip-hide');
       const fits = async () => {
         const clipped = await p.eval(`[...document.querySelectorAll('.dc-poster,.dc-send,.dc-back,.den-courier,.dc-speech,.omens,.den-dialog .panel')]
           .filter(e=>e.scrollWidth>e.clientWidth+1 || e.scrollHeight>e.clientHeight+1)
@@ -126,6 +136,13 @@ try {
       await p.key('Escape'); await sleep(120);
       await tap('.dock button'); await sleep(220); await shot('picker');
       const badger = '.callcard[data-kin="15"]';
+      if (height<505) {
+        const inside=await p.eval(`
+          const r=${q(badger)}.getBoundingClientRect(), b=${q('.dc-choices')}.getBoundingClientRect();
+          return r.top>=b.top && r.bottom<=b.bottom;
+        `);
+        assert(inside,'First row fully visible in short landscape');
+      }
       await p.eval(q(badger)+'.scrollIntoView({block:"center",behavior:"instant"})');
       await tap(badger); await shot('badger'); await fits();
       assert.match(await p.eval(q('.dc-send')+'.innerText'),/CALL FORGE BADGER/);
@@ -170,6 +187,10 @@ try {
       await tap('.dc-face'); await ready('.dc-response:not([hidden])');
       assert.match(await p.eval(q('.dc-response')+'.innerText'),/Found something/);
       await shot('cheer');
+      await p.eval('autoHowl(false)');
+      await p.waitFor(q('.den-courier')+'.innerText.includes("Turn on Howl")',{timeout:1800,every:50});
+      await p.eval('autoHowl(true)');
+      await p.waitFor(q('.den-courier')+'.innerText.includes("Keep this tab open")',{timeout:1800,every:50});
       await phase('arrived'); await status('JOINED!'); await fits(); await shot('arrived');
       await tap('.dc-action'); await ready('.den-shift[open]'); await p.key('Escape');
       await phase('waiting',8);
@@ -177,7 +198,21 @@ try {
       await phase('arrived',8);
       await tap('.drill-links [href="#/den"]'); await ready('.den-courier[data-stage="joined"]');
       await status('BOULDER BOAR JOINED!');
-      await tap('.dc-action'); await ready('.den-card:not(.idle)');
+      await tap('.dc-action'); await ready('.kb-dialog[open][data-welcome=true]');
+      await tap('.kb-quit'); await tap('.den-card .x');
+      // A selected Kin can arrive while Practice and Scout are under the
+      // player's fingers. Neither position may become a live order button.
+      await phase('waiting',9); await tap('.den-pack [data-key="5-9"]');
+      await ready('.dc-building .acts [href="#/practice/den"]'); await shot('wait-card');
+      await phase('arrived',9); await ready('.dc-welcome');
+      assert.deepEqual(await p.eval('[...document.querySelectorAll(".den-card .acts button")].map(b=>b.textContent)'),['MEET','ACTIONS']);
+      assert(!await p.eval('!!'+q('.den-courier[data-stage="joined"]')));
+      await shot('meet-card');
+      await tap('.dc-welcome .yellow'); await ready('.kb-dialog[open][data-welcome=true]');
+      await tap('.kb-pet');
+      assert.equal(await p.eval(q('.kb-total b')+'.textContent'),'1');
+      await tap('.kb-quit'); await ready('.den-card:not(.idle)');
+      assert.match(await p.eval(q('.den-card .acts')+'.innerText'),/NAP/);
       await p.eval('location.hash="#/den/1-22"'); await ready('.den-summary');
       assert(!await p.eval('!!'+q('.den-courier')));
       assert.deepEqual(p.exceptions,[]);

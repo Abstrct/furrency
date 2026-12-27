@@ -12,20 +12,20 @@ import { pinIcon } from '../ui/kin-pins';
 import { kinIcon } from '../ui/portrait';
 
 interface Friend {
-  owner:string; id:string; type:number;
+  owner:string; id:string; type:number; welcome?:boolean;
   read:()=>{online:boolean}|undefined;
   touch:(cue:BondCue)=>{cue:KinCue; variant:number}|undefined;
   refresh:()=>void;
 }
 
-export function friendCard({owner,id,type,read,touch,refresh}: Friend) {
+export function friendCard({owner,id,type,read,touch,refresh,welcome}: Friend) {
   const hero=h('div',{class:'kb-hero'});
   const info=h('section',{class:'kb-info'});
   const body=h('section',{class:'kb-body'});
   const foot=h('small',{class:'kb-foot'});
   const quit=h('button',{type:'button',class:'kb-quit','aria-label':'Close friend card',onclick:close},glyph('close',20));
-  const dlg=h('dialog',{class:'kb-dialog','aria-label':'Friend card'},
-    h('header',null,glyph('fur',22),'FRIEND CARD',quit),
+  const dlg=h('dialog',{class:'kb-dialog','aria-label':'Friend card','data-welcome':String(!!welcome)},
+    h('header',null,glyph(welcome?'star':'fur',22),welcome?'JOINED YOUR PACK!':'FRIEND CARD',quit),
     h('div',{class:'kb-page'},hero,h('div',{class:'kb-right'},info,body)),foot);
   const profile=()=>readBond(owner,id);
   const nickname=()=>kinName(owner,id,type);
@@ -52,7 +52,8 @@ export function friendCard({owner,id,type,read,touch,refresh}: Friend) {
         name.focus(); return;
       }
       audio.pop();
-      reply=clean ? 'You can call me '+clean+'!' : 'That’s my old name! I missed it.';
+      reply=!clean ? 'That’s my old name! I missed it.' : [...clean].length>10 ?
+        'That’s my name! Say it again?' : 'You can call me '+clean+'!';
       refresh();
       finish();
     };
@@ -123,7 +124,7 @@ export function friendCard({owner,id,type,read,touch,refresh}: Friend) {
     const species=beastName(type), title=nickname();
     const mood=quirkOf(id)[0];
     const story=marks.find(d=>d.mark===memory);
-    const line=tab==='deeds' && story ? deedStory(type,story) : reply || friendLine(id,type,s.online?'greet':'rest',score ? score%3 : 2);
+    const line=tab==='deeds' && story ? deedStory(type,story) : reply || friendLine(id,type,s.online?'greet':'rest',score || welcome ? score%3 : 2);
     const status=note || (!score ? 'Pet or play to earn your first pin.' : next ? (next.need-score)+' more '+(next.need-score===1?'heart':'hearts')+' for '+next.label+'.' : 'Every pin unlocked. Looking good!');
     foot.textContent=temporary?'This tab only · Couldn’t save on this device.':'Private on this device · Friendship is just for fun.';
     foot.classList.toggle('kb-temp',temporary);
@@ -141,9 +142,9 @@ export function friendCard({owner,id,type,read,touch,refresh}: Friend) {
         },label);
         el.replaceChildren(
           h('div',{class:'kb-label'},h('small',null,b.nickname?species+' · '+mood:mood),
-            h('h2',{title},title),
+            h('h2',{title,'data-long':String(!!b.nickname && [...title].length>10)},title),
             h('button',{type:'button',class:'kb-edit','aria-label':'Edit private nickname',disabled:tab==='name',onclick:edit},
-              svg('<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"><path d="M3 21l6-1L22 7l-5-5L4 15l-1 6ZM13 6l5 5M4 15l5 5"/></svg>'))),
+              svg('<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"><path d="M3 21l6-1L22 7l-5-5L4 15l-1 6ZM13 6l5 5M4 15l5 5"/></svg>'),'NAME')),
           tab==='name'?'':h('div',{class:'kb-care'},
             h('button',{type:'button',class:'kb-pet',onclick:()=>react('pet')},glyph('fur',19),'PET'),
             h('button',{type:'button',class:'kb-play',disabled:!s.online,onclick:()=>react('play')},

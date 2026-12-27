@@ -41,7 +41,7 @@ async function trial({me,rival,paw,job,load,typeOf,txq,empire}) {
     update('cancelled',{},true);
   };
   const kin=(id,t)=>({id,typeId:t,type:typeOf(t),health:6,online:true,built:true,ambit:'land',defenders:[]});
-  me.structs.set('5-37',kin('5-37',8)); me.ore=3;
+  me.structs.set('5-37',{...kin('5-37',8),built:false,online:false}); me.ore=3;
   rival.structs.set('5-66',kin('5-66',14));
   const away=(who,to)=>{
     who.fleet.status=to?'away':'onStation';
@@ -80,6 +80,42 @@ async function trial({me,rival,paw,job,load,typeOf,txq,empire}) {
       playerId:me.playerId,objectId:me.fleetId,blockStart:185,firstLegal:201,range:24});
     live.state='live';live.height=192;
     report(true,true,192);
+  };
+  window.solo=mode=>{
+    const escort=me.structs.get('5-37'), king=rival.structs.get('5-22');
+    if(mode==='ready') {
+      rival.structs.delete('5-47');king.defenders=[];
+    }else{
+      rival.structs.set('5-47',kin('5-47',8));king.defenders=['5-47'];
+    }
+    Object.assign(escort,{destroyed:mode==='gone',built:mode!=='calling',online:mode==='ready'});
+    empire.emit();
+  };
+  window.charge=n=>{me.lastAction=(live.height||me.readHeight)-n;empire.emit();};
+  // With Rhino on guard, both free hits on the worker outrank either
+  // countered hit on their king in the general-purpose move ranking.
+  window.duel=()=>{
+    txq.jobs=[];
+    Object.assign(live,{height:310,state:'live'});
+    me.lastAction=290;
+    const king=kin('5-11',1), rhino={...kin('5-37',9),health:3,protectedStructIndex:1};
+    king.defenders=[rhino.id];
+    me.structs=new Map([[king.id,king],[rhino.id,rhino]]);
+    const boar={...kin('5-47',8),health:1}, badger=kin('5-88',15), enemy=kin('5-22',1);
+    enemy.defenders=[boar.id];
+    rival.structs=new Map([[badger.id,badger],[enemy.id,enemy],[boar.id,boar]]);
+    report(true,true,310);
+  };
+  window.fellGuard=()=>{
+    const attackerStructId=out.at(-1).msgs[0].value.operatingStructId;
+    const actor=me.structs.get(attackerStructId);
+    const events=[{type:'EventAttack',data:{attackerPlayerId:me.playerId,attackerStructId,
+      attackerStructTypeId:actor.typeId,attackerHealthAfter:actor.health,eventAttackShotDetail:[
+        {targetPlayerId:rival.playerId,targetStructId:'5-47',targetStructTypeId:8,targetHealthAfter:0,
+          targetHealthMax:3,damage:2,targetDestroyed:true}]}}];
+    update('success',{height:311,events},true);
+    rival.structs.get('5-22').defenders=[];
+    live.height=316;report(true,true,316);
   };
   Object.assign(window,{me,rival,leader,pow,txq,empire,out,start,swap,report,win,update,beat,counterRaid});
 }
@@ -189,6 +225,21 @@ try {
       await p.eval('const old=document.querySelector(".rp-confirm");report(true);old.click()');
       await wait('!'+q('.rp-choice[open]'));await check('King on guard');
       await fit();await shot('guarded');
+      for(const [mode,tip] of [['calling','Wait for Boulder Boar'],['gone','Call a guard'],['asleep','Wake Boulder Boar']]){
+        await p.eval('solo('+JSON.stringify(mode)+')');
+        await ready('.rp-solo[href="#/den"]');
+        await check('Your king fights alone');await check(tip);await check('3 shards left exposed');
+        await sleep(120);await fit();
+        if(mode==='calling'){
+          if(shots)await wait('!'+q('.rp-note')+'.textContent');
+          await shot('solo');await confirm(send,'send');
+          assert.match(await p.eval(q('.rp-choice')+'.innerText'),/Your king fights alone/i);
+          await shot('solo-review');await tap(back);
+        }
+        await noMore(0);
+      }
+      await p.eval('solo("ready")');
+      assert(!await p.eval('!!'+q('.rp-solo')));
       await p.eval('me.structs.get(me.fleet.commandStruct).defenders=["5-37"];empire.emit()');
       await check('Boulder Boar on guard');
       assert(!await p.eval('!!'+q(guard)));
@@ -265,11 +316,16 @@ try {
         `);
         console.log(width+' arena '+frames[0]+' Hz, p95 '+frames[1]+' ms');
       }
-      await shot('battle');await tap('.rp-retreat');
+      await shot('battle');
+      await p.eval('charge(2)');await check('QUEUE HIT');await check('2/5 PULSE');
+      await check('+1 PER BEAT');await shot('low');await noMore(1);
+      await p.eval('charge(5)');await check('READY');
+      await tap('.rp-retreat');
       await ready('.raid-retreat[open]');assert(await p.eval('document.activeElement.matches("[data-dismiss]")'));
       await tap('.raid-retreat [data-dismiss]');await noMore(1);
       await confirm(auto,'auto');await check('Auto stays on under the map');await tap(back);await p.eval('beat()');await noMore(1);
       await confirm(auto,'auto');await tap(yes);
+      await check('Auto fight on');await check('Howl handles claims separately');await shot('auto');
       await tap(auto+'[aria-pressed="true"]');await p.eval('beat()');await noMore(1);
       await confirm(auto,'auto');await tap(yes);
       await p.eval('const id=rival.fleetId;rival.fleetId="9-66";beat();rival.fleetId=id;empire.emit()');
@@ -284,6 +340,11 @@ try {
       await noMore(3);
       await p.eval('window.oldHit=document.querySelector(".prowl-actions .big")');
       await tap(strike);await p.eval('oldHit.click();oldHit.click()');await noMore(4);await shot('queued');
+      await p.eval('charge(2);update("waiting",{waitReason:"charging 2/5"})');
+      await check('3 more beats if unused');await ready('.raid-status progress');
+      assert.match(await p.eval(q('.raid-order-pair')+'.innerText'),/Boulder Boar/i);
+      await shot('charging');
+      await p.eval('charge(5);update("queued",{waitReason:""})');
       await sleep(430);await p.eval('oldHit.click()');
       assert.equal(await p.eval('out.at(-1).status'),'queued','Old pounce control withdrew the move');
       await p.eval('window.oldStop=document.querySelector(".raid-cancel")');
@@ -304,7 +365,7 @@ try {
         await check('Updating');await noMore(5);
       }
       await p.eval('counterRaid()');
-      await check('can hit your king');await check('Fight back');
+      await check('can hit your king');await check('Fight back');await check('Auto claim is on');
       await ready('.raid-hold progress');await shot('exposed');
       if(width===568) assert(await p.eval(`
         const st=document.querySelector('.prowl-view .stage').getBoundingClientRect();
@@ -313,10 +374,11 @@ try {
       `),'Keep the pack visible beside the snatch controls');
       await p.eval('pow.settings.enabled=false;empire.emit()');
       await check('Howl paused');
+      assert.equal(await p.eval(q('.raid-hold .raid-next')+'.textContent'),'Howl settings');
       assert(!await p.eval('!!'+q('.raid-hold progress')));
       await p.eval('pow.settings.enabled=true;empire.emit()');
       await tap('.raid-hold .raid-links button:last-child');
-      await ready(strike);await noMore(5);
+      await ready(strike);await check('VIEW CLAIM');await noMore(5);
       await tap('.prowl-actions .cyan');await ready('.raid-hold');
       await p.eval('report(false,true,193)');
       assert(!await p.eval('!!'+q('.raid-threat')));
@@ -328,9 +390,39 @@ try {
       assert(await p.eval('!!document.querySelector(\'[aria-current="page"][href="#/den"]\')'),'Daily belongs to the Den');
       await p.eval('beat()');await noMore(5);
       assert(await p.eval('!usedSky.isConnected && usedSky.width===0 && !orders'));
+      await p.eval('duel();location.hash="#/prowl/1-22"');
+      const mark='[data-key=next-theirs]', target=()=>p.eval('out.at(-1).msgs[0].value.targetStructId');
+      await ready(strike);await check('Break the guard');
+      await tap(strike);await noMore(6);assert.deepEqual(await target(),['5-47']);
+      await p.eval('fellGuard()');await ready(strike);await check('Pounce their king');
+      assert.match(await p.eval(q(mark)+'.textContent'),/Sun Lion/i);
+      await tap('.tactic-open');await ready('.tactic-choice');
+      const forecasts=await p.eval('return [...document.querySelectorAll(".tactic-choice")].map(el=>el.innerText)');
+      assert.equal(forecasts.length,2);
+      for(const row of forecasts) {
+        assert(!/Badger/i.test(row) && /DAMAGE\s*2/i.test(row) && /BACK\s*2/i.test(row),row);
+      }
+      await shot('king-odds');await p.key('Escape');
+      await tap(mark);await check('Side target');
+      assert.match(await p.eval(q(mark)+'.textContent'),/Badger/i);
+      await confirm(auto,'auto');await tap(yes);await p.eval('beat()');await noMore(7);
+      assert.deepEqual(await target(),['5-22'],'Auto inherited a manual worker target');
+      await shot('king-queue');
+      await tap('.raid-auto');await p.eval('update("cancelled",{},true);charge(8)');
+      await p.eval('me.structs.get("5-37").health=1;empire.emit()');
+      await confirm(auto,'auto');await tap(yes);await p.eval('beat()');await noMore(8);
+      assert.deepEqual(await target(),['5-22'],'Auto picked a worker when the king counters');
+      assert.equal(await p.eval('out.at(-1).msgs[0].value.operatingStructId'),'5-11');
+      await tap('.raid-auto');await p.eval('update("cancelled",{},true);me.structs.get("5-11").health=2;empire.emit()');
+      await confirm(auto,'auto');await tap(yes);await p.eval('beat()');await noMore(8);
+      await check('AUTO STOPPED');await shot('danger');
+      await p.eval('me.structs.get("5-11").health=6;rival.structs.get("5-22").ambit="space";empire.emit()');
+      await check('Leap Star');
+      await confirm(auto,'auto');await tap(yes);await p.eval('beat()');await noMore(8);
+      await check('LEAP TO STAR');await shot('leap');
       assert(!p.requests.some(r=>r.method==='POST'));
       assert.deepEqual(p.exceptions,[]);
-      console.log(width+'×'+height,mobile?'touch':'keyboard',width===390?'4× CPU':'1× CPU','Hunt '+huntMs+'ms, update '+ms+'ms, idle '+idle.join('/')+' canvas/read, 5 intercepted orders, Daily OK');
+      console.log(width+'×'+height,mobile?'touch':'keyboard',width===390?'4× CPU':'1× CPU','Hunt '+huntMs+'ms, update '+ms+'ms, idle '+idle.join('/')+' canvas/read, 8 intercepted orders, solo king, Pulse, claims and guard → king only OK');
     } catch(e) {
       await shot('error').catch(()=>{});
       console.error(width,e,await p.eval('location.hash+" "+document.body.innerText.slice(-600)').catch(()=>''),p.exceptions.slice(0,1));

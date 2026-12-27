@@ -19,6 +19,9 @@ export const distinctions = [
   { deed:'going undercover', title:'Went undercover', mark:'hide', tale:'I went looking for myself. No luck.' },
   { deed:'our last dig', title:'Dug underground', mark:'dig', tale:'I heard something digging back. End of story.' },
   { deed:'our last forge', title:'Worked the forge', mark:'forge', tale:'That clang meant lunch. Union rules.' },
+  { deed:'finding our Den', title:'Found our Den', mark:'den', tale:'Remember that first hill? I picked it for the sunrise.' },
+  { deed:'leading our prowl', title:'Led the pack', mark:'prowl', tale:'I went first. You couldn’t see my knees wobbling.' },
+  { deed:'bringing the pack home', title:'Led us home', mark:'king', tale:'I counted every tail twice. Then I remembered mine.' },
 ] as const;
 
 export function deedStory(type:number, mark:typeof distinctions[number]) {

@@ -7,6 +7,7 @@ import type { OwnedStruct, PlayerState } from '../game/empire';
 import type { Forecast } from '../game/war';
 import type { TxJob } from '../wallet/queue';
 import { raidWaitLabel, raidWaitText } from '../game/raid-orders';
+import { alive, wyrmOf } from '../game/war';
 import { playerName } from '../realm';
 import { beastName } from '../lore';
 import { pow } from '../pow/pow';
@@ -18,6 +19,18 @@ const link=(cls:string,icon:GlyphName,label:string,href:string)=>
 const settings=()=>!pow.settings.enabled?'Howl off':!pow.settings.autoSubmit?'Auto claim off':'Howl + claim on';
 export const settingsNote=()=>settings()+'. '+(pow.settings.enabled && pow.settings.autoSubmit ?
   'Keep the working tab open to claim automatically.' : 'Check Howl before you leave to finish the raid.');
+
+/** A call in progress is visible in the Den, but it cannot fight yet.
+ * Keep solo travel available even when the safest next step is at home. */
+export function soloTip(p:PlayerState) {
+  const king=wyrmOf(p);
+  if(!king || !alive(king) || !king.online)return '';
+  const pack=[...p.structs.values()].filter(s=>s.id!==king.id && !s.destroyed && s.type?.category==='fleet');
+  if(pack.some(s=>alive(s) && s.online))return '';
+  const guard=pack.find(s=>s.built && s.type?.canDefend) || pack.find(s=>s.type?.canDefend);
+  const tip=guard?(guard.built?'Wake ':'Wait for ')+beastName(guard.typeId):'Call a guard';
+  return 'Your king fights alone. '+tip+' in your Den.';
+}
 
 type Device = {unlocked:boolean; leader:boolean; paused:boolean};
 type Brief = {
@@ -77,7 +90,10 @@ export function briefing() {
     });
     stable(panel,body=>{
       const title=job?raidWaitLabel(job,device):plan.title;
-      const intro=job?raidWaitText(job,device):plan.tip;
+      const aimedAtGuard=plan.kind==='guarded' && b.t && wyrmOf(f)?.defenders?.includes(b.t.id);
+      const intro=job?raidWaitText(job,device):aimedAtGuard && b.fc?
+        'Hit the guard first. '+b.fc.arm.charge+' Pulse · '+(b.fc.backMax?'Up to '+b.fc.backMax+' back':'No counter')+'.':
+        plan.tip;
       const stamp=b.refreshing?'Checking…':[b.stamp,ageLabel(f.readAt)].filter(Boolean).join(' · ');
       const check=action('rp-stamp','redo',stamp,b.check,b.refreshing);
       check.setAttribute('aria-label','Refresh scout report · '+stamp);
@@ -87,7 +103,12 @@ export function briefing() {
           h('span',null,glyph('shard',18),f.planet?pile(f.ore)+' seen':'Loot unknown'),check),
         h('div',{class:'rp-plan',role:'status'},h('h1',null,title),
           !job && plan.detail && h('b',null,plan.detail),h('p',null,intro)));
-      if(!job && plan.send) body.append(h('div',{class:'rp-risk'},glyph('den',20),riskAtHome(p.ore)));
+      if(!job && plan.send) {
+        const solo=soloTip(p);
+        body.append(solo ? h('a',{class:'rp-risk rp-solo',href:'#/den'},glyph('guard',20),
+          h('span',null,h('b',null,solo),p.ore?' '+riskAtHome(p.ore):''),glyph('go',18)) :
+          h('div',{class:'rp-risk'},glyph('den',20),riskAtHome(p.ore)));
+      }
       const tools=h('div',{class:'rp-tools'},
         action('tactic-open','hunt','Tactics',b.tactics),
         action('rp-howl','howl',settings(),b.howl),

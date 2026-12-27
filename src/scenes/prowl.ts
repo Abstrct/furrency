@@ -5,7 +5,7 @@ import { INK, PAPER, burst, letter, FONT_BOOM } from '../art/ink';
 import { drawKin } from '../art/totem';
 import { headAt } from '../art/beast';
 import { entrance } from '../art/pounce';
-import { celebrate, souvenir, type Spoils } from '../art/raid-spoils';
+import { celebrate, souvenir, waitingDen, type Spoils } from '../art/raid-spoils';
 import { VolleyArt } from './prowl-hits';
 import { layer, type Hit, type Scene } from '../art/stage';
 import { paintSky } from '../art/prowl-sky';
@@ -14,7 +14,7 @@ import { REALM_COLOR, REALMS, lore, type Realm } from '../lore';
 import { seedOf } from './den';
 
 export interface Fighter { id: string; type: number; zone: Realm | 'totem'; hp: number; maxHp: number; asleep: boolean; hidden: boolean; king: boolean; guard: boolean; reachable?: boolean }
-export interface ClashView { ours: Fighter[]; theirs: Fighter[]; oursName: string; theirsName: string; atk: string | null; mark: string | null; guardOf: string | null; abroad: boolean; defending: boolean; snatch: number | null; noFoe: boolean; end?: Spoils }
+export interface ClashView { ours: Fighter[]; theirs: Fighter[]; oursName: string; theirsName: string; atk: string | null; mark: string | null; guardOf: string | null; abroad: boolean; defending: boolean; watchingDen?:boolean; snatch: number | null; noFoe: boolean; end?: Spoils }
 
 const LANES: Realm[] = ['star', 'sky', 'root', 'tide'];
 
@@ -145,9 +145,11 @@ export class ProwlScene implements Scene {
       next += size;
       return lane;
     });
+    const porch=v.watchingDen && !v.ours.length;
     layer(ctx,this.backdrop,'sky',w,h,c=>{
       arenaSky(c,w,h,mid,top,bot,lanes,v.noFoe);
-    },[top,bot,mid,v.noFoe,...active].join('/'));
+      if(porch)waitingDen(c,mid*.48,top+height*.52,Math.min(mid*.84,height*.8,340));
+    },[top,bot,mid,v.noFoe,porch,...active].join('/'));
     if(!still)this.action.finishLines(ctx,now,this.area);
     // names
     const name = (text: string, x: number, align: 'left' | 'right') => {
@@ -159,7 +161,7 @@ export class ProwlScene implements Scene {
     name(v.oursName || 'YOU', 12, 'left');
     if (!v.noFoe) name(v.theirsName, w - 12, 'right');
     if (v.noFoe) letter(ctx, 'PICK PREY', w * 0.75, top + height * .5, Math.min(38, w * .077), '#FFE53B', { rot: 0.05 });
-    if (!v.ours.length) letter(ctx, 'NO PACK', w * 0.25, top + height * .5, Math.min(38, w * .077), '#FFF8E7', { rot: -0.05 });
+    if (!v.ours.length && !porch) letter(ctx, 'NO PACK', w * 0.25, top + height * .5, Math.min(38, w * .077), '#FFF8E7', { rot: -0.05 });
 
     // where everyone stands
     const place = (list: Fighter[], side: 'ours' | 'theirs') => {
@@ -247,7 +249,7 @@ export class ProwlScene implements Scene {
         // fur as hearts, the same sign as everywhere else
         const pips = Math.min(f.maxHp, 10), hs = Math.min(18, p.s * 1.25 / pips, Math.max(7, p.s * .17));
         for (let k = 0; k < pips; k++) heart(ctx, p.x - (pips - 1) * hs * 0.55 + k * hs * 1.1, p.y + Math.min(19, p.s * .2), hs, k < f.hp ? '#FF2E88' : '#3a2a50');
-        if(!v.end)hits.push({ id: f.id, x: p.x, y: p.y - p.s * 0.6, r: Math.max(21, p.s * .6) });
+        if(!v.end && !v.watchingDen)hits.push({ id: f.id, x: p.x, y: p.y - p.s * 0.6, r: Math.max(21, p.s * .6) });
       }
     };
     drawSide(v.ours, false);

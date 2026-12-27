@@ -5,6 +5,7 @@ import { stillInk } from './ink';
 import { halo } from './paper-lantern';
 import { studio, type Studio, plum, gold, rose, vanilla } from './pair-scenes';
 import { defenseRelic, type DefenseArt } from './raid-spoils';
+import { KING_TYPE, lore } from '../lore';
 
 export type EndingArt='loot'|'empty'|'retreat'|'defeat';
 const skies={
@@ -68,7 +69,7 @@ function brokenCrown(b:Studio) {
   oval(38,0,12,15,rose,7);
 }
 
-function paint(c:CanvasRenderingContext2D,kind:EndingArt|DefenseArt) {
+function paint(c:CanvasRenderingContext2D,kind:EndingArt|DefenseArt,kin:number) {
   const b=studio(c),{at,shape,box,line,oval,gradient,spark,star}=b;
   const loss=kind==='defeat'||kind==='stolen', exit=kind==='retreat', win=kind==='loot';
   c.lineJoin=c.lineCap='round';
@@ -99,8 +100,10 @@ function paint(c:CanvasRenderingContext2D,kind:EndingArt|DefenseArt) {
     return;
   }
   const angle=win?-.11:exit?.08:loss?-.12:-.03;
+  const lion=kin===KING_TYPE;
   at(144,326,1,angle,()=>{
-    stillInk(()=>drawBeast(c,1,0,0,219,{seed:1,t:0,crown:!loss,still:true,hp:loss?.1:1}));
+    stillInk(()=>drawBeast(c,kin,0,0,lion?219:lore(kin).look.wings?178:202,
+      {seed:kin,t:0,crown:lion&&!loss,still:true,hp:loss?.1:1}));
     // His grin gives way to a determined little frown in the rain.
     if(loss){
       shape('M-46 -115Q-26 -102 1 -111Q26 -101 44 -118Q43 -77 14 -62L0 -50L-19 -62Q-38 -70 -46 -115Z',vanilla,5);
@@ -123,7 +126,10 @@ function paint(c:CanvasRenderingContext2D,kind:EndingArt|DefenseArt) {
   if(exit)at(263,231,.94,.12,()=>wayHome(b));
   if(loss)at(246,297,1.08,-.16,()=>brokenCrown(b));
   if(kind==='empty')at(261,263,.96,.09,()=>emptyBox(b));
-  if(!loss){
+  if(!lion){
+    star(51,307,29,-.28);spark(172,326,18);
+    line('M84 310H139M87 325H115',vanilla,6);
+  }else if(!loss){
     for(const x of [59,176])at(x,306,.9,x===59?.22:-.25,()=>{
       oval(0,0,39,32,'#ffcc64',8);
       oval(0,7,35,19,vanilla);
@@ -137,13 +143,13 @@ function paint(c:CanvasRenderingContext2D,kind:EndingArt|DefenseArt) {
 
 // stable() paints the UI into detached elements every block. Draw a panel
 // only when it's actually mounted, and give identical panels the same key.
-export function fieldPanel(kind:EndingArt|DefenseArt) {
+export function fieldPanel(kind:EndingArt|DefenseArt,kin=KING_TYPE) {
   const canvas=document.createElement('canvas');
   canvas.width=canvas.height=360;
-  canvas.dataset.sig='ending-'+kind;
+  canvas.dataset.sig='ending-'+kind+'-'+kin;
   canvas.setAttribute('aria-hidden','true');
   queueMicrotask(()=>{
-    if(canvas.isConnected)paint(canvas.getContext('2d')!,kind);
+    if(canvas.isConnected)paint(canvas.getContext('2d')!,kind,kin);
   });
   return canvas;
 }

@@ -32,16 +32,30 @@ export function splash(word: string, sub = '', tone: 'gold' | 'ember' = 'gold') 
 }
 
 /* ── the loss log: what was taken from you, by whom, kept until you have seen it ── */
-export interface Loss { at: number; text: string; by: string | null }
+export interface Loss { at: number; text: string; by: string | null; unit?: string; guarded?: boolean }
 const lossKey = (pid: string) => `furrency.losses.${pid}`;
 const lossL = new Set<() => void>();
 export const losses = {
-  list(pid: string): Loss[] { try { return JSON.parse(localStorage.getItem(lossKey(pid)) || '[]'); } catch { return []; } },
-  add(pid: string, text: string, by: string | null) {
+  list(pid: string): Loss[] {
+    try {
+      const rows = JSON.parse(localStorage.getItem(lossKey(pid)) || '[]');
+      return Array.isArray(rows) ? rows.filter(r => typeof r?.text === 'string').slice(-12) : [];
+    } catch { return []; }
+  },
+  add(pid: string, text: string, by: string | null, unit?: string, guarded?: boolean) {
     const l = losses.list(pid);
-    // the same news twice in a few seconds is one line
-    if (l.length && l[l.length - 1].text === text && Date.now() - l[l.length - 1].at < 20_000) return;
-    l.push({ at: Date.now(), text, by }); while (l.length > 12) l.shift();
+    // An island refresh can report a disappearance before its confirmed
+    // blow arrives. Keep the more specific account, even for identical Kin.
+    const old = unit && l.find(r => r.unit === unit);
+    if (old) {
+      if (!by || old.by) return;
+      Object.assign(old, { text, by, guarded });
+    } else {
+      const last = l.at(-1);
+      if (!unit && last?.text === text && last.by === by && Date.now() - last.at < 20_000) return;
+      l.push({ at: Date.now(), text, by, unit, guarded });
+      if (l.length > 12) l.shift();
+    }
     try { localStorage.setItem(lossKey(pid), JSON.stringify(l)); } catch { /* memory only */ }
     for (const f of lossL) f();
   },
@@ -79,7 +93,12 @@ export function startAlarms(go: (path: string) => void) {
         for (const s of (d?.eventAttackShotDetail as Record<string, unknown>[]) || []) {
           if(!s)continue;
           if(s.blockerDestroyed===true || s.blockerDestroyed==='true') {
-            rememberFall(me,String(s.blockedByStructId||''),tx.height);
+            const id = String(s.blockedByStructId || '');
+            const guard = me.structs.get(id);
+            if (guard && rememberFall(me,id,tx.height)) {
+              fellSeen.add(id);
+              losses.add(me.playerId,beastName(guard.typeId)+' FELL GUARDING',attacker,id,true);
+            }
           }
           const tid = String(s.targetStructId || '');
           const mine = me.structs.get(tid);
@@ -93,7 +112,7 @@ export function startAlarms(go: (path: string) => void) {
               shout('fell:'+tid,'YOUR '+loss+' · '+nameOf(attacker),'enemy',
                 {label:'PAY BACK',run:()=>go('#/prowl/'+attacker)},isKing?30000:20000);
             }
-            losses.add(me.playerId,loss,attacker);
+            losses.add(me.playerId,loss,attacker,tid);
             fellSeen.add(tid);
           } else if(attacker!==facing) {
             shout('hit:'+attacker,'POUNCED · '+nameOf(attacker),'enemy',
@@ -188,7 +207,7 @@ export function watchAway() {
         const released = txq.jobs.some((j) => j.msgs.some((m) => /MsgStructTrash$/.test(m.typeUrl) && (m.value as { structId?: string }).structId === id));
         if (released) continue;
         fellSeen.add(id);
-        losses.add(p.playerId, `${beastName(type)} LOST`, null);
+        losses.add(p.playerId, `${beastName(type)} LOST`, null, id);
         toast(`YOUR ${beastName(type)} LOST`, 'enemy', 20000);
       }
     }

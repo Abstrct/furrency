@@ -244,11 +244,82 @@ body[data-route=prowl] .sign:not(:has(.sign-b)) { pointer-events: none; }
 
 /* A private nickname can be wider than the official species name. Keep
    the pair keyboard-accessible even in the side dock on a rotated phone. */
-.prowl-pair { max-width:100%; }
-.prowl-pair .chip { min-width:0; }
-.prowl-pair [data-key=next-mine] span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.prowl-pair { max-width:100%; gap:8px; }
+.prowl-pair .chip { min-width:0; min-height:38px; justify-content:center; }
+.prowl-pair [data-key=next-mine] span { white-space:normal; overflow-wrap:anywhere; }
 .prowl-pair svg { flex:none; }
 .prowl-view :is(.fray li, .tactic-kin b) { overflow-wrap:anywhere; }
 @media (max-width:400px) {
   .tactic-match:has(small + small) .tactic-kin { flex-direction:column; text-align:center; gap:2px; }
+}
+
+/* The top bar shows the pack's whole reserve. This meter shows just
+   the Pulse needed for the selected blow, including a queued one. */
+.prowl-actions .big:has(.raid-meter) { padding-bottom:11px; line-height:1.04; }
+.raid-meter {
+  position:absolute; left:5px; right:5px; bottom:2px; height:5px;
+  border-radius:3px; overflow:hidden; pointer-events:none;
+  background:linear-gradient(to right,var(--ink) var(--charge),#170b2350 var(--charge));
+  mask:linear-gradient(to right,#000 calc(100% - 2px),transparent 0) 0 0/calc(100% / var(--steps)) 100%;
+}
+.prowl-actions .cost.raid-pulse {
+  display:grid; flex:none; font:19px/1 var(--title); letter-spacing:.02em; padding:3px 8px; gap:2px;
+}
+.raid-pulse small { color:var(--cyan); font:900 10px/1 var(--ui); letter-spacing:.05em; }
+.pink .raid-pulse small { color:#443569; }
+.raid-order-pair,.raid-fighting b {
+  display:flex; align-items:center; justify-content:center; gap:7px; color:#ff9ebe; font:21px/1 var(--title);
+  overflow-wrap:anywhere; grid-column:1/-1;
+}
+.raid-order-pair svg { flex:none; color:var(--paper); }
+.raid-order-pair bdi,.raid-fighting b { color:var(--cyan); }
+.raid-fighting { border-color:var(--green); }
+.raid-watch { border-color:#ffae83; background:linear-gradient(152deg,#632d50,#18132e 66%); }
+.raid-watch b { color:#ffb1be; font:22px/1 var(--boom); }
+.raid-watch .raid-links .cbtn { min-height:39px; }
+@media (max-height:570px) {
+  .raid-watch .raid-links .cbtn { font-size:16px; padding-inline:6px; }
+  .raid-watch b { font-size:18px; }
+}
+@media (orientation:landscape) and (max-height:570px) {
+  .raid-watch > span { grid-column:1/-1; }
+}
+@media (orientation:landscape) and (max-width:529px) and (max-height:440px) {
+  .prowl-view .raid-watch { grid-template-columns:1fr auto; justify-items:center; padding:4px 7px; font-size:12px; gap:3px; }
+  .raid-watch > span { grid-column:1; }
+  .raid-status.raid-watch .raid-links { grid-area:1/2/4/3; flex-direction:column; align-items:stretch; gap:5px; }
+}
+.raid-fighting strong,.raid-banner small { color:var(--green); }
+.raid-banner small { font-size:13px; grid-column:1/-1; }
+.raid-status .raid-links .raid-next {
+  border-color:var(--ink); color:var(--ink); background:var(--yellow); box-shadow:0 3px var(--ink),inset 0 -3px #ed9b28;
+}
+.raid-status .raid-links .raid-auto { color:var(--green); border-color:var(--green); }
+.raid-status progress { width:min(100%,360px); }
+@media (max-width:700px), (max-height:570px) {
+  .prowl-actions .big:has(.raid-meter) { padding:4px 5px 9px; gap:6px; }
+  .raid-meter { height:4px; }
+  .prowl-actions .cost.raid-pulse { font-size:15px; padding:2px 5px; gap:1px; }
+  .raid-pulse small { font-size:9px; letter-spacing:0; }
+  .prowl-pair { flex-wrap:nowrap; gap:5px; }
+  .prowl-pair .chip { line-height:1.1; white-space:normal; }
+  .raid-order-pair,.raid-fighting b { font-size:17px; }
+  .raid-banner small { font-size:12px; }
+  .prowl-actions .raid-auto { gap:3px; }
+}
+@media (max-width:365px), (min-width:530px) and (max-height:440px) and (orientation:landscape) {
+  .prowl-view .prowl-actions .raid-auto svg { display:none; }
+  .prowl-view .prowl-actions .big:has(.raid-meter) { font-size:19px; letter-spacing:.01em; gap:3px; }
+  .prowl-actions .raid-auto { letter-spacing:.03em; }
+  .prowl-view .prowl-pair { gap:2px; }
+  .prowl-view .prowl-pair .chip { gap:3px; }
+  .prowl-view .prowl-pair svg { width:15px; }
+}
+@media (min-width:530px) and (max-height:440px) and (orientation:landscape) {
+  .prowl-view .prowl-pair [data-key=next-mine] { flex:1; }
+  .prowl-view .prowl-pair [data-key=next-theirs] { max-width:44%; }
+  .prowl-view .prowl-actions .big svg { display:none; }
+  .prowl-view .prowl-actions .big:has(.raid-meter) { font-size:17px; padding-inline:2px; }
+  .prowl-view .prowl-actions .cost.raid-pulse { padding-inline:3px; }
+  .prowl-view .prowl-actions button:not(.big) { white-space:normal; max-width:67px; line-height:1.05; }
 }

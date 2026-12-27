@@ -85,6 +85,15 @@ function volley(x: Arm): [number, number][] {
   return out;
 }
 
+/** The same volunteer appears in the first prowl guide and on the guard order. */
+export function guardFor(p: PlayerState, king: OwnedStruct): OwnedStruct | null {
+  if (guardsOf(king, p).length) return null;
+  const free = [...p.structs.values()].filter(s => alive(s) && s.id !== king.id &&
+    s.online && s.type?.category === 'fleet' && s.type.canDefend && !s.protectedStructIndex);
+  free.sort((a, b) => Number(b.ambit === king.ambit) - Number(a.ambit === king.ambit) || b.health - a.health);
+  return free[0] || null;
+}
+
 /** The guards that would act for a mark: those awake and still at its side. */
 export function guardsOf(t: OwnedStruct, owner: PlayerState | null): OwnedStruct[] {
   if (!owner) return [];

@@ -33,6 +33,14 @@ assert.equal(status({unlocked:false}),'PAW LOCKED');
 assert.equal(status({sending:true,unlocked:false}),'SENDING');
 assert.equal(status({working:false}),'WAITING TO HOWL');
 assert.equal(status({finished:true}),'WAITING TO SEND');
+const timed = {...device, finished:true, estimate:'~40S', calling:true};
+assert.equal(workNotice(timed).title,'WAITING TO SEND · ~40S');
+assert.match(workNotice(timed).help,/Call solved.*once confirmed/);
+assert.equal(workNotice({...timed,calling:false}).title,'WAITING TO SEND · ~40S');
+for (const patch of [{blocked:true},{ready:true},{sending:true},{leader:false},{enabled:false},
+  {autoSubmit:false},{unlocked:false},{finished:false}]) {
+  assert(!workNotice({...timed,...patch}).title.includes('~'),'no stale timer '+JSON.stringify(patch));
+}
 assert.equal(status({finished:true,ready:true}),'READY TO SEND');
 assert.equal(status({finished:true,ready:true,blocked:true}),'CLAIM ON HOLD');
 assert.equal(status({finished:true,ready:true,autoSubmit:false}),'READY · AUTO CLAIM OFF');
