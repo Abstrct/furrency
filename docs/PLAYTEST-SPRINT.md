@@ -257,70 +257,155 @@ Practice answers “how do I raid?” Give someone who knows the basics a reason
 ### Six duels and a crown
 
 - [x] 151 Play the three existing practice raids again and identify what makes their solutions feel the same.
-- [ ] 152 Give the Cup a host with a personal stake and a prize you can recognize at a glance.
-- [ ] 153 Put a route into the Cup at the end of practice and another where a guest can discover it.
-- [ ] 154 Make the first duel teach a choice between two Kin with different reach.
-- [ ] 155 Give the second rival a guard whose interception changes the best opening.
-- [ ] 156 Make a costly counter the key to a third duel.
-- [ ] 157 Put a tempting distraction in a fight with a tight Pulse goal.
-- [ ] 158 Require a different choice of striker or target midway through a later duel.
-- [ ] 159 Combine the earlier lessons in a final with a distinctive rival and a satisfying reveal.
-- [ ] 160 Give every duel a legible objective and a short ending in its rival’s voice.
+- [x] 152 Give the Cup a host with a personal stake and a prize you can recognize at a glance.
+- [x] 153 Put a route into the Cup at the end of practice and another where a guest can discover it.
+- [x] 154 Make the first duel teach a choice between two Kin with different reach.
+- [x] 155 Give the second rival a guard whose interception changes the best opening.
+- [x] 156 Make a costly counter the key to a third duel.
+- [x] 157 Put a tempting distraction in a fight with a tight Pulse goal.
+- [x] 158 Require a different choice of striker or target midway through a later duel.
+- [x] 159 Combine the earlier lessons in a final with a distinctive rival and a satisfying reveal.
+- [x] 160 Give every duel a legible objective and a short ending in its rival’s voice.
 
 ### An arena you can read
 
-- [ ] 161 Draw an original tournament scene with a focal point and a place for the two packs.
-- [ ] 162 Keep the board, turn and most useful action in view on a small portrait phone.
-- [ ] 163 Fit a short landscape phone with comfortable targets and legible health.
-- [ ] 164 Let taps and a keyboard select both sides with a clear focus ring.
-- [ ] 165 Show reach or a specific reason a Kin cannot hit a target.
-- [ ] 166 Show which guard would take a hit before spending Pulse.
-- [ ] 167 Forecast a counter and resulting health before the player confirms.
-- [ ] 168 Show how much of the Pulse goal a move would consume.
-- [ ] 169 Give the hit and counter a sense of impact with a still alternative for reduced motion.
-- [ ] 170 Explain what just happened without relying on color, sound or a disappearing notice.
+- [x] 161 Draw an original tournament scene with a focal point and a place for the two packs.
+- [x] 162 Keep the board, turn and most useful action in view on a small portrait phone.
+- [x] 163 Fit a short landscape phone with comfortable targets and legible health.
+- [x] 164 Let taps and a keyboard select both sides with a clear focus ring.
+- [x] 165 Show reach or a specific reason a Kin cannot hit a target.
+- [x] 166 Show which guard would take a hit before spending Pulse.
+- [x] 167 Forecast a counter and resulting health before the player confirms.
+- [x] 168 Show how much of the Pulse goal a move would consume.
+- [x] 169 Give the hit and counter a sense of impact with a still alternative for reduced motion.
+- [x] 170 Explain what just happened without relying on color, sound or a disappearing notice.
 
 ### The next attempt
 
-- [ ] 171 Make an accidental tap reversible and allow a turn to be reconsidered after a loss.
-- [ ] 172 Restart the duel in one action without replaying introductions.
-- [ ] 173 Add a hint that teaches the current position without executing a move.
-- [ ] 174 Recognize a doomed line and offer a useful way back.
-- [ ] 175 Grade a run on a clear rule that can be understood before the first strike.
-- [ ] 176 Keep a real best run for each rival without combining incompatible victories.
-- [ ] 177 Make the bracket show what is finished and where to go next.
-- [ ] 178 Let a guest leave, reload and come back to a meaningful place.
-- [ ] 179 Celebrate winning the Cup with a personalized trophy in the Nook that uses no decor slot.
-- [ ] 180 Give players a reason to return to a win they could improve, without a timer or entry fee.
+- [x] 171 Make an accidental tap reversible and allow a turn to be reconsidered after a loss.
+- [x] 172 Restart the duel in one action without replaying introductions.
+- [x] 173 Add a hint that teaches the current position without executing a move.
+- [x] 174 Recognize a doomed line and offer a useful way back.
+- [x] 175 Grade a run on a clear rule that can be understood before the first strike.
+- [x] 176 Keep a real best run for each rival without combining incompatible victories.
+- [x] 177 Make the bracket show what is finished and where to go next.
+- [x] 178 Let a guest leave, reload and come back to a meaningful place.
+- [x] 179 Celebrate winning the Cup with a personalized trophy in the Nook that uses no decor slot.
+- [x] 180 Give players a reason to return to a win they could improve, without a timer or entry fee.
 
 ### Challenge a friend
 
-- [ ] 181 Share a completed duel as a small link that contains only the puzzle and legal moves.
-- [ ] 182 Let the recipient see what to beat without revealing the solution.
-- [ ] 183 Replay the sender’s line one move at a time, including the last move.
-- [ ] 184 Let the viewer scrub back to the start and inspect a turning point.
-- [ ] 185 Keep watching a solution from awarding a prize.
-- [ ] 186 Let a visitor try the same duel from its original setup.
-- [ ] 187 Compare both results with fair handling of ties and explain the difference.
-- [ ] 188 Make it easy to return a challenge with the new run and no visitor history.
-- [ ] 189 Allow manual copying when clipboard access is denied.
-- [ ] 190 Recover from damaged, impossible and unsupported replays without applying a partial game.
+- [x] 181 Share a completed duel as a small link that contains only the puzzle and legal moves.
+- [x] 182 Let the recipient see what to beat without revealing the solution.
+- [x] 183 Replay the sender’s line one move at a time, including the last move.
+- [x] 184 Let the viewer scrub back to the start and inspect a turning point.
+- [x] 185 Keep watching a solution from awarding a prize.
+- [x] 186 Let a visitor try the same duel from its original setup.
+- [x] 187 Compare both results with fair handling of ties and explain the difference.
+- [x] 188 Make it easy to return a challenge with the new run and no visitor history.
+- [x] 189 Allow manual copying when clipboard access is denied.
+- [x] 190 Recover from damaged, impossible and unsupported replays without applying a partial game.
 
 ### Prove the victories
 
-- [ ] 191 Keep the puzzles deterministic during catalogue refresh, browser reload and offline play.
-- [ ] 192 Verify every top medal is reachable and guard against trivial repeated solutions.
-- [ ] 193 Verify guest progress, first Paw carryover, profile switching and interrupted storage.
-- [ ] 194 Run the tournament from scratch with an isolated guest and no live requests.
-- [ ] 195 Visit and return a challenge through two different browser profiles.
-- [ ] 196 Finish a keyboard run with reduced motion and a touch run with rotation.
-- [ ] 197 Confirm the Cup opens from a shared link after a cold offline restart.
-- [ ] 198 Measure first paint and response to a turn at desktop and throttled phone sizes.
-- [ ] 199 Check the full desktop and phone web sweep, type checks, unit tests and production build.
-- [ ] 200 Review the captures, improve the weakest moment, archive the build and plan the next fifty.
+- [x] 191 Keep the puzzles deterministic during catalogue refresh, browser reload and offline play.
+- [x] 192 Verify every top medal is reachable and guard against trivial repeated solutions.
+- [x] 193 Verify guest progress, first Paw carryover, profile switching and interrupted storage.
+- [x] 194 Run the tournament from scratch with an isolated guest and no live requests.
+- [x] 195 Visit and return a challenge through two different browser profiles.
+- [x] 196 Finish a keyboard run with reduced motion and a touch run with rotation.
+- [x] 197 Confirm the Cup opens from a shared link after a cold offline restart.
+- [x] 198 Measure first paint and response to a turn at desktop and throttled phone sizes.
+- [x] 199 Check the full desktop and phone web sweep, type checks, unit tests and production build.
+- [x] 200 Review the captures, improve the weakest moment, archive the build and plan the next fifty.
 
 ## Round four log
 
 - 7:46 PM Toronto. Replayed all three original practice raids in a disposable 390×844 touch profile. The posted three-star routes took 13, 19 and 23 Pulse. A shorter third route costs 21. Hit Rhino once with Bear and finish Rhino directly with Lion. All three fights then end with the same two ranged strikes, one Lion strike and Howl. Repeatedly ordering the ally to hit the king gets two stars on every board for 15, 25 and 25 Pulse without considering a target. Keep these accessible lessons. Have the Cup reward choosing a different opening, watching the guard’s zone and deciding who can afford a counter.
 - Candidate matchups checked against the bundled combat forecasts. Root Lion plus Sky Storm Hare against a Star king covered by a Root Quill Hog can finish clean in 21 by targeting Hog first with Lion. Tide Lion plus Sky Shade Bat against a Tide king with Fang Walrus can protect Lion in 21, while a 19-Pulse route costs Lion 2 HP. Tide Lion plus Tide Otter against a Sky king covered by Walrus can finish in 15 with both allies alive. Attacking the king immediately costs the only ally who can reach it. Check these examples when implementing the actual rules and offer an undo when a win becomes impossible.
 - For repeatable replays, keep a snapshot of the bundled stats before any catalogue refresh. The existing live catalogue updates its input objects in place. Keep all live reads and orders on their usual path. Check reach and retaliation through the existing forecast and restrict fixtures to deterministic pairings. Verify every puzzle by enumerating its legal solutions.
+- 7:49 PM. Turned Ferret’s pastry championship into six playable duels. The player earns a star for victory, a star for meeting the Pulse goal and a star for the special objective in a single run. The opening lands on a legal pairing. Ferret’s hints explain why a choice works on this board. A position with no winning line offers the shortest rewind. The best runs used 21, 17, 17, 11, 23 and 24 Pulse. Every perfect solution uses both Kin. The last rival makes the player alternate strikers.
+- 7:56 PM. The artwork now includes a floating bakery, two teams under a crescent moon and a giant sundae. The winning trophy uses the Chief’s colors. Checked its bounds at 24, 40, 64, 106, 256 and 400 pixels. The full-sized trophy in the champion photo and the keepsake in the Nook cost no furniture slot. The keepsake is a private overlay, omitted from visitor snapshots and room exports.
+- 8:00 PM. Fresh Nooks requested neither the tournament engine nor the trophy art. Guest saves, first-Paw handoff, profile switching, interrupted writes and damage recovery passed. Verified both links, 12 occupied furniture slots, a personalized trophy and a corrupted sixth replay that left the owner at 5/6 with no prize. The first-Paw fixture provided a synthetic address confirmation with signing disabled. Practice and tournament stats come from a bundled snapshot. The live bestiary still refreshes independently.
+- Found a replay card with six hearts wider than its controls and a missing-link button below the fold in landscape. Also found a winner label and medals that briefly widened the page. Adjusted the compact layout and made the stamp animation grow from the center. A nine-size exercise between 320×568 and 1440×900 checked the opening, battle, result, challenge and replay. Larger portraits are sharper on desktop. The report now describes a guard’s preemptive stop and counts only HP actually lost. Closing a modal releases the link and photo canvas. Corrected a late hint after Hog had already taken a counter.
+- Checkpoint 49bddff. Both TypeScript projects and all 30 test commands passed. Enumerated 619 legal positions, 262 winning lines, 56 recoveries and eight top solutions. The tests prove the forecasts used for these pairings involve no random roll, an altered live catalogue leaves the puzzles alone and corrupted or incomplete replays fail as a whole. The proof covers this edition’s bundled stats. Verify the puzzle set before changing that snapshot.
+- 8:07 PM. All 84 desktop and phone browser checks passed across 21 routes under /furrency/ with read-only public data and simulated outage. The nested offline installation cached 95 assets. Opened a final-duel link in a fresh disconnected tab, watched a strike without awarding credit and played the first move. Verified opt-in, interruption, two tabs, a second production edition and removal. No real Paw, orders or credentials were used.
+
+- 8:10 PM. Checkpoint da7218b. Finished all six duels with 18/18 stars at 320×568, 568×320, 390×844 and 1440×900. Used touch at the smaller sizes, keyboard alone at desktop, reduced motion at the smallest and largest, rotation and reload mid-duel on the 390. Tested an unwinnable position, advice, rewind, undo and restart. Two independent profiles replied with a better run and a tie using different moves. Verified invalid links, denied clipboard, non-scoring previews and the downloaded 1800×1200 PNG at each size.
+- Timed locally from navigation through two animation frames after sizing the poster canvas. The four sizes above took 268, 159, 813 and 183 ms respectively. First entry took 38, 30, 229 and 28 ms. On the 390 with doubled pixel density and 4× CPU slowdown, a strike took 21–31 ms from click to the second animation frame. That measures responsiveness before the impact animation finishes. These are single Chrome runs with device emulation. Physical phones and Safari remain unverified.
+- Archived Furrency-Moonberry-Cup.zip with all 102 files matching the unpacked production build. Kept screenshots and timings under round-four. Main is unchanged.
+- 8:12 PM. Repeated the previous practice and Nook journeys at 320, 390, 568 and 1340 pixels on the final archive source. Both passed, along with the offline two-edition upgrade and removal tests.
+
+## Round five · The morning shift
+
+The Cup taught us to spend Pulse. Come home and put a real pack to work. A Chief ten minutes into their first Den and a Chief returning after three days both deserve a clear picture of what happened, what needs a decision and how to leave safely. Preserve the live rules, the order confirmations and all existing controls. Use synthetic reads and trapped dispatch for account-specific tests.
+
+### Come home to a working Den
+
+- [x] 201 Replay a new Den, a growing pack and a returning Chief with an unfinished daily run at phone and desktop sizes.
+- [ ] 202 Give the daily overview a direct, legible entrance in an owned Den.
+- [ ] 203 Make the first useful action obvious before the player has called a Mole.
+- [ ] 204 Put the most urgent safe decision ahead of general advice when several things need attention.
+- [ ] 205 Give an idle Chief a welcoming way to see what the pack accomplished.
+- [ ] 206 Let Mole and Badger explain their jobs in their own voices.
+- [ ] 207 Give today’s report a distinctive illustration of the two working together.
+- [ ] 208 Keep the owner’s errands and private information off other players’ islands.
+- [ ] 209 Show the right Chief, holdings and tasks immediately after a profile change.
+- [ ] 210 Preserve the selected Kin and the place in the pack when returning from the report.
+
+### From soil to Alpha
+
+- [ ] 211 Distinguish shards underground, exposed shards in the Den and Alpha available to use.
+- [ ] 212 Follow an active dig through each step of its current run.
+- [ ] 213 Follow a forge through each step and explain when the shard is still at risk.
+- [ ] 214 Reflect the actual required number of steps in a received work window.
+- [ ] 215 Separate a credited step from a confirmed payout.
+- [ ] 216 Keep a paid run visibly complete through the rest of its day.
+- [ ] 217 Make a missed day or a restarted run understandable without inventing a penalty.
+- [ ] 218 Show when the next daily window opens in the player’s own time alongside the shared day.
+- [ ] 219 Handle rollover in a backgrounded phone tab without offering yesterday’s move.
+- [ ] 220 Give disconnected or missing data a visible, read-only recovery path.
+
+### Stay or step away
+
+- [ ] 221 Identify the difference between waiting for a beat, a submitted move and a Howl running on this device.
+- [ ] 222 Explain what stops if this browser closes before a task lands.
+- [ ] 223 Distinguish a paused Howl from one waiting for a submission window.
+- [ ] 224 Tell a Chief when a completed task still needs their decision.
+- [ ] 225 Link directly to the relevant existing Howl control without changing its state.
+- [ ] 226 Surface why a sleeping Mole or Badger cannot wake and make the next safe destination reachable.
+- [ ] 227 Give a Chief short on Glow a useful explanation of current demand and the shortfall.
+- [ ] 228 Explain when a pack away from home leaves its shards vulnerable.
+- [ ] 229 Never prompt a duplicate Call, Wake or claim when an earlier one is queued or unconfirmed.
+- [ ] 230 Keep destructive or costly decisions behind their existing explicit reviews.
+
+### Learn a whole run in one sitting
+
+- [ ] 231 Let a guest explore the daily cycle without waiting for midnight or creating a Paw.
+- [ ] 232 Show a clearly labeled, fictional sample Den with a short, playable rehearsal.
+- [ ] 233 Let players choose which Kin to wake and learn why order matters.
+- [ ] 234 Show how a clean series of digs produces the first exposed shard.
+- [ ] 235 Let a player weigh a tempting outing against protecting the shard.
+- [ ] 236 Make the consequences of a risky choice comprehensible and reversible.
+- [ ] 237 Follow the forge through a complete worked example with a satisfying finale.
+- [ ] 238 Let a returning visitor skip explanations and try another choice.
+- [ ] 239 Connect the lesson to the live Den or a return to solo play, with no automatic orders.
+- [ ] 240 Guarantee that sample achievements and resources never enter the real ledger, saved raid history or daily status.
+
+### Trust the report
+
+- [ ] 241 Exercise missing, late, stale, contradictory and out-of-order reads with deterministic unit tests.
+- [ ] 242 Check at least two time zones and both sides of a day boundary.
+- [ ] 243 Test owner, spectator, locked Paw and two different Chiefs in disposable profiles.
+- [ ] 244 Confirm opening, reviewing and leaving each path submits no move and changes no Howl preference.
+- [ ] 245 Run through the report and lesson by keyboard, with reduced motion and with touch.
+- [ ] 246 Check a 320px portrait, a short landscape, a rotation mid-lesson and a desktop.
+- [ ] 247 Confirm the lesson works after a cold offline launch and live progress stays clearly unknown.
+- [ ] 248 Measure opening the daily view, responding to a choice and idling without a state change.
+- [ ] 249 Replay the complete local test suite and public read-only and outage browser sweep.
+- [ ] 250 Review the least clear moment with fresh eyes, retest, archive and plan the next fifty.
+
+## Round five log
+
+- 8:12 PM Toronto. Played a new Den, a growing pack and an unfinished day on return at 320×568 and 1340×830, using isolated synthetic Chiefs and no orders. The alert read “Dig 3/3” and “Forge 5/6” while the Daily panel read 2/3 and 4/6. One shows the upcoming step, the other the completed count. “Left 6” and “Shard 2” need to say which are underground and which are exposed. These are the first fixes for this round.
+- On desktop the report vanishes behind a selected Kin. At 320 with seven Kin the Daily tile scrolls completely off the tray. A paid final dig and one ordinary day both say “Done today” after a brief toast. Give a verified payout its own receipt in the Den. Only report a payout with evidence for the specific Chief and worker. Baseline captures are in round-five.
