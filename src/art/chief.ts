@@ -34,7 +34,7 @@ const faces: Record<string, string> = {
 };
 const frog = 'M0 80C24 49 85 38 84 106C117 126 95 187 0 184C-95 187 -117 126 -84 106C-85 38 -24 49 0 80Z';
 
-export function drawChief(c: CanvasRenderingContext2D, l: ChiefLook, x: number, y: number, size: number, time = 0) {
+export function drawChief(c: CanvasRenderingContext2D, l: ChiefLook, x: number, y: number, size: number, time = 0, reaching = false) {
   c.save();
   c.translate(x, y); c.scale(size / 267, size / 267); c.translate(0, -128);
   c.lineJoin = 'round'; c.lineCap = 'round'; c.strokeStyle = ink;
@@ -446,6 +446,7 @@ export function drawChief(c: CanvasRenderingContext2D, l: ChiefLook, x: number, 
 
   // Front paws. Pads turn towards the viewer independently when waving.
   both(side => {
+    if (reaching && side === 1) return; // The paired portrait joins this shoulder to the other Chief's paw.
     const wave = l.pose === 'Paws up' || (l.pose === 'Wave' && side === 1);
     const shy = l.pose === 'Shy';
     c.translate(wave ? 87 : shy ? 32 : 61, (wave ? 183 : shy ? 173 : 218) + breath * 1.3);

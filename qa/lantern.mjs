@@ -1,7 +1,8 @@
 // node --import tsx qa/lantern.mjs [loopback URL]
 // Set LANTERN_SHOTS to an existing directory to keep visual checkpoints.
 import assert from 'node:assert/strict';
-import { readFile, writeFile } from 'node:fs/promises';
+import { writeFile } from 'node:fs/promises';
+import { downloadedPNG } from './lib/download.mjs';
 import { join } from 'node:path';
 import { launchChrome, sleep } from './lib/cdp.mjs';
 import { errands } from '../src/game/invitations.ts';
@@ -21,13 +22,7 @@ const label = s => q(s) + '?.ariaLabel';
 
 // Exercise the actual file download and decode its pixels in Chrome.
 async function photo(p, folder) {
-  let bytes;
-  for (let i = 0; i < 60 && !bytes; i++) {
-    try { bytes = await readFile(join(folder, 'Furrency-Lantern-Night.png')); }
-    catch { await sleep(80); }
-  }
-  assert(bytes, 'Photo did not download');
-  assert.equal(bytes.toString('hex', 0, 8), '89504e470d0a1a0a');
+  const bytes=await downloadedPNG(join(folder,'Furrency-Lantern-Night.png'));
   const result = await p.eval(`
     const bytes=Uint8Array.from(atob('${bytes.toString('base64')}'), c=>c.charCodeAt(0));
     const img=await createImageBitmap(new Blob([bytes],{type:'image/png'}));

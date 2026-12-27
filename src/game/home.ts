@@ -93,6 +93,7 @@ const storeKey = (playerId?: string | null) => 'furrency.nook.v1.' + homeKey(pla
 // save before the browser delivers another tab's storage event.
 const basedOn = new WeakMap<Home, { key: string; before: Home }>();
 const memory = new Map<string, { saved: Home; edited: Home }>();
+export const homeSessionOnly = (playerId?:string|null) => memory.has(storeKey(playerId));
 const welcomes = new Set<(key: string) => void>();
 
 function sameProp(a: Prop, b: Prop) {

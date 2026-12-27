@@ -16,7 +16,8 @@ import { replay } from '../game/arcade';
 import { dailyBest, latestRun, standings } from '../game/daily';
 import { catchFeedback, catchScore } from '../game/catch';
 import { choicesFor, favors, nextPal, offer } from '../game/favors';
-import { KIN, LIGHTS, MAX_PROPS, NOOK_NAMES, PROPS, RUGS, bondName, festival, giveHeart, place, readHome, replaceHome, watchHome, roomFrom, saveHome, shift, type Room } from '../game/home';
+import { KIN, LIGHTS, MAX_PROPS, NOOK_NAMES, PROPS, RUGS, bondName, festival, giveHeart, homeSessionOnly, place, readHome, replaceHome, watchHome, roomFrom, saveHome, shift, type Room } from '../game/home';
+import { guestSessionOnly, rememberGuest } from './gate-progress';
 import { postcard, savedCards, shelfKey, pinsSessionOnly, starCard, unpack, WISHES } from '../game/postcards';
 import { beastName } from '../lore';
 import { closeButton, openPhoto } from './souvenir';
@@ -37,7 +38,8 @@ export function nook(ctx: Ctx): Screen {
   const code = ctx.param ?? '', card = visitor ? unpack(code) : null;
   if (visitor && !card) return {
     el: h('section', { class: 'screen nook-missing' }, glyph('letter', 72), h('h1', null, 'Lost in the mail'),
-      h('p', null, 'This postcard is incomplete or from another edition.'), link('#/nook', 'nook', 'My Nook', 'gold')),
+      h('p', null, 'This postcard is incomplete or from another edition.'), link('#/nook', 'nook', 'My Nook', 'gold'),
+      link('#/pairs/sample','camera','Try a sample photo')),
     title: 'Postcard', leave() {},
   };
   let player = wallet.active?.playerId;
@@ -57,7 +59,8 @@ export function nook(ctx: Ctx): Screen {
   let unwatchNight=watchFestival(player,nightChanged);
   const picture = h('canvas', { class: 'stage', 'aria-label': 'Your treehouse. Use the controls beside it to pet your pal or arrange keepsakes.' });
   const placeName = h('b', null, NOOK_NAMES[room.title]);
-  const caption = h('div', { class: 'nk-caption' }, h('small', null, card ? 'VISITING' : 'MY NOOK'), placeName);
+  const scope=h('small',{role:'status'});
+  const caption = h('div', { class: 'nk-caption' }, scope, placeName);
   const photoBtn = button('camera', '', () => void photo(), 'photo', 'Save a photo');
   const tag = h('div', { class: 'nk-tag' }, caption, photoBtn);
   const bubble = h('p', { class: 'nk-bubble', role: 'status' });
@@ -76,7 +79,7 @@ export function nook(ctx: Ctx): Screen {
   let attachment = replay(sentRun) ? sentRun : undefined;
   const theirRun = replay(card?.run);
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  let tab: Tab = attachment ? 'post' : 'home', wish = attachment ? 3 : card ? 1 : 0, gone = false, warned = false;
+  let tab: Tab = attachment || (!visitor && ctx.param==='post') ? 'post' : 'home', wish = attachment ? 3 : card ? 1 : 0, gone = false;
   let line = kinLine(room.companion, 'greet', home.hearts[room.companion]);
   let drag: { id: number; x: number; y: number; index: number; start: Room } | undefined;
   let round = 0, score = 0, last = '';
@@ -110,12 +113,16 @@ export function nook(ctx: Ctx): Screen {
   }
   window.addEventListener('storage', shelfChanged);
 
+  function storageLabel() {
+    const limited = !visitor && (homeSessionOnly(player) || (!player && guestSessionOnly()));
+    const text=visitor?'VISITING':limited?'THIS TAB ONLY':'MY NOOK';
+    if(scope.textContent!==text) scope.textContent=text;
+    scope.classList.toggle('nk-unsaved',limited);
+  }
   function persist() {
     if (visitor || player !== wallet.active?.playerId) return;
-    if (!saveHome(home, player) && !warned) {
-      toast('NOOK SAVED FOR THIS VISIT ONLY', 'warn', 5500);
-      warned = true;
-    }
+    if (saveHome(home,player) && !player && guestSessionOnly()) rememberGuest();
+    storageLabel();
   }
   function speak(text: string) {
     bubble.textContent = text;
@@ -223,12 +230,13 @@ export function nook(ctx: Ctx): Screen {
       });
       grid.replaceChildren();
       if (!rows.length) grid.append(h('p', {class:'nk-note', role:'status'},
-        cards.length ? 'No matches. Try a pal or a Nook name.' : 'Open a friend’s postcard and pin it here to visit again.'));
+        cards.length ? 'No matches. Try a pal or a Nook name.' : 'Pin a friend’s postcard when you visit. Their photo button will appear here.'));
       for (const {token,saved} of rows) {
         const name = chiefName(saved.look);
         grid.append(h('div', { class: 'nk-saved' },
           h('a', { href: '#/visit/' + token }, kinIcon(saved.room.companion, 44, { still: true }),
             h('span', null, name, h('small', null, NOOK_NAMES[saved.room.title]), h('small', null, beastName(saved.room.companion)))),
+          h('a',{href:'#/pairs/'+token, class:'nk-btn nk-duo', 'aria-label':'Pose with '+name,title:'Pose with '+name},glyph('camera',20)),
           token === cards[0].token ? null : button('star','',() => {
             if (!starCard(token,player,true)) { pinError(); return; }
             findCard = ''; render(); audio.pop();
@@ -267,6 +275,9 @@ export function nook(ctx: Ctx): Screen {
         h('div',{ class:'nk-actions' }, button('expand', 'Preview', () => void photo(true)),
           button('copy', 'Copy invite link', () => void copy(), 'gold')), h('small', { class: 'nk-copy-status', role: 'status' })));
     const cards = savedCards(player).map(token => ({ token, saved: unpack(token)! }));
+    panel.append(card ? link('#/pairs/'+code,'camera','Pose with '+card.look.name,'cyan') :
+      h('a',{class:'nk-sample',href:'#/pairs/sample'},glyph('camera',28),
+        h('span',null,'Photo for two',h('small',null,'Try it with Miso, a sample Chief, or make a photo invite.')),glyph('go',17)));
     const entries = cards.flatMap(({saved}) => saved.run ? [{
       look: JSON.stringify(saved.look), name: chiefName(saved.look), code: saved.run,
     }] : []);
@@ -327,6 +338,7 @@ export function nook(ctx: Ctx): Screen {
       button(scene.paused ? 'play' : 'prowl', scene.paused ? 'Resume throw' : scene.shot ? 'Catch!' : finished ? 'Play again' : 'Toss again', play, 'gold nk-catch'),
       h('small', null, finished && !visitor ? 'Best ' + home.record + ' / 15 · ' + kinLine(room.companion, score > 6 ? 'win' : 'play', round) : finished ? kinLine(room.companion, score > 6 ? 'win' : 'play', round) : 'Tap the room or press Space'),
       debut ? link('#/book/toss', 'book', 'Your new comic', 'cyan') : null,
+      finished && card ? link('#/pairs/'+code,'camera','Pose with '+card.look.name,'cyan') : null,
       button('back', finished ? 'Done' : 'Leave game', () => switchTab('home'), 'text')));
   }
 
@@ -472,7 +484,8 @@ export function nook(ctx: Ctx): Screen {
         render(); audio.click();
       })));
     if (card) {
-      panel.append(h('div', { class: 'nk-letter' },
+      panel.append(link('#/pairs/'+code,'camera','Pose with '+card.look.name,'cyan'),
+        h('div', { class: 'nk-letter' },
         h('h3', null, WISHES[card.wish]),
         h('p', null, 'You’re visiting a saved postcard. Play here without changing either room.'),
         theirRun ? link('#/arcade/' + card.run, 'dig', 'Beat ' + theirRun.points + ' points', 'cyan') : null,
@@ -521,6 +534,7 @@ export function nook(ctx: Ctx): Screen {
     el.classList.toggle('tossing', scene.playing);
     el.classList.toggle('wishing', favorOpen);
     placeName.textContent = NOOK_NAMES[room.title];
+    storageLabel();
     for (const [key, b] of tabButtons) b.setAttribute('aria-pressed', String(key === tab));
     panel.replaceChildren();
     speak(line);
@@ -624,7 +638,7 @@ export function nook(ctx: Ctx): Screen {
     last = '';
     attachment = undefined;
     findCard = removed = '';
-    warned = scene.resting = false;
+    scene.resting = false;
     petCount = home.hearts[room.companion];
     line = kinLine(room.companion, 'greet', petCount);
     switchTab('home');

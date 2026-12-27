@@ -1,7 +1,8 @@
 /* Run against the local dev server. Only a synthetic player is present.
  * Once the reader has loaded, Chrome goes offline for every action. */
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { downloadedPNG } from './lib/download.mjs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { launchChrome, sleep } from './lib/cdp.mjs';
@@ -126,11 +127,7 @@ try {
   await tap('.book-actions .pink');
   assert.equal(await p.eval('window.shared'), 'furrency-favor-8.png');
   await tap('[aria-label="Save PNG"]');
-  let file;
-  for (let i=0;i<40&&!file;i++) {
-    try { file=await readFile(join(temp,'furrency-favor-8.png')); } catch { await sleep(100); }
-  }
-  assert(file, 'PNG did not download');
+  const file=await downloadedPNG(join(temp,'furrency-favor-8.png'));
   assert.equal(file.readUInt32BE(16),1350);
   assert.equal(file.readUInt32BE(20),1728);
   assert.deepEqual(p.exceptions, []);

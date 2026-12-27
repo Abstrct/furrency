@@ -37,6 +37,7 @@ const ROUTES = [
   { hash: '#/', online: /BEAT\s*#[\d,]+/, desktopOnly: true, press: '.gate-play', opens: '.pact-panel .choice' },
   { hash: '#/nook', online: null, press: '.nk-actions .rose', opens: '.nk-pal strong[aria-label="1 heart"]' },
   { hash: '#/lantern', online: null, press: '.ln-quiet', opens: '.ln-dialog[open] .ln-seals' },
+  { hash: '#/pairs/sample', online: null, press: '.pp-share', opens: '.pp-dialog[open] .pp-copy' },
   { hash: '#/chief', online: null },
   { hash: '#/stickers', online: null },
   { hash: '#/book', online: null, press: '.book-page', opens: '.book-zoom[open]' },

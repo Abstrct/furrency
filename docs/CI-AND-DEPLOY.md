@@ -115,17 +115,24 @@ env: { CI: true }
 ```
 
 `scripts/smoke.mjs` builds into its own temp directory and serves it the way a static host would.
-The CDP driver in `qa/lib/cdp.mjs` opens 19 routes in headless Chrome. It tests the title, Chief, Sticker Studio, raid practice,
-Nook, Lantern Night, Comics, Arcade and its five games, Hunt, Den, Prowl, Glow, Kin and Glyphs at desktop and phone sizes,
+The CDP driver in `qa/lib/cdp.mjs` opens 20 routes in headless Chrome. It tests the title, Chief, Sticker Studio, raid practice,
+Nook, Double Take, Lantern Night, Comics, Arcade and its five games, Hunt, Den, Prowl, Glow, Kin and Glyphs at desktop and phone sizes,
 first against the live testnet and again with the testnet unresolvable.
-The full run covers 76 cases. The quick run covers the 19 live desktop cases.
+The full run covers 80 cases. The quick run covers the 20 live desktop cases.
 Canvas checks sample actual painted colors, and the arcade cover sheet must decode.
 
-For deeper checks, run the following commands against a local build or dev server. The comic and storage
-fixtures use the dev server to load synthetic state. The offline harness creates its own local server and
+For deeper checks, run the following commands against a local build or dev server. The title, arrival, pair art,
+comic and storage fixtures use the dev server to load synthetic state. The arrival check replaces the Paw
+and queue in each disposable tab and fails if an order is attempted. Use a production preview on port 5298
+for timings. Set `PAIR_SHOTS`, `GATE_SHOTS` or `ARRIVAL_SHOTS` to an existing directory to save captures.
+The offline harness creates its own local server and
 exercises interrupted installation, updates and removal. Give it two builds to check a real upgrade.
 
 ```bash
+node qa/gate.mjs http://127.0.0.1:5193/
+node qa/arrival.mjs http://127.0.0.1:5193/
+node qa/pair-art.mjs http://127.0.0.1:5193/
+node --import tsx qa/pairs.mjs http://127.0.0.1:5298/
 node qa/nook.mjs http://127.0.0.1:5193/
 node --import tsx qa/lantern.mjs http://127.0.0.1:5193/
 node --import tsx qa/lantern-session.mjs http://127.0.0.1:5298/

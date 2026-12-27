@@ -14,6 +14,7 @@
 .nk-tag { pointer-events:none; position:absolute; z-index:1; top:20px; left:22px; right:22px; display:flex; align-items:center; justify-content:space-between; }
 .nk-caption { display:flex; flex-direction:column; gap:3px; transform:rotate(-3deg); }
 .nk-caption small { background:#160c29; color:var(--yellow); font:17px/1 var(--boom); letter-spacing:.09em; border-radius:4px; padding:3px 9px; width:max-content; }
+.nk-caption small.nk-unsaved { color:#1d0b23; background:#ffae53; box-shadow:0 0 0 2px #1d0b23; }
 .nk-caption b { font:clamp(28px,3.4vw,58px)/1 Comic,var(--boom); letter-spacing:.04em; -webkit-text-stroke:.12em var(--stroke); paint-order:stroke fill; text-shadow:0 4px var(--stroke); }
 .nk-btn, .nook .nk-btn { display:inline-flex; align-items:center; justify-content:center; gap:6px; background:#382c5e; border:2px solid var(--stroke); color:#fff8ee; box-shadow:inset 0 2px #ffffff29, inset 0 -3px #07062038,0 3px var(--stroke); padding:9px 12px; min-height:44px; border-radius:13px; font:21px/1 var(--boom); letter-spacing:.04em; text-decoration:none; }
 .nook .nk-btn svg { flex:none; }
@@ -270,3 +271,32 @@
 .nk-night b { font:21px/1 var(--boom); }
 .nk-night small { margin-top:3px; color:#fff1be; letter-spacing:0; }
 .nook .nk-night:hover { border-color:var(--butter); }
+
+.nook .nk-sample {
+  display:flex; align-items:center; gap:10px; padding:12px; border-radius:15px;
+  color:#261344; background:linear-gradient(110deg,#9bf9eb,#79d9fc);
+  border:2px solid #19082c; box-shadow:inset 0 2px #edfff6,0 3px #160b2d;
+  font:24px/1.1 var(--boom);
+}
+.nk-sample span { flex:1; }
+.nk-sample small { margin-top:3px; font:850 13px/1.24 var(--ui); color:#34224e; letter-spacing:0; }
+.nk-pins .nk-saved a.nk-duo { flex:0 0 42px; min-height:44px; padding:3px; color:var(--cyan); }
+.nk-pins .nk-saved span { overflow-wrap:anywhere; }
+/* On short phones, tabs and actions occupy the entire right column. */
+@media(orientation:landscape) and (max-height:540px) {
+  body:is([data-route=nook],[data-route=visit]) #signs {
+    top:auto; bottom:12px; left:calc(var(--rail) + 9px); right:354px;
+    max-width:450px; align-items:stretch;
+  }
+  body:is([data-route=nook],[data-route=visit]) .sign {
+    font-size:17px; line-height:1.1; padding:6px; letter-spacing:.025em; border-width:3px;
+  }
+}
+@media(orientation:landscape) and (max-height:540px) and (max-width:760px) {
+  body:is([data-route=nook],[data-route=visit]) #signs { right:294px; }
+}
+@media(max-width:660px) {
+  .nk-pins .nk-saved { padding-inline:4px; gap:3px; }
+  .nk-pins .nk-saved a canvas { width:32px!important; height:auto!important; }
+  .nk-pins .nk-saved a { font-size:17px; gap:4px; }
+}

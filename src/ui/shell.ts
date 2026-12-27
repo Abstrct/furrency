@@ -208,7 +208,7 @@ export function mountShell(app: HTMLElement, pact: () => void): Shell {
     toggleHowl,
     setRoute(name: string) {
       setMore(false);
-      if (['visit','book','chief'].includes(name)) name = 'nook';
+      if (['visit','book','chief','pairs','lantern'].includes(name)) name = 'nook';
       toggleHowl(false);
       sound.refresh();
       for (const [k, a] of links) { a.classList.toggle('on', k === name); if (k === name) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }

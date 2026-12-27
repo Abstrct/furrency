@@ -12,7 +12,7 @@ function build(dir) {
   const id = JSON.parse(worker.match(/const edition = (.*);/)[1]);
   const paths = JSON.parse(worker.match(/const files = (.*);/)[1]).map(([path]) => path);
   for (const file of ['index.html','nook.webp','arcade.webp','keepsakes.webp']) assert(paths.includes(file),file+' missing');
-  for (const name of ['book','practice','chief','stickers','arcade','flowers','delivery','rush','nook','lantern']) {
+  for (const name of ['book','practice','chief','stickers','arcade','flowers','delivery','rush','nook','lantern','pairs']) {
     assert(paths.some(p=>p.startsWith('assets/'+name+'-')&&p.endsWith('.js')),name+' missing');
   }
   assert(!paths.some(p => /(?:^sw\.js|\.map|\.json|relay|\/api\/)/.test(p)));
@@ -229,7 +229,42 @@ try {
     }
   }
   await keepsakes();
-  console.log('Cold offline launch passed with a ribbon comic, photo, postcard preview, Lantern Night, all five errands, practice, guide, looks, stickers and five arcade games.');
+  // Exchange a photo link entirely offline. The clipboard stays in this page.
+  await p.eval('location.hash="#/nook/post"');
+  await tap('.nk-sample');
+  await tap('.pp-poses button:nth-child(3)');
+  await tap('.pp-share');
+  await p.eval('Object.defineProperty(navigator,"clipboard",{value:{writeText:async value=>{window.invite=value;}}})');
+  await tap('.pp-copy');
+  const invitation=await p.eval('window.invite');
+  assert(invitation.startsWith(root+'#/pairs/p1.'));
+  await healthy();
+  await p.close();
+  p=await open(390,844);
+  await p.goto(invitation);
+  await wait(ready);
+  await screen('.pp-poses button:nth-child(3)[aria-pressed="true"]');
+  await tap('.pp-picture');
+  await screen('.pp-proof canvas');
+  assert.equal(await p.eval('document.querySelector(".pp-proof canvas").width'),2400);
+  if (initial.paths.some(path=>path.startsWith('assets/png.worker-'))) {
+    // Intercept only the download. A native fallback would mask a missing
+    // worker asset after this cold start on a nested, disconnected site.
+    await p.eval(`
+      HTMLCanvasElement.prototype.toBlob=()=>{throw Error('No cached worker')};
+      HTMLAnchorElement.prototype.click=async function(){
+        const file=await fetch(this.href).then(r=>r.blob());
+        const image=await createImageBitmap(file);
+        window.printed=[this.download,file.type,image.width,image.height];
+        image.close();
+      };`);
+    await tap('.pp-print');
+    await wait('!!window.printed');
+    assert.deepEqual(await p.eval('window.printed'),['Furrency-Double-Take.png','image/png',2400,1600]);
+  }
+  await p.key('Escape');
+  await healthy();
+  console.log('Cold offline launch passed with a ribbon comic, photo, postcard preview, shared portrait, Lantern Night, all five errands, practice, guide, looks, stickers and five arcade games.');
   await p.goto(root + 'index.html#/book/sample');
   await wait('document.querySelector(".book-page")?.disabled===false');
   await wait('!document.querySelector("#boot")');

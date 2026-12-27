@@ -11,9 +11,10 @@ Furrency has its own art, names and rules of thumb. The public ledger decides wh
 - **Play now → Play as guest** takes you into your Nook. Each of the 15 pals asks a different favor. Pick an illustrated gift or tap it in the room. Earn a friendship ribbon and find out what happened next in Comics. Your first game of Yarn Toss earns a story at any score. Open this month’s parcel for another.
 - **My Chief** lets you mix ears, tails, colors, masks and outfits. Lock favorite features before rolling the dice or borrow part of a saved look. Export a portrait or make a sticker sheet. Choose **Nook → Decor** to arrange your room, then tap the camera for a full-room or close-up PNG with an optional frame.
 - **Post** makes a link to a snapshot. Choose a greeting, attach a cave challenge if you like, then preview the invite. Visitors can play catch, pin the room or reply with a new link. Anyone with the link can see the room, the curated appearance and any attached moves. It carries no account identifier or authority.
+- **Nook → Post → Photo for two** opens Double Take with Miso. To pose with a friend, open their visit or tap the camera beside a pin. Choose from three scenes, four poses and six caption settings, including a picture without lettering. Save a 2400×1600 PNG or a three-picture 1296×2712 strip. **Invite a friend** previews how a new guest will see the link. It shares your Chief, pal and photo choices. Your room, Paw and previous visitors stay private.
 - **Lantern Night** opens from your Nook or the Arcade. Ferret lost five invitations. Pick any island and help a friend in a short game, or choose **By hand** to solve a clue with no timer. Design a lantern, lead the parade with your pal and save a photo. The lantern stays in your Nook and leaves every decor slot free. Progress and practice stars stay in this browser.
 - **Arcade** offers five games. Deliver parcels, arrange bouquets, stack lunch, catch gems or dig through the daily cave. Race your best route or trade replay links with a friend. Pin a postcard with a challenge to add it to your private score table in Post. A new cave opens at midnight UTC. Scores belong to this browser.
-- **New Paw** creates a key for the live world. Keep the recovery words private. Choose a clan to claim your Den. The first Paw brings along this browser’s guest look, room, pinned visits, invitations and practice stars.
+- **Join live → New Paw** creates a key for the live world. Keep the recovery words private. Choose a clan to claim your Den. The first Paw brings along this browser’s guest look, room, pinned visits, invitations and practice stars. If you leave while the clan is answering, return to the Den to see who moves next. **Check Den** refreshes the map without issuing an order. Try a practice raid while you wait.
 - **How to Play → Practice Raid** lets you try three fictional battles. Try a ranged attack, see how a guard intercepts a hit and undo a losing move. Guests can play without issuing orders.
 - **Hunt** lets you scout a rival and remembers your place within this tab. **Prowl** compares attacks, counterattacks and costs. The tactical preview lets you select an attack before confirming it. Look up a successful raid in **Comics** by its beat number, even if the rival’s hoard was empty.
 - **More → Offline play** saves a copy of the built game on supported browsers over HTTPS or localhost. Wait for **Offline ready** before disconnecting. Reopen the same site to draw, decorate, play the Arcade or read saved comics. Reconnect for the live world. Tap **Offline ready** to remove downloaded game files.
@@ -84,7 +85,13 @@ SITE_URL=https://furrency.example pnpm build
 
 | Place | What |
 |---|---|
-| GATE | title, live beat, world news and tips |
+| GATE | continue a guest visit, resume Lantern Night, join live or return to your Den |
+| NOOK | meet pals, make a room, play catch and send postcards |
+| DOUBLE TAKE | pose with a visiting Chief, trade photo invitations and print a strip |
+| LANTERN NIGHT | help five friends, design a lantern and lead the parade |
+| COMICS | revisit local stories and confirmed raids |
+| ARCADE | race the daily cave, deliver parcels, arrange bouquets, stack lunch or catch gems |
+| PRACTICE | rehearse three raids, undo a turn and earn stars locally |
 | RUSH | local 30-second score attack |
 | DEN | your island under four zones; tap a kin, tap a ring to CALL |
 | HUNT | every den as a galaxy around its clan's sun; pick prey, PEEK, PROWL |

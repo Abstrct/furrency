@@ -31,6 +31,7 @@ const MAKERS: Record<string, () => Promise<(ctx: Ctx) => Screen>> = {
   lantern: () => import('./screens/lantern').then((m) => m.lantern),
   nook: () => import('./screens/nook').then((m) => m.nook),
   visit: () => import('./screens/nook').then((m) => m.nook),
+  pairs: () => import('./screens/pairs').then((m) => m.pairs),
   arcade: () => import('./screens/arcade').then((m) => m.arcade),
   flowers: () => import('./screens/flowers').then((m) => m.flowers),
   delivery: () => import('./screens/delivery').then((m) => m.delivery),
@@ -57,7 +58,12 @@ function parse(): { name: string; param?: string; path: string } {
   const raw = (location.hash || '#/').replace(/^#\/?/, '');
   const [name, encoded] = raw.split('/');
   let param: string | undefined;
-  try { if (encoded) param = decodeURIComponent(encoded); } catch { /* malformed link, use the base screen */ }
+  // Picture links use a single canonical, URL-safe token. Never open a
+  // partial link by discarding a malformed suffix.
+  if (name==='pairs') param=raw.slice(name.length+1);
+  else if (name!=='visit' || raw===name+'/'+encoded) {
+    try { if (encoded) param = decodeURIComponent(encoded); } catch { /* malformed link, use the base screen */ }
+  }
   return { name: Object.hasOwn(MAKERS, name) ? name : '', param, path: '#/' + (Object.hasOwn(MAKERS, name) ? name : '') };
 }
 
