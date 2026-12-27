@@ -3,6 +3,16 @@ import { box, ink, label, oval, path, shine, sky, type C } from './paint';
 
 const paper='#fff8e4', red='#ff4368', gold='#ffdb53', mint='#48fbd8';
 const fare=[0,1,3,9];
+const friends=[
+  {type:8,name:'Boar',reply:'A daisy for my favorite poet.'},
+  {type:2,name:'Bear',reply:'I’ll sleep with it under my pillow.'},
+  {type:7,name:'Hare',reply:'My ears are blushing all the way up!'},
+  {type:1,name:'Lion',reply:'I decree this the best letter ever.'},
+  {type:11,name:'Otter',reply:'It’s going in my best shell.'},
+  {type:5,name:'Ferret',reply:'I’ll steal your heart. Legally.'},
+  {type:6,name:'Bat',reply:'I heard your heartbeat in the paper.'},
+  {type:15,name:'Badger',reply:'Only you can rhyme with overtime.'},
+];
 const couplets=[
   ['This letter weighs a ton or two.', 'It holds my every thought of you.'],
   ['The moon is round, the sky is blue.', 'My last good biscuit goes to you.'],
@@ -39,7 +49,7 @@ class Express implements Round {
   stage:'pack'|'ride'|'poem'='pack';
   left=40; stops=0; sent=0; load=0;
   x=64; v=0; target:number; drive=0;
-  skid=0; clock=0; verse:number;
+  skid=0; clock=0; verse:number; celebration=0;
   constructor(readonly o:GameOptions) {
     this.target=this.nextBox();
     this.verse=Math.floor(o.random()*couplets.length);
@@ -55,9 +65,14 @@ class Express implements Round {
   get ready(){return Math.abs(this.stop-this.target)<=this.radius;}
   get direction(){return Math.sign(this.target-this.x);}
   get tooFar(){return !this.ready&&(this.stop-this.target)*this.v>0;}
+  get canBrake(){return this.tooFar && (this.target-this.x)*this.v>0;}
+  get guest(){return friends[this.stops%friends.length];}
+  get approaching(){
+    return !this.ready && (this.target-this.stop)*this.v>0 && Math.abs(this.target-this.stop)-this.radius<47;
+  }
   private pack(n:number) {
-    this.stage='ride'; this.load=n; this.drive=0;
-    this.say='Hold toward the mailbox. Release when the heart turns green!';
+    this.stage='ride'; this.load=n; this.drive=0; this.celebration=0;
+    this.say=this.guest.name+' is waiting! Hold '+(this.direction>0?'right':'left')+'. Let go on green.';
     this.buttons=['LEFT','BRAKE','RIGHT'];
     this.hint='Hold ← / →, release to coast. Space brakes.';
     this.o.sound('tap');
@@ -65,7 +80,7 @@ class Express implements Round {
   private post() {
     this.score+=fare[this.load]; this.sent+=this.load; this.stops++;
     this.o.sound(this.load===3?'great':'good');
-    this.drive=0;
+    this.drive=0; this.celebration=1;
     if(this.stops===1) {
       this.stage='poem'; this.buttons=['NEXT'];
       this.hint='Clock paused. Space for the next stop.';
@@ -77,7 +92,9 @@ class Express implements Round {
   }
   private reload() {
     this.stage='pack'; this.target=this.nextBox();
-    this.say='Another secret? Pack a bag. Three letters are worth nine!';
+    const last=friends[(this.stops-1)%friends.length];
+    this.say=this.stops===1?'Another secret? Pack a bag. Three letters are worth nine!':
+      last.name+' wrote back! “'+last.reply+'”';
     this.buttons=['1 LETTER','2 PACK','3 PACK'];
     this.hint='1 / 2 / 3 pick a load. Space packs one.';
   }
@@ -85,8 +102,24 @@ class Express implements Round {
     if(this.done || i<0 || i>=this.buttons.length)return;
     if(this.stage==='poem'){ if(down)this.reload(); return; }
     if(this.stage==='pack'){ if(down)this.pack(i+1); return; }
-    if(down)this.drive=i-1;
-    else if(this.drive===i-1)this.drive=0;
+    if(!down){
+      if(this.drive===i-1)this.drive=0;
+      return;
+    }
+    this.drive=i-1;
+    if(this.drive){
+      // A tap shorter than one frame still kicks the scooter forward.
+      // Each weight coasts 8px from a single kick, then accelerates on hold.
+      if(!this.v) {
+        this.skid=0;
+        this.v=this.drive*Math.sqrt(16*this.brake);
+      }
+    } else if(this.canBrake) {
+      // A deliberate second chance when the predicted stop overshoots.
+      // A normal release always follows the heart exactly.
+      this.v*=.65;
+      this.o.sound('tap');
+    }
   }
   key(k:string,down:boolean) {
     if(k===' ')this.button(this.stage==='ride'?1:0,down);
@@ -95,13 +128,18 @@ class Express implements Round {
   pointer(kind:'down'|'move'|'up'|'cancel',p:Point) {
     if(kind==='up'||kind==='cancel'){ this.drive=0; return; }
     if(kind!=='down')return;
-    if(this.stage==='ride')this.button(p.x<this.x?0:2,true);
+    if(this.stage==='ride'){
+      const boxHit=Math.abs(p.x-this.target)<=54&&p.y>=95&&p.y<=224;
+      if(boxHit && (this.ready || this.canBrake))this.button(1,true);
+      else this.button((boxHit?this.target>this.stop:p.x>=200)?2:0,true);
+    }
     else if(this.stage==='pack'&&p.y>=253)this.button(Math.floor(p.x*3/400),true);
     else if(this.stage==='poem'&&p.y>=245)this.button(0,true);
   }
   tick(dt:number) {
     if(this.done)return;
     if(!this.o.reduced)this.clock+=dt;
+    this.celebration=Math.max(0,this.celebration-dt);
     if(this.stage==='poem')return;
     this.left-=dt;
     if(this.left<1e-8) {
@@ -136,16 +174,20 @@ class Express implements Round {
     } else if(!this.v && speed>0) {
       this.say='A little closer! Hold toward the box and let go on green.';
     } else if(this.ready && this.drive)this.say='Release now! The heart shows where we’ll stop.';
-    else if(this.tooFar)this.say='Past the posts! Push back before we hit the curb.';
+    else if(this.canBrake)this.say='Too far! Tap brake before we hit the curb.';
+    else if(this.tooFar)this.say='Back toward the box! Give the arrow a tap to nudge me.';
     else if(this.drive)this.say='Aim the heart between the posts. Let go on green!';
     else if(this.v)this.say=this.ready?'Coasting in. Don’t touch a thing!':'A little push toward the box will do it.';
   }
   draw(c:C) {
     c.save(); c.lineJoin='round'; c.lineCap='round';
     const ride=this.stage==='ride', ready=ride&&this.ready;
-    street(c,this.clock,ride);
+    street(c,this.clock,ride,this.stops);
     booth(c,this.target,ready);
     if(ride) {
+      const bounce=!this.o.reduced && ready?3*Math.sin(this.clock*15):0;
+      this.o.kin(c,this.guest.type,this.target,98+bounce,46,this.clock,this.target>200);
+      if(ready)heart(c,this.target+Math.sign(200-this.target)*37,72,10,red);
       const w=this.radius;
       box(c,this.target-w,228,2*w,61,7,ready?'#49f7bcad':'#ffd640b8',3);
       for(const x of [this.target-w,this.target+w]) {
@@ -155,7 +197,10 @@ class Express implements Round {
     }
     courier(c,this);
     if(ride)guide(c,this);
-    else if(this.stage==='pack')packing(c,this);
+    else if(this.stage==='pack'){
+      packing(c,this);
+      if(this.celebration>0&&!this.o.reduced)sent(c,this);
+    }
     const pause=this.stage==='poem';
     box(c,10,10,76,33,16,ink);
     oval(c,29,26,10,10,paper); path(c,'M29 19 V26 L35 28','',2.4);
@@ -164,7 +209,10 @@ class Express implements Round {
     box(c,265,10,125,33,16,ink);
     const cargo=this.load+' LETTER'+(this.load===1?'':'S')+'   +'+fare[this.load];
     label(c,ride?cargo:pause?'PAUSED':this.stops?'SENT   +'+fare[this.load]:'AIR MAIL',327,28,21,gold,0,106);
-    if(pause)postcard(c,this);
+    if(pause){
+      postcard(c,this);
+      if(this.celebration>0&&!this.o.reduced)sent(c,this);
+    }
     c.restore();
   }
 }
@@ -180,24 +228,39 @@ function letter(c:C,x:number,y:number,tilt:number) {
   path(c,'M-16 -10 L0 3 L16 -10 M-16 10 L-5 0 M16 10 L5 0','',1.5);
   heart(c,0,1,6,red); c.restore();
 }
-function street(c:C,t:number,ride:boolean) {
-  sky(c,'#375ace','#8ae5fe');
+// The route runs through golden hour to the last mail before moonrise.
+const skies=[
+  ['#375ace','#ff9f9cbb','#ffcf7c','#8068b3'],
+  ['#756adc','#ff8878dd','#fcd268','#944e8e'],
+  ['#352474','#db5990ce','#ff9460','#693e8b'],
+  ['#141130','#494f9cdc','#bd91dc','#51468f'],
+];
+function street(c:C,t:number,ride:boolean,stops:number) {
+  const watch=Math.min(3,Math.floor(stops/3)), palette=skies[watch];
+  sky(c,palette[0],'#8ae5fe');
   const sunset=c.createLinearGradient(0,10,0,173);
-  sunset.addColorStop(0,'#ff9aca00'); sunset.addColorStop(.68,'#ff9f9cbb'); sunset.addColorStop(1,'#ffcf7c');
+  sunset.addColorStop(0,'#ff9aca00'); sunset.addColorStop(.68,palette[1]); sunset.addColorStop(1,palette[2]);
   box(c,0,0,400,174,0,sunset);
-  c.save();c.translate(176,102);
-  for(let i=0;i<12;i++){
-    path(c,'M-3 -45L-11 -156H11L3 -45Z','#fff6c234');
-    c.rotate(Math.PI/6);
-  }
-  c.restore();
-  oval(c,176,102,54,54,'#ffdc7c'); oval(c,176,99,49,47,'#fff5af');
-  for(let i=0;i<3;i++) {
-    c.save(); c.translate((i*155+48+6*t)%510-60,67+i*13);
-    path(c,'M-62 12 Q-59 0 -31 3 Q-24 -17 -9 -10 C-2 -32 34 -30 33 0 Q52 -6 61 11Z','#e4feff');
+  if(watch===3) {
+    oval(c,200,84,38,38,'#b0c0ff3b');
+    oval(c,200,84,31,31,'#e5f2ff');
+    oval(c,213,75,8,8,'#c3ddff');oval(c,196,95,4,4,'#c3ddff');
+    for(let i=0;i<25;i++)shine(c,(i*37)%400,50+(i*29)%65,3+2*Math.sin(t*3+i),paper);
+  } else {
+    c.save();c.translate(176+watch*27,102+watch*19);
+    for(let i=0;i<12;i++){
+      path(c,'M-3 -45L-11 -156H11L3 -45Z','#fff6c234');
+      c.rotate(Math.PI/6);
+    }
+    oval(c,0,0,54,54,'#ffdc7c'); oval(c,0,-3,49,47,'#fff5af');
     c.restore();
   }
-  if(ride){
+  for(let i=0;i<3;i++) {
+    c.save(); c.translate((i*155+48+6*t)%510-60,67+i*13);
+    path(c,'M-62 12 Q-59 0 -31 3 Q-24 -17 -9 -10 C-2 -32 34 -30 33 0 Q52 -6 61 11Z',watch===3?'#908dcb':'#e4feff');
+    c.restore();
+  }
+  if(ride&&watch!==3){
     c.save();c.translate(191+13*Math.sin(t*.7),78+3*Math.sin(t*2));
     path(c,'M-10 6L-4 26H4L10 6','',1.5);
     box(c,-6,23,12,7,2,'#d37637',1.5); box(c,-6,24,12,2,1,gold);
@@ -205,12 +268,12 @@ function street(c:C,t:number,ride:boolean) {
     path(c,'M-1 -11 C-7 -8 -6 7 0 14 Q8 0 1 -11Z','#ff8c9e');
     shine(c,21,-12,8,paper); c.restore();
   }
-  path(c,'M0 103L20 85L80 149L120 114L170 162L227 107L253 130L323 68L400 133V218H0Z','#8068b3');
+  path(c,'M0 103L20 85L80 149L120 114L170 162L227 107L253 130L323 68L400 133V218H0Z',palette[3]);
   path(c,'M294 100L323 68L357 99L329 88L324 93L311 87ZM201 134L227 107L248 126L225 119Z','#d4edfc');
   // Painted rooftops recede behind the platform.
   for(let i=0;i<10;i++) {
     c.save(); c.translate(42*i+8,128+(i*47)%34);
-    box(c,-18,0,37,77,1,['#ff9a6a','#f6bcc2','#ffdf87'][i%3],2,'#464280');
+    box(c,-18,0,37,77,1,(watch===3?['#986d9e','#5b649e','#ab7086']:['#ff9a6a','#f6bcc2','#ffdf87'])[(i+watch)%3],2,'#464280');
     box(c,8,-21,6,20,0,'#b5607f',2,'#464280');
     path(c,'M-23 1 L-6 -22 H8 L23 1Z',i%2?'#5768b6':'#e64e74',2,'#464280');
     path(c,'M-21 -1 L-6 -21 H8L-1 -3Z','#ffffff52');
@@ -218,7 +281,7 @@ function street(c:C,t:number,ride:boolean) {
     box(c,-16,2,32,4,0,'#8d305a77');
     for(const dx of [-9,9]) {
       box(c,dx-4,10,8,19,4,'#70507d');
-      box(c,dx-3,11,6,9,3,'#ffe89e');
+      box(c,dx-3,11,6,watch===3?14:9,3,'#ffe89e');
       box(c,dx-5,28,10,3,1,'#b65d8e');
     }
     c.restore();
@@ -270,6 +333,14 @@ function courier(c:C,g:Express) {
   const x=g.x, t=g.clock;
   const facing=Math.sign(g.v)||g.direction||1;
   oval(c,x,245,37,5,'#170c2d77');
+  if(!g.o.reduced && Math.abs(g.v)>60) {
+    for(let i=0;i<4;i++){
+      const u=(t*2.6+i*.25)%1;
+      const dx=x-facing*(36+40*u), y=230-16*u+5*Math.sin(i*7);
+      if(i%2)shine(c,dx,y,8*(1-u),gold);
+      else heart(c,dx,y,5*(1-u)+1,red);
+    }
+  }
   for(const d of [-21,21]) {
     const xx=x+d;
     oval(c,xx,236,10,10,ink); oval(c,xx,236,6,6,gold);
@@ -278,7 +349,23 @@ function courier(c:C,g:Express) {
   box(c,x-34,219,68,14,6,red,3); box(c,x-31,221,62,4,2,gold);
   const bob=g.v&&t?Math.sin(20*t)*1.2:0;
   g.o.kin(c,9,x,220+bob,58,t,facing<0);
-  for(let i=0;i<Math.max(1,g.load);i++)letter(c,x-facing*(18+i*2),217-i*7+bob,facing*(.1-i*.17));
+  const cargo=g.stage==='ride'?g.load:g.stops?0:1;
+  for(let i=0;i<cargo;i++)letter(c,x-facing*(18+i*2),217-i*7+bob,facing*(.1-i*.17));
+}
+function sent(c:C,g:Express) {
+  const u=1-g.celebration, postcard=g.stage==='poem';
+  c.save();c.globalAlpha=Math.min(1,g.celebration*3);
+  const dir=Math.sign(200-g.x);
+  const x=postcard?52:g.x+dir*44, y=postcard?79:184;
+  for(let i=0;i<7;i++){
+    const angle=(i+1)*Math.PI/8;
+    const px=x+Math.cos(angle)*(postcard?23+21*u:12+33*u);
+    const py=y-Math.sin(angle)*(postcard?21+42*u:31+62*u);
+    if(i%2)heart(c,px,py,6,red);
+    else shine(c,px,py,7,gold);
+  }
+  if(!postcard)letter(c,x+dir*22*u,y-48*u,.18*Math.sin(9*u));
+  c.restore();
 }
 function guide(c:C,g:Express) {
   const ready=g.ready, tone=ready?mint:gold, dx=g.stop-g.x;
@@ -287,9 +374,14 @@ function guide(c:C,g:Express) {
   oval(c,g.stop,265,18,18,tone,3); heart(c,g.stop,266,13,ready?'#157d6c':red);
   box(c,-4,300,410,66,0,ink);
   const right=g.target>g.stop;
-  const copy=g.skid>0?'SKID! TURN BACK':ready?(g.drive?'RELEASE!':'COASTING...'):g.drive&&!g.tooFar?'LET GO ON GREEN':right?'HOLD RIGHT':'HOLD LEFT';
+  const copy=g.skid>0?'SKID! TURN BACK':ready?(g.drive?'RELEASE!':'COASTING...'):
+    g.canBrake?'TAP BRAKE!':g.drive&&!g.tooFar?(g.approaching?'GET READY...':'LET GO ON GREEN'):right?'HOLD RIGHT':'HOLD LEFT';
   label(c,copy,200,325,31,g.skid>0?'#ff93a6':tone,0);
   box(c,57,345,286,4,2,'#665a92');
+  if(g.drive&&!g.tooFar){
+    const f=1-Math.min(1,Math.max(0,Math.abs(g.target-g.stop)-g.radius)/200);
+    if(f>0)box(c,right?57:343-f*286,345,f*286,4,2,tone);
+  }
   for(const xx of [36,364]) {
     c.save(); c.translate(xx,327); if(xx===36)c.scale(-1,1);
     path(c,'M-17 -8 H-3 V-20 L19 0 L-3 20 V8 H-17Z',!ready&&(xx>200)===right?gold:'#675c8e');

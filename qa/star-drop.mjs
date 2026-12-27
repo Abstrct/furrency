@@ -26,7 +26,7 @@ async function setup({me,rival,paw,load,typeOf,empire}) {
 const browser=await launchChrome({gpu:true,extraArgs:['--disable-background-networking',
   '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1']});
 try {
-  for (const [width,height] of [[320,480],[568,320],[390,844],[1360,820]]) {
+  for (const [width,height] of [[320,480],[480,320],[568,320],[390,844],[1360,820]]) {
     if(process.env.STAR_WIDTH && Number(process.env.STAR_WIDTH)!==width) continue;
     const p=await browser.newPage({isolated:true,width,height}), mobile=width<800;
     const layout=[];
@@ -59,6 +59,7 @@ try {
             (e.matches('button') && Math.min(r.width,r.height)<40);
         }).map(e=>[e.className,e.clientWidth,e.scrollWidth,e.clientHeight,e.scrollHeight])`);
       if(clipped.length) layout.push({name,clipped});
+      assert(await p.eval(q('.sd-field canvas')+'.offsetWidth>=170'),'Playfield too small');
     };
     const kin=n=>'.den-pack [data-key="5-'+n+'"]';
     const open=async()=>{
@@ -99,20 +100,38 @@ try {
       await tap('.kb-quit');
       await open(); await check('start');
       await press(); await ready('.sd-pause'); await check('playing');
+      await p.eval('window.dispatchEvent(new Event("blur"))');
+      assert.equal(await p.eval(q('.sd-go')+'.innerText'),'RESUME','A backgrounded cave must stop');
+      await tap('.sd-go');await ready('.sd-pause');
       await tap('.sd-pause'); await ready('.sd-go'); await check('paused');
       assert.match(await p.eval(q('.sd-go')+'.innerText'),/resume|continue/i);
       await tap('.sd-go'); await sleep(660);
+      // Start on yesterday's course, finish after midnight. No free entry
+      // on the next course, but the all-time best must still count.
+      const overnight=width===390;
+      if(overnight) await p.eval('const clock=Date.now;Date.now=()=>clock()+86400000');
       for(let i=0;i<5;i++){
         assert(!await p.eval(visible('.sd-result')),'Finished before release '+(i+1));
         assert.match(await p.eval(q('.sd-go')+'.innerText'),new RegExp((i+1)+' / 5'));
-        await press();
+        if(!mobile && i===0){
+          await tap('.sd-field canvas');await sleep(600);
+          assert(await p.eval('document.activeElement==='+q('.sd-go')),'Clicking the cave lost Space');
+        }else if(!mobile && i===1){
+          const enter={key:'Enter',code:'Enter',windowsVirtualKeyCode:13,nativeVirtualKeyCode:13};
+          await p.send('Input.dispatchKeyEvent',{...enter,type:'keyDown',text:'\r'});
+          await wait(q('.sd-go')+'.innerText.includes("3 / 5")');
+          await p.send('Input.dispatchKeyEvent',{...enter,type:'keyDown',text:'\r',autoRepeat:true});
+          await p.send('Input.dispatchKeyEvent',{...enter,type:'keyUp'});
+          await sleep(640);
+        }else await press();
       }
       await ready('.sd-result'); await check('result');
       const score=await p.eval(q('.sd-result b')+'.innerText');
       assert.match(score,/^\d+ PTS$/);
       assert.equal(await p.eval(q('.sd-tally')+'.innerText'),score);
       assert.equal(await p.eval(q('.sd-stats div:nth-child(2) b')+'.innerText'),score.split(' ')[0]);
-      assert.equal(await p.eval(q('.sd-stats div:last-child b')+'.innerText'),'1');
+      assert.equal(await p.eval(q('.sd-stats div:last-child b')+'.innerText'),overnight?'0':'1');
+      if(overnight)assert.equal(await p.eval(q('.sd-stats div:first-child b')+'.innerText'),'—');
       await tap('.sd-again'); await ready('.sd-go');
       assert(!await p.eval(visible('.sd-result')),'Result remained on retry');
       await tap('.sd-close'); await wait('!'+q('.sd-dialog[open]'));

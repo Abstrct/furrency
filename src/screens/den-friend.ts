@@ -2,6 +2,7 @@
  * account or signing controls. */
 import './den-friend.css';
 import { kinGames } from '../game/kin-games/catalogue';
+import { visitKin } from './den-games';
 import { h, keepFocus, stable, svg } from '../core/dom';
 import { audio } from '../core/audio';
 import { deedStory, distinctions, dressKin, friendLine, kinName, pins, quirkOf, readBond, renameKin, temporaryBond, tidyName } from '../game/kin-bonds';
@@ -40,13 +41,7 @@ export function friendCard({owner,id,type,read,touch,refresh,welcome}: Friend) {
     if(!activity || !current() || loading) return;
     loading=true;
     try {
-      if(activity.load){
-        const [{visit},{default:create}]=await Promise.all([import('./kin-game'),activity.load()]);
-        if(current())game=visit(type,id,owner,nickname(),()=>!!current(),create);
-      } else {
-        const {starDrop}=await import('./star-drop');
-        if(current())game=starDrop(owner,nickname(),()=>!!current());
-      }
+      game=await visitKin(owner,id,type,()=>!!current());
     } catch {
       if(current()){ note='Couldn’t open '+activity.title+'. Try again when connected.';update(); }
     } finally { loading=false; }

@@ -132,6 +132,56 @@ async function trial({me,rival,paw,job,load,typeOf,txq,empire}) {
     Object.assign(live,{height,lastBlockAt:Date.now()});
     report(true,true,height);
   };
+  // Eight fighters in the four zones, with two home workers on each
+  // side. Retain real reach, Pulse, health, slot and counter rules.
+  window.fullPack=(defense=false)=>{
+    txq.jobs=[];
+    Object.assign(live,{state:'live',lastBlockAt:Date.now()});
+    me.lastAction=live.height-8;
+    me.fleet.commandStruct='5-11';
+    for(const [side,n] of [[me,100],[rival,200]]) {
+      const king=kin(side.fleet.commandStruct,1);
+      side.structs=new Map([[king.id,king]]);
+      Object.assign(king,{locationType:'fleet',locationId:side.fleetId,defenders:[]});
+      Object.assign(side.fleet,{id:side.fleetId,owner:side.playerId,locationType:'planet'});
+      for(const [ambit,types] of Object.entries({space:[2,4],air:[7,6],land:[9,10],water:[11],planet:[15,14]})) {
+        const home=ambit==='planet',slots=[];
+        for(const t of types) {
+          const id=side===me && t===9?'5-37':'5-'+(n+t);
+          const s={...kin(id,t),health:typeOf(t).maxHealth,ambit:home?'land':ambit,slot:slots.length,
+            locationType:home?'planet':'fleet',locationId:home?side.planetId:side.fleetId};
+          side.structs.set(s.id,s);slots.push(s.id);
+        }
+        if(home)side.planet.Planet.land=slots;else side.fleet[ambit]=slots.concat(Array(4-slots.length).fill(''));
+      }
+    }
+    me.structs.get('5-11').defenders=['5-37'];
+    me.structs.get('5-37').protectedStructIndex=11;
+    report(true,true,live.height);
+    if(defense){away(me,'');away(rival,me.planetId);rival.target=me.planet;}
+    empire.emit();
+  };
+  window.nap=id=>{
+    txq.jobs.push(job('StructDeactivate','pending',{lane:'immediate',
+      msgs:[{typeUrl:'/structs.structs.MsgStructDeactivate',value:{structId:id}}]}));
+    txq.emitLocal();
+  };
+  window.postGuard=id=>{
+    update('success',{height:live.height},true);
+    me.structs.get('5-11').defenders=[id];me.structs.get(id).protectedStructIndex=11;
+    report(true,true,live.height);charge(0);
+  };
+  window.loseGuard=id=>{
+    const guard=me.structs.get(id);
+    notify({hash:'guard-'+id,height:live.height,time:Date.now()-1,events:[{type:'EventAttack',data:{
+      attackerStructId:'5-202',attackerPlayerId:rival.playerId,attackerStructTypeId:2,attackerHealthAfter:3,
+      eventAttackShotDetail:[{targetStructId:id,targetPlayerId:me.playerId,targetStructTypeId:guard.typeId,
+        targetHealthAfter:0,damage:3,targetDestroyed:true}],
+    }}]});
+    me.structs.delete(id);me.structs.get('5-11').defenders=[];
+    me.fleet.land=me.fleet.land.map(i=>i===id?'':i);
+    report(true,true,live.height);
+  };
   window.guardUpdate=()=>notify({hash:'cover',height:live.height,events:[
     {type:'EventStructDefender',data:{protectedStructId:'5-22',defendingStructId:'5-78'}},
   ]});
@@ -158,9 +208,10 @@ async function trial({me,rival,paw,job,load,typeOf,txq,empire}) {
       msgs:[{typeUrl:'/structs.structs.MsgStructActivate',value:{structId:'5-99'}}]});
     txq.jobs.push(wake);txq.emitLocal();
   };
-  window.finishWake=()=>{
-    me.lastAction=live.height;
-    Object.assign(txq.jobs.at(-1),{status:'success',height:live.height,updatedAt:Date.now()});
+  window.finishMove=()=>{
+    const move=txq.jobs.at(-1);
+    if(move.lane==='action')me.lastAction=live.height;
+    Object.assign(move,{status:'success',height:live.height,updatedAt:Date.now()});
     txq.emitLocal();
   };
   // Exercise the actual read loop too. A change during the first fetch
@@ -568,7 +619,7 @@ try {
       await restart('earlierMove()');
       await p.eval('beat();beat()');await noMore(11);
       await check('Another move first');await shot('busy');
-      await p.eval('finishWake();report(true,true,live.height,Date.now()-1000);beat()');
+      await p.eval('finishMove();report(true,true,live.height,Date.now()-1000);beat()');
       await noMore(11);await check('Checking both packs');
       await p.eval('report(true,true,live.height);earlierMove(8);beat()');
       await check('2/3 Pulse');await noMore(11);
@@ -598,9 +649,75 @@ try {
         await noMore(14);await check('Checking both packs');
         assert.deepEqual(await p.eval('crossedReads()'),[[true,true,true],[true,true,false]]);
       }
+
+      const fullAuto=async (setup,defense=false)=>{
+        if(await p.eval('!!document.querySelector(".raid-status .raid-auto")'))await tap(auto);
+        await p.eval('if(out.at(-1)?.status==="queued")update("cancelled",{},true);fullPack('+defense+');'+setup+';empire.emit()');
+        await confirm(auto,'auto');await check('replace a fallen guard once');await tap(yes);
+      };
+      const nextHit=async (n,actor,id,system='primaryWeapon')=>{
+        await p.eval('beat();beat()');await noMore(n);
+        const v=await p.eval('out.at(-1).msgs[0].value');
+        assert.deepEqual([v.operatingStructId,v.targetStructId,v.weaponSystem],[actor,[id],system]);
+      };
+      // Immediate orders can change the pack without spending Pulse.
+      // A pending Nap on the chosen striker matters. One on Mole doesn't.
+      await fullAuto('nap("5-102")');
+      await p.eval('beat()');await check('Another move first');await noMore(14);
+      await p.eval('finishMove();report(true,true,live.height,Date.now()-1000);beat()');
+      await noMore(14);await check('Checking both packs');
+      await p.eval('me.structs.get("5-102").online=false;report(true,true,live.height);nap("5-114");charge(5)');
+      await check('No counter expected');
+      await p.eval('beat()');await noMore(15);
+      assert.deepEqual(await target(),['5-22']);
+      assert.notEqual(await p.eval('out.at(-1).msgs[0].value.operatingStructId'),'5-102');
+
+      // A different Fleet, or a missing slot, can conceal an intercept.
+      // After the fresh read, Tide Otter can bypass a tempting Sky KO.
+      await fullAuto('rival.fleet.locationId="2-33"');
+      await p.eval('beat()');await noMore(15);await check('Checking both packs');
+      await fullAuto('rival.structs.get("5-22").locationId="9-33"');
+      await p.eval('beat()');await noMore(15);await check('Checking both packs');
+      await p.eval('rival.structs.get("5-22").locationId=rival.fleetId;rival.fleet.water[1]="5-299";beat()');
+      await noMore(15);await check('Checking both packs');
+      await p.eval('rival.fleet.water[1]="";rival.structs.get("5-22").defenders=["5-207"];Object.assign(rival.structs.get("5-207"),{health:1,protectedStructIndex:22});report(true,true,live.height)');
+      await check('No counter expected');await shot('ten-kin');
+      await nextHit(16,'5-111','5-22');
+
+      // At home the Root guard *does* block their king. Never go
+      // after a worker or non-intercepting guard for a cheaper KO.
+      await fullAuto(`
+        const guards=rival.structs.get("5-22").defenders=["5-207","5-209"];
+        for(const id of guards)rival.structs.get(id).protectedStructIndex=22;
+        rival.structs.get("5-207").health=1;
+      `,true);
+      await shot('ten-defense');await nextHit(17,'5-102','5-209');
+      await fullAuto('rival.structs.get("5-22").ambit="space"');
+      await nextHit(18,'5-107','5-22');
+      await fullAuto('rival.structs.get("5-22").ambit="air"');
+      await nextHit(19,'5-111','5-22','secondaryWeapon');
+      await fullAuto('rival.structs.get("5-22").ambit="water"');
+      await nextHit(20,'5-102','5-22');
+      await fullAuto('me.structs.get("5-11").health=2');
+      await p.eval('beat()');await noMore(20);await check('King low');
+      await fullAuto('me.fleet.commandStruct="";me.structs.delete("5-11")',true);
+      await p.eval('beat()');await noMore(20);await check('Check king · Use tactics');
+
+      // One witnessed KO restores the Guard choice. A second replacement
+      // requires a fresh decision. Missing reports alone never replace Kin.
+      await fullAuto('me.structs.get("5-11").defenders=[];me.structs.get("5-37").protectedStructIndex=0');
+      await p.eval('beat()');await noMore(21);
+      assert.equal(await p.eval('out.at(-1).msgs[0].value.defenderStructId'),'5-37');
+      await p.eval('postGuard("5-37");me.structs.get("5-11").defenders=[];beat()');
+      await noMore(21);
+      await p.eval('loseGuard("5-37")');await check('Quill Hog');await shot('new-guard');
+      await p.eval('beat();beat()');await noMore(22);
+      assert.equal(await p.eval('out.at(-1).msgs[0].value.defenderStructId'),'5-110');
+      await p.eval('postGuard("5-110");loseGuard("5-110");beat()');
+      await noMore(22);await check('Auto stopped · Check cover');await ready('.rp-ward');
       assert(!p.requests.some(r=>r.method==='POST'));
       assert.deepEqual(p.exceptions,[]);
-      console.log(width+'×'+height,mobile?'touch':'keyboard',width===390?'4× CPU':'1× CPU','Hunt '+huntMs+'ms, update '+ms+'ms, idle '+idle.join('/')+' canvas/read, 14 intercepted orders, solo king, Pulse, claims, guard → king, crossed reads, action lane and reconnect OK');
+      console.log(width+'×'+height,mobile?'touch':'keyboard',width===390?'4× CPU':'1× CPU','Hunt '+huntMs+'ms, update '+ms+'ms, idle '+idle.join('/')+' canvas/read, 22 intercepted orders, solo king, Pulse, claims, guard → king, crossed reads, lanes, reconnect and ten-Kin packs OK');
     } catch(e) {
       await shot('error').catch(()=>{});
       console.error(width,e,await p.eval('location.hash+" "+document.body.innerText.slice(-600)').catch(()=>''),p.exceptions.slice(0,1));

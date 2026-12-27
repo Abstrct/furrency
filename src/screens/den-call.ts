@@ -1,4 +1,5 @@
 import { verses as pages, keepPoem } from '../game/kin-games/poem';
+import { kinGames } from '../game/kin-games/catalogue';
 /* A Call has three distinct moments. An order in the queue isn't a Kin,
  * and a Howl estimate isn't proof that a Kin has arrived. */
 import { h } from '../core/dom';
@@ -126,6 +127,7 @@ export function callBanner(msg: Message) {
 export function callPoster(t:StructType, at:{ambit:keyof typeof REALM_OF_AMBIT}|null, cost:string, pulse:string,
                            why:string|null, help:string, send:()=>void) {
   const lion = t.id === 1, mole = t.id === 14, badger = t.id === 15, name = beastName(t.id);
+  const game = kinGames[t.id];
   const greeting = lion ? 'Back by royal demand!' : mole ? 'If the tunnel knocks, don’t knock back.' :
     badger ? 'One shift a day. Union rules.' : kinLine(t.id, 'greet');
   const reach = reachOf(t.primaryWeaponAmbits | t.secondaryWeaponAmbits).map(r => REALM_NAME[r]);
@@ -142,7 +144,7 @@ export function callPoster(t:StructType, at:{ambit:keyof typeof REALM_OF_AMBIT}|
     t.canDefend ? 'Choose Guard in Raid Preview to cover your King.' : 'Scout in Hunt to see who I can hit.';
   const device = !pow.settings.enabled ? 'Turn on Howl to finish the call.' :
     !pow.settings.autoSubmit ? 'Auto claim is off. Check Howl to finish.' :
-      'Keep this tab open. Practice while I travel!';
+      'Keep this tab open.';
   const step = (icon:GlyphName,title:string,body:string) => h('li', null, glyph(icon, 24),
     h('span', null, h('b', null, title+' · '), body));
   return h('div', { class:'dc-poster' },
@@ -153,10 +155,11 @@ export function callPoster(t:StructType, at:{ambit:keyof typeof REALM_OF_AMBIT}|
       h('div', { class:'dc-stock' },
         h('span', null, 'SPARE GLOW ', h('b',{class:'dc-spare'},cost)), h('span', null,'PULSE ',h('b',{class:'dc-pulse'},pulse))),
       h('ol', { id:'den-call-hint' },
-        step('call','Call', 'Your Paw signs once you have enough Pulse.'),
+        step('call','Call', 'Your Paw signs at '+t.buildCharge+'+ Pulse.'),
         step('howl','Howl', 'It can take minutes. '+device),
-        step(mole ? 'dig' : badger ? 'forge' : 'pack', mole || badger ? 'Daily':!lion && t.category==='fleet' ? 'Hunt':'My card', next)),
-      why ? h('p', { class:'den-call-help' }, glyph('warn',18), help || why) : null,
+        step(mole ? 'dig' : badger ? 'forge' : 'pack', mole || badger ? 'Daily':!lion && t.category==='fleet' ? 'Hunt':'My card', next),
+        game && step('arcade','On arrival',game.title)),
+      why && help ? h('p', { class:'den-call-help' }, glyph('warn',18), help) : null,
       h('div', { class:'dc-terms' }, at && REALM_NAME[REALM_OF_AMBIT[at.ambit]]+' · ', pace(t.buildDifficulty)),
       h('button', { class:'callcard dc-send', type:'button', disabled:!!why, onclick:send },
         h('strong', null, why || 'CALL '+name),

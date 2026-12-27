@@ -559,6 +559,14 @@
 /* The ticket and the guided first turn carry their own queue feedback. */
 body[data-route=den]:has(.den-landing:not([hidden]),.den-trip-open,.den-raid-check) .deed:not(.failed) { display: none; }
 body[data-route=den] .sign:not(:has(.sign-b)) { pointer-events: none; }
+/* Keep the dock visible when several Calls start or finish together. */
+body[data-route=den]:has(.den-stacked) #signs {
+  top:calc(var(--top) + env(safe-area-inset-top) + 70px); bottom:auto; gap:5px;
+}
+body[data-route=den]:has(.den-stacked) .sign {
+  font-size:18px; border-width:2px; box-shadow:0 3px var(--ink);
+  padding:5px 8px; border-radius:8px; overflow-wrap:anywhere;
+}
 /* The island has its own persistent report. A second copy can cover
    both the name of the fallen guard and the button to defend. */
 body[data-route=den]:has(.den-view .den-news) #signs .sign.enemy { display:none; }
@@ -719,7 +727,13 @@ body[data-route=den]:has(.den-view .den-news) #signs .sign.enemy { display:none;
   .dc-send strong { font-size:23px; }
   .dc-send span { font-size:12px; }
 }
-@media (height < 490px) and (width > 490px) {
+@media (height < 595px) and (width < 465px) {
+  .dc-illustration canvas { width:clamp(80px,18dvh,100px)!important; }
+  .dc-plan li { padding:4px 0; font-size:12px; }
+  .dc-illustration { padding-block:4px; }
+  .dc-illustration p { margin-top:7px; font-size:16px; }
+}
+@media (height < 490px) and (width >= 465px) {
   .den-dialog .panel.wide:has(.dc-poster) { padding:6px 9px 9px; width:min(740px,100%); }
   .den-dialog .panel:has(.dc-poster) .dlg-head { top:-6px; }
   .dc-poster { grid-template-columns:37fr 63fr; gap:10px; }
@@ -727,7 +741,8 @@ body[data-route=den]:has(.den-view .den-news) #signs .sign.enemy { display:none;
   .dc-illustration canvas { width:92px!important; }
   .dc-illustration strong::before { display:none; }
   .dc-illustration p { margin-top:6px; font-size:16px; }
-  .dc-plan li { font-size:12px; padding:3px 0; }
+  .dc-plan li { font-size:12px; padding:2px 0; line-height:1.12; gap:5px; }
+  .dc-plan li svg { height:18px; width:18px; }
   .dc-terms { font-size:13px; margin:2px 0 4px; }
   .den-dialog .callcard.dc-send { padding:5px; gap:2px; }
 }

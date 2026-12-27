@@ -55,21 +55,26 @@ class Trolley implements Round {
       'New regular! Follow the recipe from the left.';
   }
   button(i:number,down:boolean) {
-    if(!down||this.done||this.serving>0||this.spill>0||i<0||i>=tea.length)return;
+    if(!down||this.done||this.serving>0||i<0||i>=tea.length)return;
+    this.selected=-1;
     const v=this.visitor;
     if(v.order[this.steps]!==i){
+      if(this.spill>0)return;
       this.mystery=0; this.bonus=false; this.steps=0; this.spill=.56; this.stream=0;
       this.say='Oops! Fresh cup. Start with '+tea[v.order[0]]+'.';
       this.o.sound('miss');
       return;
     }
+    // A correct pour immediately recovers. Never eat the next tap while
+    // telling someone to refill the cup.
+    this.spill=0;
     if(this.mystery>0) {this.bonus=true; this.mystery=0;}
     this.pot=i; this.stream=.25; this.steps++;
     if(this.steps===v.order.length) {
       this.paid=this.steps+(this.bonus?2:0);
       if(this.bonus)this.remembered++;
       this.score+=this.paid; this.cups++; this.serving=.86;
-      this.say=v.thanks;
+      this.say=v.name+' says, “'+v.thanks+'”';
       this.o.sound(this.bonus?'great':'good');
     } else {
       this.say=(this.bonus?'Remembered! +2 when served. ':'')+'Next pour: '+tea[v.order[this.steps]]+'.';
@@ -82,15 +87,21 @@ class Trolley implements Round {
       const step=k==='ArrowRight'?1:-1;
       this.selected=this.selected<0?(step>0?0:2):(this.selected+step+3)%3;
     } else if(k===' ') {
-      this.selected=Math.max(0,this.selected);
-      this.button(this.selected,true);
+      const selected=Math.max(0,this.selected);
+      this.button(selected,true);
+      this.selected=selected;
     }
   }
   pointer(kind:'down'|'move'|'up'|'cancel',p:Point) {
-    if(kind==='down'&&p.y>=229&&p.y<=360 && p.x>=0&&p.x<400){
-      this.selected=-1;
-      this.button(Math.floor(p.x*3/400),true);
-    }
+    if(kind!=='down'||this.done||this.serving>0)return;
+    if(p.y>=50&&p.y<=122&&Math.abs(p.x-200)<this.visitor.order.length*29+8){
+      // The illustrated order doubles as an optional hint. Asking straight
+      // away trades only the recall bonus for this cup.
+      this.mystery=0;
+      this.selected=this.visitor.order[this.steps];
+      this.say='Try the '+tea[this.selected]+' kettle below. I marked it for you!';
+      this.o.sound('tap');
+    } else if(p.y>=229&&p.y<=360 && p.x>=0&&p.x<400)this.button(Math.floor(p.x*3/400),true);
   }
   tick(dt:number) {
     if(this.done)return;
@@ -218,6 +229,7 @@ function cup(c:C,g:Trolley) {
   c.restore();
   if(g.serving>0){
     label(c,'+'+g.paid,200,184,38,gold,5);
+    if(g.bonus)label(c,'BY HEART!',200,133,20,yes,4);
     for(let i=0;i<6;i++)shine(c,200+63*Math.cos(i*2.2),181+38*Math.sin(i*2.2),8,gold);
   }
   if(g.spill>0)label(c,'SPILL!',200,184,29,'#ff99b9',5);

@@ -2,6 +2,7 @@
  * Only real game actions pass through deed(). Visiting another den is read-only. */
 import './den.css';
 import { kinGames } from '../game/kin-games/catalogue';
+import { packGames, gameHosts } from './den-games';
 import { h, svg, clear, toast, confirmBox, keepFocus, stable, modal } from '../core/dom';
 import type { Ctx, Screen } from './types';
 import { mountStage } from '../art/stage';
@@ -91,6 +92,7 @@ export function den(ctx: Ctx): Screen {
   // Practice or Scout. Only an explicit choice opens the new Kin's controls.
   let awaitingArrival: string | null = null;
   let details: ReturnType<typeof friendCard> | undefined;
+  let games: ReturnType<typeof packGames> | undefined;
   const livePlayer = new Proxy({} as PlayerState, { get: (_t, k) => { const q = player() as unknown as Record<string | symbol, unknown> | null; const v = q?.[k]; return typeof v === 'function' ? (v as (...a: unknown[]) => unknown).bind(q) : v; } });
   const names=rivalNames(()=>{if(!gone)paint();});
   let raiders: { fleetId: string; owner: string }[] = [];
@@ -238,6 +240,15 @@ export function den(ctx: Ctx): Screen {
     details?.close();
     details=friendCard({owner,id,type,read,welcome,touch:cue=>bond(id,type,cue),refresh:paint});
     return details;
+  }
+  function openGames(owner:string) {
+    const read=()=>!gone && personal(owner) && mine() && player()?.playerId===owner ? player() : null;
+    if (!read()) return;
+    games?.close();
+    games=packGames(owner,read, type=>{
+      const p=read();
+      if(p)callDialog(p,undefined,type);
+    },pick);
   }
   function meet(id:string) {
     const p=player(), kin=p?.structs.get(id);
@@ -552,6 +563,10 @@ export function den(ctx: Ctx): Screen {
       pack.append(h('a',{ class:'kinrow den-homecoming',href:'#/homecoming','data-unread':String(fresh),
         'aria-label':fresh?'Homecoming · New mail':'Homecoming' },glyph('letter',22),
         h('span',{class:'nm'},'HOME',h('br'),'COMING'),glyph('go',17)));
+      const count=new Set(list.filter(s=>s.built && kinGames[s.typeId]).map(s=>s.typeId)).size;
+      pack.append(h('button',{type:'button',class:'kinrow den-games','aria-haspopup':'dialog',
+        'aria-label':'Kin Games · '+count+' of '+gameHosts.length+' ready',onclick:()=>openGames(p.playerId)},
+        glyph('arcade',22),h('span',{class:'nm'},'GAMES'),h('small',null,count+'/'+gameHosts.length)));
     }
     const away = p.fleet?.status === 'away';
     for (const s of list) {
@@ -1169,11 +1184,13 @@ export function den(ctx: Ctx): Screen {
       box.append(heading,
         h('div', { class: 'callgrid' }, ...types.map((t) => {
           const {why} = plan(p,t);
+          const game = kinGames[t.id];
           const zones = REALMS.filter((r) => t.possibleAmbit & AMBIT_FLAG[AMBIT_OF_REALM[r]]);
           return h('button', { type:'button', class:'callcard', disabled:!!why, 'data-kin':t.id, onclick:()=>review(t) },
             t.id === next ? h('span', { class: 'first' }, 'FIRST') : null,
             kinIcon(t.id, 96, { seedFrom: `t${t.id}` }),
             h('span', { class: 'nm' }, beastName(t.id)),
+            game && h('span',{class:'dc-game',title:game.title,'aria-label':'Hosts '+game.title},glyph('arcade',18)),
             h('span', { class: 'tag', style: { color: '#c0156a' } }, lore(t.id).role),
             h('span', { class: 'row center', style: { gap: '6px' } },
               h('span', { class: 'chip', style: { color: spare >= BigInt(t.buildDraw) ? '#0a7a9a' : '#c0156a' } }, `${fmtMana(t.buildDraw)} GLOW`),
@@ -1376,6 +1393,7 @@ export function den(ctx: Ctx): Screen {
     keepFocus(el, () => { stable(packEl, (b) => paintPack(lp, b)); stable(cardEl, (b) => paintCard(lp, b)); stable(omensEl, (b) => landing.hidden ? paintOmens(lp, b) : clear(b)); stable(dockEl, (b) => paintDock(lp, b)); });
     if (!response.hidden && !omensEl.querySelector('.den-courier[data-stage=wait]')) response.hidden = true;
     details?.update();
+    games?.update();
     updatePoem(p);
     showDaily();
     if (p?.planetId && !hatched && !watching) {
@@ -1428,6 +1446,7 @@ export function den(ctx: Ctx): Screen {
     if (!p || document.hidden || !landing.hidden) return;
     paintDay();
     report.update();
+    games?.update();
     updatePoem(p);
     const eta = cardEl.querySelector('.den-eta');
     const active = sel ? p.structs.get(sel) : null;
@@ -1477,6 +1496,7 @@ export function den(ctx: Ctx): Screen {
     },
     leave: () => {
       gone = true;
+      games?.close();
       details?.close();
       poem?.page.close();
       stopBonds();

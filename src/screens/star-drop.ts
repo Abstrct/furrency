@@ -10,7 +10,7 @@ import './star-drop.css';
  * is fine. Losing the visit closes the game, including a paused run. */
 export function starDrop(owner:string,name:string,available:()=>boolean) {
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
-  let day=dropDay(), pads=starRun(day), book=dropRecord(owner,day);
+  let day=dropDay(), pads=starRun(day);
   const rows:DropRow[]=[], hits:Catch[]=[];
   let frame=0, active=0, elapsed=0, phase=-1, previous=0;
   let mode:'intro'|'playing'|'pause'|'result'='intro';
@@ -36,6 +36,7 @@ export function starDrop(owner:string,name:string,available:()=>boolean) {
     cancelAnimationFrame(frame);
     resize.disconnect();
     document.removeEventListener('visibilitychange',onHide);
+    window.removeEventListener('blur',rest);
     if(sheet.open)sheet.close();
     sheet.remove();
   }
@@ -51,6 +52,7 @@ export function starDrop(owner:string,name:string,available:()=>boolean) {
   });
 
   function scores() {
+    const book=dropRecord(owner,dropDay());
     const stat=(label:string,value:number|string)=>h('div',null,h('small',null,label),h('b',null,value));
     stats.replaceChildren(stat('TODAY',book.attempts?book.today:'—'),stat('BEST',book.best || (book.attempts?0:'—')),
       stat('RUNS TODAY',book.attempts));
@@ -58,7 +60,7 @@ export function starDrop(owner:string,name:string,available:()=>boolean) {
   function fresh() {
     mode='intro';active=elapsed=0;phase=-1;
     hits.length=0;
-    day=dropDay();book=dropRecord(owner,day);pads=starRun(day);
+    day=dropDay();pads=starRun(day);
     rows.splice(0,rows.length,...pads.map(p=>({x:padX(p,0)})));
     speech.textContent='Catch my star! Tap when yellow meets the dotted line.';
     top.textContent='5 CATCHES';
@@ -72,11 +74,12 @@ export function starDrop(owner:string,name:string,available:()=>boolean) {
     if(mode==='result')fresh();
     if(mode==='intro'||mode==='pause') {
       if(mode==='intro' && day!==dropDay())fresh();
+      if(mode==='pause')scores();
       mode='playing';pause.hidden=false;plaque.hidden=true;plaque.className='sd-plaque';
       top.textContent=tally(hits).score+' PTS';
       go.textContent='DROP · '+(active+1)+' / 5';
       speech.textContent='Aim for yellow! Chain catches for bonus points.';
-      hint.textContent='Tap the cave or press Space';
+      hint.textContent=matchMedia('(pointer: coarse)').matches?'Tap the cave or the Drop button':'Tap the cave or press Space';
       previous=performance.now();frame=requestAnimationFrame(tick);
       go.focus({preventScroll:true});
       return;
@@ -102,7 +105,6 @@ export function starDrop(owner:string,name:string,available:()=>boolean) {
     mode='result';
     const {score,caught}=tally(hits);
     const result=finishDrop(owner,day,hits);
-    book=result.record;
     scores();
     const headline=score===600?'FIVE PERFECT!':score>result.old.best && result.old.best?'NEW BEST!':
       result.old.attempts && score>result.old.today?'DAILY BEST!':caught>=4?'STAR CATCHER!':'SOFT LANDING';
@@ -145,10 +147,12 @@ export function starDrop(owner:string,name:string,available:()=>boolean) {
   }
   sheet.addEventListener('keydown',e=>{
     e.stopPropagation();
-    if(e.key===' ' && e.target===go) {
+    if(e.metaKey||e.ctrlKey||e.altKey)return;
+    if((e.key===' ' || e.key==='Enter') && e.target===go) {
       e.preventDefault();if(!e.repeat)press();
     }
     if(e.key.toLowerCase()==='p' && !e.repeat) {
+      e.preventDefault();
       if(mode==='pause')press();else rest();
     }
   });
@@ -157,19 +161,25 @@ export function starDrop(owner:string,name:string,available:()=>boolean) {
   // contact, once, including a finger held down through the next bounce.
   const targets:HTMLElement[]=[canvas,go];
   for(const target of targets) {
-    let handled=false;
+    let armed=false;
     target.addEventListener('pointerdown',e=>{
       if(!e.isPrimary || e.button!==0)return;
-      handled=mode==='playing';
-      if(handled)press();
+      armed=mode!=='playing' && target===go;
+      if(mode==='playing'){
+        e.preventDefault();
+        go.focus({preventScroll:true});
+        press();
+      }
     });
+    target.addEventListener('pointercancel',()=>{armed=false;});
     target.addEventListener('click',e=>{
-      if(handled && e.detail!==0)return;
-      if(target===go || mode==='playing')press();
+      if(armed || (!e.detail && (target===go || mode==='playing')))press();
+      armed=false;
     });
   }
   document.addEventListener('visibilitychange',onHide);
+  window.addEventListener('blur',rest);
   document.body.append(sheet);
   sheet.showModal();fresh();resize.observe(canvas);go.focus({preventScroll:true});
-  return {close};
+  return {close,sheet};
 }

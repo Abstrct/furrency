@@ -113,7 +113,8 @@ export function prowl(ctx: Ctx): Screen {
   const changes=new Map<string,{at:number;height:number}>();
   const witnessedFalls=new Set<string>();
   let missedFeed=false;
-  let guarding = false, guardAttempted = false, armed: { key: string; until: number } | null = null;
+  let guarding = false, armed: { key: string; until: number } | null = null;
+  let posted:{king:string;id:string}|undefined, autoGuard:string|undefined, replaced=false;
   const watched = new Set<string>();
   const fallen = new Set<string>();
   const toldKeys = new Set<string>();
@@ -218,7 +219,11 @@ export function prowl(ctx: Ctx): Screen {
   }
   function suggestion(path:Move[]) {
     const safe=path.filter(m=>m.f.lost===0);
+    // A weak guard in another zone can outscore the king or the one
+    // guard who actually intercepts. Prefer a free hit on that path.
+    const front=path.find(m=>isWyrm(m.t))?.f.hitsOn;
     return safe.find(m=>isWyrm(m.t) && m.f.fellMark>=.995) ||
+      safe.find(m=>m.f.hitsOn===front && !m.f.backMax) ||
       safe.find(m=>!m.f.backMax) || wisest(safe) || wisest(path);
   }
 
@@ -397,6 +402,14 @@ export function prowl(ctx: Ctx): Screen {
     void requestRetreat(p,()=>!left && !ending && revision===trip && abroad() && !orders(p).blocking?me():null,
       fresh=>{try{movePack(fresh,fresh.planetId);audio.pop();}catch(e){say((e as Error).message);}});
   }
+  const guardFell=(p:PlayerState,id:string)=>witnessedFalls.has(id) || p.structs.get(id)?.destroyed;
+  function nextGuard(p:PlayerState,king:OwnedStruct) {
+    // An assignment can reach the queue before the pack shows it.
+    // Only a real loss opens up a second order for the same king.
+    if(posted?.king===king.id && !guardFell(p,posted.id))return null;
+    const g=guardFor(p,king);
+    return g && !witnessedFalls.has(g.id)?g:null;
+  }
   function offerGuard(g:OwnedStruct,w:OwnedStruct) {
     const p=me();if(!p || fightOn)return;
     const cost=g.type?.defendChangeCharge??0;
@@ -409,7 +422,7 @@ export function prowl(ctx: Ctx): Screen {
       g.ambit===w.ambit?'The guard can take a hit meant for your king.':'They are in different zones. The guard may miss the hit.',
       cost+' Pulse · '+pulseGap(cost,empire.charge(p))+'.',
     ],'Guard king',fresh=>{
-      const king=wyrmOf(fresh),guard=king && guardFor(fresh,king);
+      const king=wyrmOf(fresh),guard=king && nextGuard(fresh,king);
       if(king?.id===w.id && guard?.id===g.id && king.online && alive(king))guardKing(guard,king);
     });
   }
@@ -421,7 +434,11 @@ export function prowl(ctx: Ctx): Screen {
       const job = act.defend(p, g, w.id);
       guarding=true;paint();
       track(job,j => {
-        guarding = false; guardAttempted = j.status==='success';
+        guarding = false;
+        if(j.status==='success') {
+          posted={king:w.id,id:g.id};
+          if(fightOn){replaced=!!autoGuard;autoGuard=g.id;}
+        }
         if (j.status!=='success' && fightOn) stopAuto(j.unknown?'GUARD UNCONFIRMED':'GUARD DID NOT LAND');
         if (j.status==='failed' && !j.unknown) say('GUARD FAILED · CHECK AND RETRY');
         void empire.refresh(p.playerId); paint();
@@ -526,15 +543,18 @@ export function prowl(ctx: Ctx): Screen {
        Date.now()-started>120_000 || side.lastAction>side.readHeight ||
        (change && (started<change.at || side.readAt<=change.at || side.readHeight<change.height)))return true;
     const fleet=side.fleet;
-    if(!fleet || (fleet.owner && fleet.owner!==side.playerId) || (fleet.id && fleet.id!==side.fleetId))return true;
+    if(!fleet || (fleet.owner && fleet.owner!==side.playerId) || (fleet.id && fleet.id!==side.fleetId) ||
+       (fleet.status==='onStation' && fleet.locationId!==side.planetId))return true;
     // A dangling guard reference could hide an interception or counter.
     // A slow snapshot can also put a witnessed KO back on the board.
     const king=wyrmOf(side);
     if(!king || !isWyrm(king))return true;
     const missing=(id:string)=>id && !witnessedFalls.has(id) && !side.structs.get(id)?.type;
-    return [king,...guardsOf(king,side)].some(s=>s.defenders?.some(missing)) ||
+    return [fleet.space,fleet.air,fleet.land,fleet.water].some(slots=>slots?.some(missing)) ||
+      [king,...guardsOf(king,side)].some(s=>s.defenders?.some(missing)) ||
       [...side.structs.values()].some(s=>alive(s) && s.type?.category==='fleet' &&
-        (witnessedFalls.has(s.id) || (s.online && !(s.health>0))));
+        (witnessedFalls.has(s.id) || (s.online && !(s.health>0)) ||
+         (s.locationId && s.locationId!==side.fleetId)));
   }
   const feedMissing=()=>live.state!=='live' || navigator.onLine===false || !live.height ||
     !live.lastBlockAt || Date.now()-live.lastBlockAt>45_000;
@@ -554,11 +574,13 @@ export function prowl(ctx: Ctx): Screen {
     return autoUnavailable(p);
   }
   function planAuto(p:PlayerState,f:PlayerState,list:Move[]):AutoPlan {
-    // A Call or Wake spends this same Paw's Pulse. Don't queue a forecast
-    // behind it. Let the order settle and read the new pack before aiming.
+    // Calls and Wakes spend this Paw's Pulse. A Nap is immediate, but can
+    // still put our king, guard or next striker to sleep before the hit.
     let spent=false;
     for(const j of txq.jobs) {
-      if(j.account!==p.account || j.lane!=='action')continue;
+      if(j.account!==p.account)continue;
+      if(j.lane!=='action' && !(j.playerId===p.playerId && j.msgs.some(m=>
+        m.typeUrl.endsWith('MsgStructDeactivate') && p.structs.get(String(m.value.structId))?.type?.category==='fleet')))continue;
       if(j.unknown)return {kind:'stop',why:'ORDER UNCONFIRMED'};
       if(j.status==='queued'||j.status==='waiting'||j.status==='signing'||j.status==='pending') {
         autoRead=undefined;
@@ -567,6 +589,7 @@ export function prowl(ctx: Ctx): Screen {
       if(j.status==='success' && j.playerId===p.playerId &&
          ((j.height||0)>p.readHeight || j.updatedAt>(p.readStartedAt??p.readAt)))spent=true;
     }
+    if(p.fleet && !p.fleet.commandStruct)return {kind:'stop',why:'CHECK KING · USE TACTICS'};
     if(spent || rechecking || stalePack(p) || stalePack(f)) {
       autoRead??={height:live.height,started:Date.now(),asked:false};
       return live.height-autoRead.height>=8 || Date.now()-autoRead.started>=20_000 ?
@@ -586,7 +609,10 @@ export function prowl(ctx: Ctx): Screen {
     if(!m)return {kind:'stop',why:low?'KING LOW · CHECK RETREAT':'CHECK TACTICS'};
     // A guard is a live order too. Never spend it on a blocked attack,
     // or queue it behind a Pulse shortfall and an obsolete forecast.
-    const guard=!guardAttempted && guardFor(p,king);
+    // A standing guard may come into view during the first refresh.
+    autoGuard=guardsOf(king,p)[0]?.id ?? autoGuard;
+    const guard=nextGuard(p,king);
+    if(guard && autoGuard && (!guardFell(p,autoGuard) || replaced))return {kind:'stop',why:'CHECK COVER'};
     if(guard)return {kind:'guard',a:guard,t:king,cost:guard.type!.defendChangeCharge};
     return {kind:'hit',a:m.a,t:m.t,cost:m.f.arm.charge,forecast:m.f};
   }
@@ -603,12 +629,15 @@ export function prowl(ctx: Ctx): Screen {
     const why=autoUnavailable(current);
     if(why && wallet.unlocked){stopAuto(why);paint();return;}
     review('auto','Auto fight?',[
-      'Auto may order a guard. It only pounces on their king or guards. Howl handles claims separately.',
+      'Auto may post a guard and replace a fallen guard once. It only pounces on their king or guards. Howl handles claims separately.',
       'No predicted fall for your king. Other Kin may risk a fall below 50%. Rivals can still strike.',
       'Auto stays on under the map. It stops if you lose connection, leave Prowl or tap Stop Auto. Queued moves stay in line.',
     ],'Start Auto',(p,f)=>{
       if(!inFight() || wardOpen() || autoUnavailable(p))return;
       autoScope=scope(p,f);lastAutoBeat=live.height;lastAutoAt=live.lastBlockAt;autoRead=undefined;
+      const king=wyrmOf(p);
+      autoGuard=king ? guardsOf(king,p)[0]?.id ?? (posted?.king===king.id?posted.id:undefined) : undefined;
+      replaced=false;
       fightOn=true;armed=null;chose=false;fightNote='';paint();
     });
   }
@@ -813,7 +842,7 @@ export function prowl(ctx: Ctx): Screen {
       onclick:btn[1],
     },btn[0]));
     const w=myK;
-    const g=w && alive(w) && w.online && p && !ending && !waiting(p) && !guardAttempted && at===2 && f && !fightOn?guardFor(p,w):null;
+    const g=w && alive(w) && w.online && p && !ending && !waiting(p) && at===2 && f && !fightOn?nextGuard(p,w):null;
     if(g && w) warbar.append(h('button',{type:'button',class:'cbtn small cyan rp-ward',
       title:beastName(g.typeId)+' guards the king','aria-haspopup':'dialog',onclick:()=>offerGuard(g,w)},
       glyph('guard',16),'Guard',h('span',null,beastName(g.typeId))));
@@ -952,7 +981,7 @@ export function prowl(ctx: Ctx): Screen {
       const height=ending.height, trip=revision;
       strike.append(raidCard(ending,p,f,path,()=>{
         if(!left && revision===trip && ending?.height===height && me()?.playerId===p.playerId && foe()?.playerId===f.playerId) {
-          blocks.length=0;ending=null;chose=false;paint();
+          blocks.length=0;posted=undefined;ending=null;chose=false;paint();
         }
       },portrait?.star,blocks));
       return;
@@ -1062,7 +1091,7 @@ export function prowl(ctx: Ctx): Screen {
       revision++;checkedTrip=identity;syncing='';
       changes.clear();witnessedFalls.clear();missedFeed=false;autoRead=autoPlan=undefined;
       scene.releaseSky();
-      arena=false;fightOn=false;note=fightNote='';guarding=guardAttempted=false;
+      arena=false;fightOn=false;note=fightNote='';guarding=false;posted=undefined;
       atk=mark=unheard=null;armed=null;chose=keepFighting=false;lastPress=0;
       report.textContent='';portrait=undefined;
       told.length=blocks.length=0;toldKeys.clear();fallen.clear();paintFray();choice.close();
@@ -1133,7 +1162,7 @@ export function prowl(ctx: Ctx): Screen {
     const fc = a && t && r?.weapon ? forecast(a, t, r.weapon, f) : null;
     if(preview && p && f) {
       const w=wyrmOf(p);
-      const g=w && alive(w) && w.online && !guardAttempted && !waiting(p) && p.fleet?.status!=='away' && f.playerId!==p.playerId?guardFor(p,w):null;
+      const g=w && alive(w) && w.online && !waiting(p) && p.fleet?.status!=='away' && f.playerId!==p.playerId?nextGuard(p,w):null;
       map.show({p,f,a,t,fc,pulse:empire.charge(p),stamp:age(f),refreshing:rechecking,check:recheck,
         practice:path.link('practice',targetPid),report:path.link('hunt',targetPid),village:path.village,current:currentRaid(p,path.village),
         send:prowlOut,guard:g && w?()=>offerGuard(g,w):undefined,

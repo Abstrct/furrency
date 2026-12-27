@@ -105,6 +105,33 @@ assert.notDeepEqual(deliver(10,1,60),deliver(11,1,60));
   assert.equal(g.drive,0);assert.equal(g.score,0);assert.equal(g.v,0);
   advance(g,39);assert(g.done);assert.equal(g.sent,0);
 }
+// Tap and release can both arrive between two animation frames. A quick
+// nudge should move the cart in the requested direction on every surface.
+for(let load=1;load<=3;load++){
+  const g=rhino(options());
+  g.button(load-1,true);
+  const start=g.x;
+  g.pointer('down',{x:138,y:272});g.pointer('up',{x:138,y:272});
+  assert.equal(g.stop,start-8,'the left side always goes left');
+  advance(g,.5);
+  g.key('ArrowRight',true);g.key('ArrowRight',false);
+  advance(g,.5);assert(Math.abs(g.x-start)<.001);
+  g.button(2,true);g.button(2,false);advance(g,.5);
+  assert(Math.abs(g.x-start-8)<.001);
+}
+// Late brake recovers a missed release without changing the normal coast.
+{
+  const g=rhino(options());
+  g.button(2,true);g.key('ArrowRight',true);
+  for(let f=0;f<150&&!g.tooFar;f++)g.tick(1/60);
+  assert(g.tooFar);assert(!g.ready);
+  g.key(' ',true);g.key('ArrowRight',false);
+  assert(g.ready);
+  const spot=g.stop;
+  advance(g,1);
+  assert.equal(g.score,9);
+  assert(Math.abs(g.x-spot)<.001);
+}
 
 // The special never changes under a regular. Every day teaches the easy
 // blends first, then adds longer ones and pays a memory bonus per cup.
@@ -172,12 +199,10 @@ assert.notDeepEqual(shift(70,false),shift(71,false));
   assert.equal(g.steps,1);
   pourKey((g.visitor.order[1]+1)%3);
   assert(g.spill>0);assert.equal(g.steps,0);
-  pourKey(g.visitor.order[0]);assert.equal(g.steps,0);
-  advance(g,.6);
-  for(let n=0;n<2;n++){
-    for(const i of g.visitor.order)pourKey(i);
-    advance(g,1);
-  }
+  pourKey(g.visitor.order[0]);assert.equal(g.steps,1);assert.equal(g.spill,0);
+  pourKey(g.visitor.order[1]);advance(g,1);
+  for(const i of g.visitor.order)pourKey(i);
+  advance(g,1);
   assert.equal(g.cups,2);assert.equal(g.score,4);
   assert(g.mystery>0);
   pourKey(g.visitor.order[0]);
@@ -187,6 +212,20 @@ assert.notDeepEqual(shift(70,false),shift(71,false));
   assert(!g.bonus);assert.equal(g.mystery,0);
   for(const i of g.visitor.order)pourKey(i);
   assert.equal(g.cups,3);assert.equal(g.score,6);assert.equal(g.remembered,0);
+}
+{
+  const g=trolley(10);
+  for(let i=0;i<2;i++){
+    for(const pot of g.visitor.order)g.button(pot,true);
+    advance(g,1);
+  }
+  assert(g.mystery>0);
+  g.pointer('down',{x:200,y:85});
+  assert.equal(g.selected,g.visitor.order[0]);
+  assert.equal(g.mystery,0);assert.equal(g.steps,0);
+  for(const pot of g.visitor.order)g.button(pot,true);
+  assert.equal(g.selected,-1);
+  assert.equal(g.score,6);assert.equal(g.remembered,0);
 }
 for(const fps of [60,90,120])for(const g of [rhino(options()),trolley(42)]) {
   advance(g,g.left,fps);

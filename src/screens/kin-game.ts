@@ -45,7 +45,7 @@ export function visit(type:number,id:string,owner:string,name:string,available:(
     drawKin(c,species,0,0,size,{t,seed:species*13,still:motion.matches});
     c.restore();
   };
-  let day=gameDay(),book=records.read(owner,day);
+  let day=gameDay();
   const newRun=()=>create({kin,sound,random:randomFor(day,type),name,reduced:motion.matches,
     poem:type===9?readPoem(owner,id):[]});
   let game=newRun(), mode:'intro'|'playing'|'pause'|'result'='intro';
@@ -87,6 +87,7 @@ export function visit(type:number,id:string,owner:string,name:string,available:(
     if(w!==canvas.width){canvas.width=w;canvas.height=Math.round(w*.9);draw();}
   });
   function scores(){
+    const book=records.read(owner,gameDay());
     const stat=(label:string,n:number|string)=>h('div',null,h('small',null,label),h('b',null,n));
     stats.replaceChildren(stat('TODAY',book.attempts?book.today:'—'),stat('BEST',book.best|| (book.attempts?0:'—')),
       stat('RUNS TODAY',book.attempts));
@@ -104,6 +105,9 @@ export function visit(type:number,id:string,owner:string,name:string,available:(
     caption(hint,touch.matches?touchHint:game.hint);
     for(let i=0;i<buttons.length;i++){
       const label=game.buttons[i],btn=buttons[i];
+      // A tabbed-to button can disappear or become a different action in
+      // the next room. Keep arrows and Space bound to the playfield.
+      if(btn===document.activeElement && btn.textContent!==label)canvas.focus({preventScroll:true});
       if(btn.hidden===!!label)btn.hidden=!label;
       if(label)caption(btn,label);
     }
@@ -123,9 +127,12 @@ export function visit(type:number,id:string,owner:string,name:string,available:(
       held.set(e.pointerId,i);
       game.button(i,true);
     });
-    b.addEventListener('lostpointercapture',e=>{
+    const lift=(e:PointerEvent)=>{
       if(held.delete(e.pointerId))game.button(i,false);
-    });
+    };
+    b.addEventListener('pointerup',lift);
+    b.addEventListener('pointercancel',lift);
+    b.addEventListener('lostpointercapture',lift);
     b.addEventListener('click',e=>{
       if(mode==='playing' && e.detail===0){game.button(i,true);game.button(i,false);}
     });
@@ -147,9 +154,11 @@ export function visit(type:number,id:string,owner:string,name:string,available:(
   canvas.addEventListener('pointerup',e=>{
     if(e.pointerId===finger){finger=undefined;game.pointer?.('up',point(e));}
   });
-  canvas.addEventListener('lostpointercapture',e=>{
+  function cancel(e:PointerEvent){
     if(e.pointerId===finger){finger=undefined;game.pointer?.('cancel',pos);}
-  });
+  }
+  canvas.addEventListener('pointercancel',cancel);
+  canvas.addEventListener('lostpointercapture',cancel);
   function release(){
     if(finger!==undefined)game.pointer?.('cancel',pos);
     finger=undefined;
@@ -168,9 +177,10 @@ export function visit(type:number,id:string,owner:string,name:string,available:(
     if(!available())return close();
     if(mode==='playing')return;
     if(mode==='result' || (mode==='intro' && day!==gameDay())){
-      day=gameDay();book=records.read(owner,day);
-      game=newRun();scores();
+      day=gameDay();
+      game=newRun();
     }
+    scores();
     mode='playing';plaque.hidden=true;controls(true);update();draw();
     previous=performance.now();frame=requestAnimationFrame(tick);
   }
@@ -183,8 +193,8 @@ export function visit(type:number,id:string,owner:string,name:string,available:(
   function finish(){
     if(!available())return close();
     mode='result';release();
-    const {record,old,saved}=records.finish(owner,day,game.score);
-    book=record;scores();
+    const {old,saved}=records.finish(owner,day,game.score);
+    scores();
     const gain=game.score-old.today;
     const title=old.best && game.score>old.best?'NEW BEST!':old.attempts && gain>0?'DAILY BEST!':
       game.score?cheers[type]:'ROUND OVER';
@@ -210,6 +220,7 @@ export function visit(type:number,id:string,owner:string,name:string,available:(
   sheet.addEventListener('keydown',e=>{
     e.stopPropagation();
     if(e.key==='Escape'||e.metaKey||e.ctrlKey||e.altKey)return;
+    if(e.repeat && (e.key==='Enter'||e.key===' ')){e.preventDefault();return;}
     if(e.key.toLowerCase()==='p'){
       e.preventDefault();
       if(!e.repeat){if(mode==='pause')play();else rest();}
@@ -249,5 +260,5 @@ export function visit(type:number,id:string,owner:string,name:string,available:(
     if(sheet.open && mode==='intro')draw();
   }).catch(()=>{});
   go.focus({preventScroll:true});
-  return {close};
+  return {close,sheet};
 }

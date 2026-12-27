@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { kinGames } from '../src/game/kin-games/catalogue';
 import { keepPoem, readPoem, verses } from '../src/game/kin-games/poem';
-import { recordBook } from '../src/game/kin-games/records';
+import { gameDay, recordBook } from '../src/game/kin-games/records';
 import { dropRecord } from '../src/game/star-drop';
 
 const saved=new Map<string,string>();
@@ -38,6 +38,23 @@ for(const type of activities.filter(i=>i!==14)){
   assert.throws(()=>records.finish(paw,101,NaN));
 }
 assert.equal(dropRecord(paw,100).best,550);
+// A previous day's challenge can stay paused while a different tab finishes
+// the new challenge. A late score counts toward the lifetime record only.
+const rollover=recordBook('kin-game.7'),late='1-202',lateKey='furrency.kin-game.7.v1.'+late;
+rollover.finish(late,100,25);
+saved.set(lateKey,JSON.stringify({day:101,best:60,today:35,attempts:3}));
+rollover.finish(late,100,70);
+assert.deepEqual(rollover.read(late,101),{day:101,best:70,today:35,attempts:3});
+assert.deepEqual(JSON.parse(saved.get(lateKey)!),rollover.read(late,101));
+rollover.finish(late,100,10);
+assert.deepEqual(rollover.finish(late,101,50).record,{day:101,best:70,today:50,attempts:4});
+// A clock corrected back to UTC must not strand the following day's scores.
+const today=gameDay();
+saved.set(lateKey,JSON.stringify({day:today+30,best:80,today:65,attempts:4}));
+assert.deepEqual(rollover.finish(late,today,35).record,{day:today,best:80,today:35,attempts:1});
+// A late same-day write with the same count cannot lower a known best.
+saved.set(lateKey,JSON.stringify({day:today,best:50,today:20,attempts:1}));
+assert.deepEqual(rollover.read(late,today),{day:today,best:80,today:35,attempts:1});
 Object.defineProperty(globalThis,'localStorage',{get(){throw Error('locked');}});
 const letters=recordBook('kin-game.9');
 assert.equal(letters.finish(paw,101,30).saved,false);
