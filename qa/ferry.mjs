@@ -35,6 +35,13 @@ try {
       };
       const pen=CanvasRenderingContext2D.prototype,fill=pen.fill;
       window.fills=0; window.perf={select:[]};
+      if(${!!process.env.FERRY_PATTERN}) {
+        window.rejectedPatterns=0;
+        pen.createPattern=()=>{
+          rejectedPatterns++;
+          throw new DOMException('First paint fixture','InvalidStateError');
+        };
+      }
       pen.fill=function(...args) {
         if(this.canvas.closest('.cf-world')) fills++;
         return fill.apply(this,args);
@@ -117,6 +124,11 @@ try {
     await ready('.gate-explore');
     assert(!p.requests.some(r=>/\/(?:screens|assets)\/ferry[.-]/.test(r.url)));
     await hit('.gate-explore'); await ready(pressed('nook'));
+    if(process.env.FERRY_PATTERN) {
+      const rejected=await p.eval('window.rejectedPatterns');
+      assert(rejected>0,'Expected the Ferry to paint a shaded portrait');
+      console.log(width,'· map mounted despite',rejected,'unavailable halftone patterns');
+    }
     await snap('map');
     await wait('!!perf.open');
     assert(await p.eval('fills>0'));

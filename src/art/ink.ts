@@ -147,7 +147,13 @@ export function halftone(ctx: CanvasRenderingContext2D, color = INK, cell = 7, r
   const g = ctx2d(c);
   g.fillStyle = alphaOf(color, alpha);
   for (const [x, y] of [[cell / 2, cell / 2], [cell * 1.5, cell * 1.5]]) { g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); }
-  const pat = ctx.createPattern(c, 'repeat');
+  // WebKit can reject a new canvas as a pattern source on first paint.
+  // The solid shadow is already drawn. Skip its optional dots in that case.
+  let pat: CanvasPattern | null = null;
+  try { pat = ctx.createPattern(c, 'repeat'); }
+  catch (error) {
+    if (!(error instanceof DOMException && error.name === 'InvalidStateError')) throw error;
+  }
   patterns.set(key, pat);
   return pat;
 }
