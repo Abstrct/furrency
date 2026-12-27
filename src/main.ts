@@ -35,6 +35,7 @@ const MAKERS: Record<string, () => Promise<(ctx: Ctx) => Screen>> = {
   visit: () => import('./screens/nook').then((m) => m.nook),
   pairs: () => import('./screens/pairs').then((m) => m.pairs),
   cup: () => import('./screens/cup').then((m) => m.cup),
+  curling: () => import('./screens/curling').then(m=>m.curling),
   arcade: () => import('./screens/arcade').then((m) => m.arcade),
   flowers: () => import('./screens/flowers').then((m) => m.flowers),
   delivery: () => import('./screens/delivery').then((m) => m.delivery),
@@ -97,9 +98,9 @@ function parse(): { name: string; param?: string; path: string } {
   const raw = (location.hash || '#/').replace(/^#\/?/, '');
   const [name, encoded] = raw.split('/');
   let param: string | undefined;
-  // Photo and Cup links use a single canonical, URL-safe token. Never open a
+  // Photo, rink and Cup links use a single canonical, URL-safe token. Never open a
   // partial link by discarding a malformed suffix.
-  if (name==='pairs' || (name==='cup' && raw!==name)) param=raw.slice(name.length+1);
+  if (name==='pairs' || ((name==='cup' || name==='curling') && raw!==name)) param=raw.slice(name.length+1);
   else if (name!=='visit' || raw===name+'/'+encoded) {
     try { if (encoded) param = decodeURIComponent(encoded); } catch { /* malformed link, use the base screen */ }
   }

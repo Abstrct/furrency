@@ -1,0 +1,296 @@
+/* An ice festival at night. Keep the playfield square. Only the layout of
+   the seats and the throw controls changes with the viewport. */
+.ice-game {
+  --frost:#adf7ff; --berry:#ff91bd; --mint:#60fff2;
+  container:rink / size; isolation:isolate; color:#fff9ec;
+  background:var(--dots) 0 0 / 12px 12px,radial-gradient(ellipse at 77% 66%,#73257c80,transparent 61%),
+    radial-gradient(ellipse at 19% 10%,#2184b880,transparent 68%),linear-gradient(150deg,#192354,#160e38 62%);
+  -webkit-tap-highlight-color:transparent;
+}
+.ice-game::before,.ice-game::after {
+  content:""; position:absolute; inset:0; pointer-events:none; z-index:-1;
+  background:radial-gradient(circle,#fff 1.1px,transparent 2px) 72px 39px / 119px 132px,
+    radial-gradient(circle,#66dbff 1px,transparent 2px) 30px 120px / 161px 132px;
+  opacity:.55;
+}
+.ice-game::after {
+  background:linear-gradient(15deg,#60accd66,transparent 38%);
+  clip-path:polygon(0 86%,10% 74%,19% 89%,33% 61%,51% 100%,72% 73%,79% 84%,91% 67%,100% 76%,100% 100%,0 100%);
+}
+.ic-page {
+  --gap:clamp(9px,1.8cqh,22px); --button:clamp(44px,7cqh,68px); --text:clamp(19px,min(2.45cqw,3.5cqh),29px);
+  width:min(100%,1640px,190cqh); height:100%; padding:var(--gap) clamp(12px,2.8cqw,55px) calc(var(--gap) + 5px); margin:auto;
+  display:grid; align-content:center; align-items:center; gap:var(--gap) clamp(18px,3.6cqw,72px);
+  grid-template-columns:minmax(0,1.18fr) minmax(0,1fr);
+  grid-template-rows:auto minmax(0,1fr) auto;
+  grid-template-areas:"pond head" "pond team" "pond pad";
+}
+.ic-head,.ic-action,.ic-controls,.ic-foot,.ic-options,.ic-dialog header,.ic-info>div {
+  display:flex; align-items:center; justify-content:space-between; gap:calc(var(--gap)*.7); min-width:0;
+}
+.ic-head { grid-area:head; }
+.ic-head h1,.ic-dialog h2,.ic-missing h1 {
+  margin:0; color:#fff9eb; transform:rotate(-2deg); font:clamp(28px,min(4.35cqw,7.8cqh),71px)/.98 Comic,var(--boom);
+  text-align:center; paint-order:stroke fill; -webkit-text-stroke:.105em var(--ink);
+  text-shadow:0 .069em #f03e79, .04em .125em var(--ink); letter-spacing:.025em;
+}
+.ic-head h1 span { color:var(--yellow); }
+.ic-head h1 { flex:1; min-width:0; line-height:1.04; }
+.ice-game :is(a,button) {
+  font:var(--text,21px)/1 var(--boom); letter-spacing:.018em; min-width:0;
+  display:inline-flex; align-items:center; justify-content:center; gap:.23em; min-height:var(--button,43px);
+  padding:6px clamp(7px,1.2cqw,19px); border:2px solid #7574ba; border-radius:14px;
+  text-decoration:none; touch-action:manipulation; color:#fffbef; user-select:none; -webkit-user-select:none;
+  background:linear-gradient(155deg,#493578,#232054); box-shadow:inset 0 -3px #16153b,0 3px var(--ink);
+}
+.ice-game :is(a,button) svg { width:.94em; height:.94em; flex-shrink:0; }
+.ice-game :is(a,button):focus-visible,.ic-dialog input:focus { outline:3px solid var(--yellow); outline-offset:2px; }
+.ice-game :is(a,button):active:not(:disabled) { transform:translateY(2px); box-shadow:none; }
+.ice-game button:disabled { opacity:.48; cursor:default; }
+.ice-game :is(.ic-help,.ic-zoom) { padding:0; border-radius:50%; min-width:var(--button); color:var(--frost); }
+.ic-head :is(a,button) { font-size:clamp(16px,min(2cqw,3cqh),24px); padding-inline:9px; }
+.ic-head svg,.ic-foot svg { color:var(--frost); }
+.ic-head .ic-zoom svg,.ic-head a svg { display:block; }
+.ic-head .ic-zoom svg { width:1.05em; height:1.05em; }
+.ic-head .ic-zoom { border-radius:12px; }
+.ic-head a { flex-shrink:0; min-width:var(--button); }
+.ic-head a span { display:none; }
+.shell:has(.ice-game.ic-wide) > :is(.rail,.top) { display:none; }
+.shell:has(.ice-game.ic-wide) > .view {
+  position:absolute; grid-area:auto; inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+@container rink (width > 1150px) or ((aspect-ratio <= 1/1) and (width >= 440px)) {
+  .ic-head a span { display:block; }
+}
+.ic-window {
+  grid-area:pond; position:relative; container:pond / size; width:100%; height:100%; max-height:calc(100cqh - 4px - 2 * var(--gap));
+  display:grid; align-items:center; justify-items:center;
+}
+.ic-ice {
+  display:block; width:min(100cqw,100cqh); height:min(100cqw,100cqh); border-radius:7%;
+  box-shadow:0 0 0 2px var(--ink),0 0 0 3px #6df1ff,0 6px 0 3px #090627,0 12px 36px #151145a8;
+  touch-action:none; cursor:crosshair;
+}
+.ice-game:not([data-state=ready]) .ic-ice { cursor:default; touch-action:manipulation; }
+.ic-team {
+  grid-area:team; display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); gap:6px; align-items:center;
+  font:var(--text)/1 var(--boom); position:relative;
+}
+.ic-player { --badge:var(--frost); position:relative; text-align:center; transform:rotate(-3deg); min-width:0; }
+.ic-player:last-child { --badge:var(--berry); transform:rotate(3deg); }
+.ic-player.is-up::after,.ic-player.is-winner::after {
+  content:""; position:absolute; inset:7% 0 0; border-radius:50%; z-index:-1;
+  background:radial-gradient(closest-side,#ffd04dcc,transparent); transform:scale(1.6);
+}
+.ic-player canvas { display:block; width:min(100%,21cqh,210px); aspect-ratio:1; margin:auto; }
+.ic-name {
+  display:block; color:var(--badge); font-weight:400; width:max-content; max-width:100%;
+  font-size:clamp(17px,min(2.35cqw,3.6cqh),32px); background:#0d092b; border:2px solid currentColor;
+  border-radius:9px; padding:.13em .5em .17em; margin:-14% auto 0; position:relative;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+.ic-player.is-up .ic-name { color:var(--ink); background:var(--yellow); border-color:var(--ink); }
+.ic-player.is-up .ic-name::before { content:"▶ "; font-size:.6em; font-family:var(--ui); vertical-align:.18em; }
+.ic-info { padding-inline:.08em; text-align:center; letter-spacing:.035em; }
+.ic-info strong { display:block; font:clamp(28px,min(3cqw,5.5cqh),52px)/1.08 var(--boom); text-shadow:0 3px var(--ink); }
+.ic-info>div { gap:5px; line-height:1.08; justify-content:center; color:var(--yellow); font-size:clamp(19px,min(2cqw,3.7cqh),32px); margin-top:8px; }
+.ic-info b { font-weight:400; }
+.ic-info svg,.ic-medals .on svg { fill:var(--yellow); color:var(--yellow); }
+.ic-info span { color:var(--frost); border-left:2px solid #6b7eaa; padding-left:8px; margin-left:4px; }
+.ic-pad { grid-area:pad; display:flex; flex-direction:column; gap:var(--gap); min-width:0; }
+.ic-call {
+  position:relative; text-align:center; display:grid; gap:4px; padding:clamp(9px,1.8cqh,20px) 7px;
+  border:2px solid #7378b6; border-radius:18px; background:linear-gradient(173deg,#211b54,#131038);
+  box-shadow:0 3px var(--ink); text-wrap:balance;
+}
+.ic-call strong { color:var(--frost); font:clamp(21px,min(2.64cqw,4.4cqh),40px)/1 var(--boom); letter-spacing:.02em; }
+.ic-call span,.ic-end small,.ic-dialog p { font:800 clamp(14px,min(1.6cqw,2.59cqh),21px)/1.22 var(--ui); }
+.ic-step { flex:1; min-width:0; display:flex; align-items:center; text-align:center; gap:4px; border-radius:16px;
+  background:#100b31; box-shadow:0 0 0 1px #625e9b; padding:3px; }
+.ic-step>div { flex:1; }
+.ic-step small { display:block; font:900 clamp(11px,min(1.18cqw,2.1cqh),17px)/1 var(--ui); color:var(--frost); text-transform:uppercase; }
+.ic-step output { display:block; color:var(--paper); font:clamp(21px,min(2.6cqw,4.1cqh),36px)/1.1 var(--boom); padding-top:1px; white-space:nowrap; }
+.ic-step button { flex:none; width:var(--button); padding:0; font-size:clamp(23px,3cqw,34px); box-shadow:inset 0 -3px #141335; }
+.ic-action>button { flex:1; min-height:calc(var(--button)*1.24); padding-inline:4px; }
+.ice-game :is(.ic-launch,.ic-copy,.ic-switch,.ic-ok,.ic-restart-now,.ic-save) {
+  color:#170b23; border-color:#0c0620; background:linear-gradient(#fff586,#ffdc2d 53%,#ffba27);
+  box-shadow:inset 0 -4px #dc6f21,0 3px var(--ink); padding-bottom:10px;
+}
+.ice-game .ic-launch {
+  flex:2.5; font:clamp(25px,min(3.4cqw,5.5cqh),46px)/1 var(--boom); text-transform:uppercase; letter-spacing:.04em;
+}
+.ic-hint svg { color:#ffde5f; }
+.ic-launch svg { fill:currentColor; width:.74em!important; }
+.ic-foot { min-height:max(31px,calc(var(--button)*.81)); }
+.ic-foot button {
+  flex:auto; padding:4px; min-height:calc(var(--button)*.81);
+  font:clamp(17px,min(1.93cqw,3.22cqh),24px)/1 var(--boom);
+}
+.ic-foot .ic-share:not(:disabled) { color:#ffdfef; background:linear-gradient(#ac377f,#661964); border-color:var(--berry); }
+.ic-foot .ic-share svg { color:#ffcffb; }
+.ic-readout { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+.ic-end { text-align:center; display:flex; align-items:center; justify-content:center; gap:8px; min-height:calc(var(--button) + 6px); }
+.ic-medals { display:inline-flex; align-items:center; justify-content:center; color:#8b8eb7; gap:3px; }
+.ic-end .ic-medals svg { width:clamp(19px,3.5cqh,38px); height:auto; filter:drop-shadow(0 2px var(--ink)); }
+.ice-game[data-state=result] .ic-call strong { color:var(--yellow); }
+.ice-game[data-state=result] .ic-call { background:linear-gradient(130deg,#513998,#8c2b75); border-color:#fa9adb; }
+.ice-game:is([data-state=moving],[data-state=paused]) .ic-launch { font-size:var(--text); }
+.ice-game .ic-dialog,.ic-missing section {
+  width:min(94vw,510px); max-height:94dvh; overflow:auto; overscroll-behavior:contain;
+  border-radius:24px; color:var(--paper); background:linear-gradient(170deg,#392f78,#161236);
+  padding:clamp(13px,3vw,25px); border:3px solid var(--ink);
+  box-shadow:0 0 0 2px #84cffb,0 7px 0 3px var(--ink);
+}
+.ic-dialog::backdrop { background:#080522c9; }
+.ic-dialog header { gap:5px; position:sticky; top:-1px; z-index:1; background:#392f78; border-radius:12px; }
+.ic-dialog h2,.ic-missing h1 { font-size:clamp(28px,7vw,41px); text-align:left; }
+.ic-dialog button,.ic-dialog a,.ic-missing a { width:100%; margin-top:10px; }
+.ic-dialog button.ic-close { width:43px; min-width:43px; margin:0; border-radius:50%; padding:0; }
+.ic-dialog p,.ic-missing p { font-size:clamp(14px,3.8vw,17px); margin:14px 0; }
+.ic-dialog input { width:100%; background:#120a28; color:var(--frost); font:850 16px var(--ui);
+  border:1px solid #aaade7; padding:10px; border-radius:9px; }
+.ic-throws { margin-block:0 12px; padding-left:21px; font-size:14px; }
+.ic-throws span { white-space:nowrap; }
+.ic-track { display:flex; gap:5px; min-width:0; }
+.ic-track .ic-album { margin:0; padding:3px; width:42px; flex-shrink:0; color:var(--yellow); }
+.ic-photo-holder canvas { width:100%; display:block; max-height:58dvh; object-fit:contain; margin-top:16px; }
+.ic-dialog .ic-photo-note { text-align:center; margin-bottom:0; font-size:14px; }
+.ic-list { display:grid; gap:8px; }
+@media(max-width:380px) {
+  .ic-throws { font-size:13px; }
+  .ic-rink .ic-medals svg { width:15px; }
+  .ic-track .ic-rink { gap:4px; font-size:18px; }
+}
+.ic-list .ic-rink { display:flex; align-items:center; text-align:left; gap:8px; padding:8px; margin:0; }
+.ic-rink>span:first-of-type { flex:1; }
+.ic-rink small { color:var(--frost); }
+.ic-dialog button[aria-pressed=true] { border-color:var(--mint); background:#125768; }
+.ic-dialog .ic-copied:empty { display:none; }
+.ic-missing { display:grid; place-items:center; }
+@media(hover:hover) {
+  .ice-game :is(a,button):hover:not(:disabled) { filter:brightness(1.14); border-color:var(--frost); }
+}
+
+/* Place the rink between the scoreboard and the controls on portrait displays. */
+@container rink (aspect-ratio <= 1/1) or ((width < 760px) and (height > 560px)) {
+  .ic-page {
+    --gap:clamp(6px,1.12cqh,14px); --button:clamp(39px,6.3cqh,62px); --text:clamp(17px,4.8cqw,28px);
+    display:grid; padding:var(--gap) clamp(7px,2.4cqw,18px) calc(var(--gap) + 4px);
+    grid-template-columns:minmax(0,1fr);
+    grid-template-rows:auto auto minmax(0,1fr) auto; grid-template-areas:"head" "team" "pond" "pad";
+    width:min(100%,800px);
+  }
+  .ic-head h1 { font-size:clamp(24px,7cqw,46px); white-space:nowrap; }
+  .ic-head :is(a,button) { padding-inline:6px; font-size:clamp(16px,4cqw,22px); }
+  .ic-team { padding:0 1%; }
+  .ic-player { display:flex; align-items:center; flex-direction:column; }
+  .ic-name { font-size:clamp(16px,4cqw,25px); margin-top:calc(-1 * min(2.6cqh,19px)); padding:.12em .4em; }
+  .ic-player canvas { width:min(100%,11cqh,133px); }
+  .ic-info strong { font-size:clamp(26px,7cqw,43px); }
+  .ic-info>div { margin-top:5px; font-size:clamp(19px,5cqw,27px); }
+  .ic-call { gap:2px; padding:6px; border-radius:12px; }
+  .ic-call strong { font-size:clamp(19px,5.4cqw,31px); }
+  .ic-call span,.ic-end small { font-size:clamp(13px,3.52cqw,18px); }
+  .ic-step button { font-size:24px; }
+  .ic-step output { font-size:clamp(18px,5cqw,27px); }
+  .ic-foot button { font-size:clamp(15px,4.25cqw,21px); }
+  .ic-foot button svg { display:none; }
+  .ic-action button { font-size:clamp(17px,4.8cqw,24px); }
+  .ice-game .ic-launch { font-size:clamp(23px,6.2cqw,36px); }
+  .ic-window { margin-bottom:4px; }
+}
+@container rink (height < 580px) and (aspect-ratio <= 1/1) {
+  .ic-page { --button:34px; --gap:5px; padding-inline:6px; }
+  .ic-head h1 { font-size:clamp(21px,6.8cqw,28px); }
+  .ic-head :is(a,button) { font-size:15px; padding:3px 5px; min-height:33px; }
+  .ic-head svg { display:none; }
+  .ic-info strong { font-size:23px; }
+  .ic-info>div { font-size:17px; margin-top:3px; }
+  .ic-player canvas { width:52px; }
+  .ic-name { font-size:14px; margin-top:-14px; padding:2px 3px; }
+  .ic-call { padding:3px; gap:1px; }
+  .ic-call strong { font-size:17px; }
+  .ic-call span,.ic-end small { font-size:12px; }
+  .ic-step { gap:1px; padding:2px; }
+  .ic-step button { border-radius:11px; }
+  .ic-foot button { min-height:31px; padding:3px; }
+  .ic-action button svg { display:none; }
+  .ic-action button { min-height:40px; padding-block:3px; }
+  .ic-end { min-height:calc(var(--button) + 4px); }
+}
+
+/* On short devices the rink gets the left half, with every order beside it. */
+@container rink (aspect-ratio > 1/1) and (height < 625px) {
+  .ic-page {
+    --button:clamp(32px,9.6cqh,48px); --gap:clamp(5px,1.75cqh,10px); --text:clamp(16px,3.5cqw,23px);
+    grid-template-columns:minmax(0,1fr) minmax(240px,1fr); column-gap:clamp(10px,2.22cqw,25px);
+    padding-inline:9px; grid-template-rows:auto minmax(0,1fr) auto; width:min(100%,208cqh);
+  }
+  .ic-head h1 { font-size:clamp(17px,min(4.05cqw,7.1cqh),36px); }
+  .ic-head :is(a,button) { font-size:clamp(15px,2cqw,19px); min-height:var(--button); padding:3px 5px; }
+  .ic-head svg,.ic-foot svg { display:none; }
+  .ic-player canvas { width:min(95%,19cqh); }
+  .ic-name { margin-top:-3cqh; font-size:clamp(14px,2.45cqw,21px); padding:1px .3em; }
+  .ic-info strong { font-size:clamp(20px,4.25cqw,30px); }
+  .ic-info>div { margin-top:3px; font-size:clamp(16px,3.5cqw,21px); gap:3px; }
+  .ic-call { padding:4px 2px; gap:2px; border-radius:11px; }
+  .ic-call strong { font-size:clamp(16px,min(3.2cqw,6.2cqh),23px); }
+  .ic-call span,.ic-end small { font-size:clamp(11px,min(2.22cqw,4.2cqh),16px); }
+  .ic-step { padding:1px; gap:0; }
+  .ic-step button { width:max(30px,calc(var(--button)*.91)); border-radius:10px; font-size:21px; }
+  .ic-step output { font-size:clamp(15px,3.2cqw,20px); }
+  .ic-step small { font-size:10px; }
+  .ic-foot button { font-size:clamp(14px,2.6cqw,19px); padding:2px; }
+  .ic-action>button { font-size:clamp(16px,2.7cqw,20px); padding:3px; }
+  .ic-action svg { display:none; }
+  .ice-game .ic-launch { font-size:clamp(19px,4.2cqw,28px); padding:4px; }
+  .ic-end { min-height:calc(var(--button) + 2px); gap:3px; }
+  .ic-end .ic-medals svg { width:18px; }
+}
+@container rink (height < 330px) and (aspect-ratio > 1/1) {
+  .ic-page { --gap:4px; --button:30px; }
+  .ic-head h1 { font-size:17px; }
+  .ic-head :is(a,button) { font-size:14px; padding-inline:4px; }
+  .ic-head h1 { font-size:16px; line-height:1; }
+  .ic-player canvas { width:min(95%,15cqh); }
+  .ic-name { margin-top:-2.6cqh; font-size:13px; border-width:1px; }
+  .ic-call { padding:3px 1px; gap:0; }
+  .ic-call span,.ic-end small { font-size:11px; }
+  .ic-team { gap:2px; }
+  .ic-info>div { font-size:15px; margin-top:0; }
+  .ic-info span { margin-left:0; padding-left:3px; }
+  .ic-foot { min-height:28px; }
+  .ic-name { padding-inline:.14em; }
+  .ic-player.is-up .ic-name::before { content:none; }
+  .ic-info strong { font-size:20px; }
+  .ic-foot button { min-height:28px; }
+}
+@container rink (height <= 260px) and (aspect-ratio > 1/1) {
+  .ic-player canvas { display:none; }
+  .ic-call strong { font-size:15px; }
+  .ic-pad { gap:3px; }
+}
+@media(max-height:435px) and (orientation:landscape) {
+  .ic-dialog h2 { font-size:25px; }
+  .ice-game .ic-dialog[open]:has(.ic-photo-holder) {
+    display:grid; grid-template-columns:1.4fr 1fr; grid-template-rows:auto 1fr auto; gap:4px 12px;
+    width:min(94vw,700px); padding:12px; align-items:center;
+  }
+  .ic-photo-holder { grid-row:1 / 4; grid-column:1; }
+  .ic-photo-holder canvas { margin:0; max-height:78dvh; }
+  .ic-photo-holder~.ic-options { flex-direction:column-reverse; gap:4px; }
+  .ic-photo-holder~.ic-options button { margin:0; }
+  .ice-game .ic-dialog[open]:has(.ic-copy) {
+    display:grid; grid-template-columns:1fr auto; column-gap:8px; padding:10px 15px;
+  }
+  .ic-dialog:has(.ic-copy) :is(header,p,ol) { grid-column:1 / -1; }
+  .ic-dialog:has(.ic-copy) p { margin-block:4px; }
+  .ic-dialog .ic-copy { margin:0; }
+  .ic-dialog input { min-width:0; }
+  .ic-dialog p { font-size:14px; margin-block:7px; }
+  .ic-dialog .ic-throws { font-size:12px; margin-bottom:6px; }
+  .ic-dialog .ic-list { grid-template-columns:1fr 1fr; }
+  .ic-rink .ic-medals svg { width:14px; }
+  .ic-dialog .ic-rink { font-size:16px; gap:3px; padding-inline:3px; }
+  .ic-track .ic-album { width:35px; }
+}

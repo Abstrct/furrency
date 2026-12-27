@@ -115,10 +115,10 @@ env: { CI: true }
 ```
 
 `scripts/smoke.mjs` builds into its own temp directory and serves it the way a static host would.
-The CDP driver in `qa/lib/cdp.mjs` opens 24 routes in headless Chrome. It tests the title, Cloud Ferry, Chief, Midnight Masquerade, Sticker Studio, raid practice, Dig & Forge rehearsal,
-Nook, Double Take, Moonberry Cup, Lantern Night, Comics, Arcade and its five games, Hunt, Den, Prowl, Glow, Kin and Glyphs at desktop and phone sizes,
+The CDP driver in `qa/lib/cdp.mjs` opens 25 routes in headless Chrome. It tests the title, Cloud Ferry, Chief, Midnight Masquerade, Sticker Studio, raid practice, Dig & Forge rehearsal,
+Nook, Double Take, Moonberry Cup, Lantern Night, Comics, Arcade and its six games, Hunt, Den, Prowl, Glow, Kin and Glyphs at desktop and phone sizes,
 first against the live testnet and again with the testnet unresolvable.
-The full run covers 96 cases. The quick run covers the 24 live desktop cases.
+The full run covers 100 cases. The quick run covers the 25 live desktop cases.
 Canvas checks sample actual painted colors, and the arcade cover sheet must decode.
 
 For deeper checks, run the following commands against a local build or dev server. The title, arrival, pair art,
@@ -133,7 +133,7 @@ They use isolated profiles, local reports, intercepted orders and synthetic rece
 The Daily check uses the dev server with synthetic Chiefs, trapped orders and a controlled clock.
 The rehearsal runs against a production preview and verifies all nine steps, both choices on the outing,
 the storage boundary, touch rotation and a keyboard run. Both scripts block outside requests.
-The ferry checks cover guest entry and return, all 31 destinations, keyboard and touch controls,
+The ferry checks cover guest entry and return, all 32 destinations, keyboard and touch controls,
 the mid-game overlay, idle drawing, profile changes and unavailable storage. The save fixtures need
 the dev server. Use `FERRY_SHOTS`, `FERRY_ENTRY_SHOTS` or `FERRY_SAVE_SHOTS` for captures.
 Run `FERRY_SIZES=1 node qa/ferry.mjs http://127.0.0.1:5298/` to check all seven island selections at 32 sizes.
@@ -144,6 +144,11 @@ for captures. Set `COLOR_SIZES=1` with the 320 profile to survey 20 viewports.
 The Masquerade playtest goes from a guest portrait through all six shows, two kinds of print and an encore.
 It measures input to two frames on five viewports, including a throttled phone that rotates mid-show.
 Set `MASQUE_SHOTS` to save pictures. The art and storage checks use local Vite modules and synthetic profiles.
+Star Curling covers a keyboard clear, touch, two players on one device, a rotating phone, all six rinks,
+a replay and a decoded victory print. Set `CURL_SHOTS` to save pictures and `CURL_SIZES=1` to test
+twenty viewports during play. The other three fixtures use the dev server. The link check hands
+a rink back and forth between isolated Chiefs and intercepts clipboard writes. The saves check covers
+guest adoption, profile switches and failed storage. The art check measures painting under CPU throttling.
 The full Cup playtest wins all six duels using real inputs in disposable profiles. It checks a champion PNG,
 replay scrubbing, the response to a challenge and an exact tie. Use `CUP_WIDTH` to isolate 320, 568, 390 or 1440.
 The offline harness creates its own local server and
@@ -181,6 +186,10 @@ node --import tsx qa/lantern.mjs http://127.0.0.1:5193/
 node --import tsx qa/lantern-session.mjs http://127.0.0.1:5298/
 node --import tsx qa/errands.mjs http://127.0.0.1:5193/
 node qa/practice.mjs http://127.0.0.1:5193/
+node qa/curling.mjs http://127.0.0.1:5298/
+node qa/curling-art.mjs http://127.0.0.1:5193/
+node --import tsx qa/curling-saves.mjs http://127.0.0.1:5193/
+node --import tsx qa/curling-links.mjs http://127.0.0.1:5193/
 node --import tsx qa/arcade.mjs http://127.0.0.1:5193/
 node --import tsx qa/visits.mjs http://127.0.0.1:5193/
 node qa/bouquet.mjs http://127.0.0.1:5193/

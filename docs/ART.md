@@ -2,6 +2,12 @@
 
 The original illustrations were created with the built-in image generation tool and encoded as WebP for the browser. The title lettering in `public/furrency.svg` is hand-built vector art. The game draws its kin, projectiles, targets and effects separately at runtime. The share card and icons use the local brand renderer described in the README.
 
+## Star Curling
+
+`src/art/curling.ts` paints six ice rinks at the same 600-unit scale used for every bounce. The dotted preview follows the simulated path. The rink caches the ice and the finished constellation separately from the moving comet. Both Chiefs wear skating scarves so even two identical looks can be told apart. The rink and both portraits stop drawing between throws.
+
+`src/art/curling-print.ts` places the winning constellation in a crystal shield between the two skaters. The 2400×1600 print includes only the medals earned. The result uses the actual pair, including the two Chiefs in an invitation. Printing from Rinks uses the current Chief, the local partner and the best verified clear. The game loads print art on demand.
+
 ## First prowl
 
 `src/art/prowl-sky.ts` draws a crossing between two floating islands. The sun behind the trail changes with the defending king. An open Den shows the spotted hoard, a guarded one shows the king and any intercepting defender. A static map keeps the report still while the player reads. The live arena has its own canvas.

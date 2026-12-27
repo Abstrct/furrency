@@ -200,3 +200,15 @@
 .ac-night span { flex:1; display:flex; gap:4px 16px; align-items:center; flex-wrap:wrap; }
 .ac-night small { color:#fff4cf; font:900 clamp(12px,2cqw,17px)/1.25 var(--ui); letter-spacing:0; }
 .ac-night:hover { border-color:#fffad5; }
+.ac-season { display:grid; grid-template-columns:1fr 1fr; gap:13px; margin-bottom:16px; }
+.ac-season .ac-night { margin:0; }
+.ac-season .ac-ice {
+  color:#ffed86; border-color:#74efff;
+  background:var(--dots) 0 0 / 11px 11px,radial-gradient(ellipse at 0% 120%,#36c0cf,transparent 61%),linear-gradient(127deg,#3534a6,#582497);
+}
+.ac-ice>svg:first-child { fill:#ffe15c; color:#170f35; transform:rotate(-14deg); filter:drop-shadow(-3px 3px #f47ca1); }
+.ac-season small { width:100%; }
+@container (width < 720px) {
+  .ac-season { grid-template-columns:1fr; gap:10px; }
+  .ac-season .ac-night { padding-block:8px; }
+}

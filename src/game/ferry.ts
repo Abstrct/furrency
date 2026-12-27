@@ -3,6 +3,7 @@
  * Chief ids, camera settings or invitation tokens travel with the ferry. */
 import { beastName } from '../lore';
 import type { GlyphName } from '../ui/glyphs';
+import { iceDraft } from './icebox-storage';
 import { cupStanding } from './cup-shelf';
 import { homeKey, newHome, readHome } from './home';
 import { errands } from './invitations';
@@ -64,6 +65,7 @@ export const directory: Record<Port,Stop> = {
     name:'Arcade', fox:'Try beating my tail at Shard Rush!',
     links:[
       ticket('Arcade','#/arcade','arcade'),
+      ticket('Star Curling','#/curling','star'),
       ticket('Shard Rush','#/rush','shard'),
       ticket('Legal Delivery','#/delivery','sky'),
       ticket('Bouquet','#/flowers','sun'),
@@ -108,6 +110,7 @@ export function ferryStatus(player?:string|null): FerryStatus {
   const home = known ? readHome(player) : newHome();
   const { invited, stars }: Pick<Festival,'invited'|'stars'> = known ? readFestival(player) : { invited:[], stars:[0,0,0] };
   const cup = known ? cupStanding(player) : { won:0, medals:0, resume:undefined, next:0, improve:-1 };
+  const skating=known && iceDraft(player);
   const pal = home.companion;
   const count = invited.length;
   const lit = count === errands.length, trophy = cup.won === 6;
@@ -117,7 +120,7 @@ export function ferryStatus(player?:string|null): FerryStatus {
     studio:'Dress up · Play a show',
     lantern:lit?'Parade ready!':count+'/5 friends invited',
     cup:trophy?'Cup won · '+cup.medals+'/18 ★':cup.won+'/6 rivals beaten',
-    arcade:'5 games',
+    arcade:skating?'Stars left to light':'6 games',
     practice:total+'/9 raid stars',
     den:known && scope!=='guest'?'Find Daily in your Den':'Visit now · Paw to play',
   };
@@ -129,6 +132,8 @@ export function ferryStatus(player?:string|null): FerryStatus {
   const raid = stars.indexOf(0);
   if (cup.resume !== undefined) {
     next = { port:'cup', link:directory.cup.links[0], reason:'Resume duel '+(cup.resume+1) };
+  } else if (skating) {
+    next={port:'arcade',link:directory.arcade.links[1],reason:'Resume Star Curling'};
   } else if (count && missing >= 0) {
     next = { port:'lantern', link:directory.lantern.links[missing+1], reason:'Invite '+kinName(errands[missing].guest) };
   } else if (total && raid >= 0) {

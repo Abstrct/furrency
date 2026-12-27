@@ -10,6 +10,7 @@ import { welcomeFestival } from './lantern';
 import { welcomeHome } from './home';
 import { welcomeCards } from './postcards';
 import { welcomeCup } from './cup-storage';
+import { carryIce } from './icebox-storage';
 import { welcomeBill } from './playbill-storage';
 import { wallet } from '../wallet/wallet';
 import { txq } from '../wallet/queue';
@@ -60,7 +61,7 @@ export async function joinGuild(index: number, guildId: string, username: string
   // guest inventory before those rooms read it or accept another pet / edit.
   function joined(playerId: string) {
     if (index === 0 && !acct?.playerId && wallet.account(index)?.address === acct?.address) {
-      for (const copy of [welcomeHome, welcomeChief, welcomeCards, welcomeFestival, welcomeCup, welcomeBill]) {
+      for (const copy of [welcomeHome, welcomeChief, welcomeCards, welcomeFestival, welcomeCup, welcomeBill, carryIce]) {
         try { copy(playerId); } catch { /* Cosmetic storage cannot fail a signup. */ }
       }
     }

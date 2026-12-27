@@ -52,7 +52,7 @@ export function ferry(ctx:Ctx,dismiss?:()=>void):Screen {
     try { history.replaceState(null,'','#/ferry/'+id); } catch { /* memory only */ }
   }
   function link(id:Port,d:FerryLink,cls='',label=d.label) {
-    const type=d.kind==='link'?'Share link':d.kind==='live'?'Live':'Solo';
+    const type=d.href==='#/curling'?'Solo or co-op':d.kind==='link'?'Share link':d.kind==='live'?'Live':'Solo';
     return h('a',{class:'cf-link '+cls,href:d.href,'data-kind':d.kind,'aria-label':label+' · '+type,
       onclick:(e:MouseEvent)=>{
         if (e.metaKey || e.shiftKey || e.ctrlKey || e.altKey || e.button) return;
@@ -84,7 +84,7 @@ export function ferry(ctx:Ctx,dismiss?:()=>void):Screen {
     if (!id) body.append(h('div',{class:'cf-next'},...suggest()));
     for (const place of each) {
       const stop=directory[place];
-      const type=place==='den'?'Live · Paw to play':place==='studio'?'Solo · Share by link':'Solo';
+      const type=place==='den'?'Live · Paw to play':place==='arcade'?'Solo · Co-op':place==='studio'?'Solo · Share by link':'Solo';
       body.append(h('section',{class:'cf-group','data-group':place},
         h('div',null,h('h3',null,stop.name),h('small',null,type)),
         h('div',{class:'cf-options'},...stop.links.map(d=>link(place,d)))));
@@ -103,7 +103,7 @@ export function ferry(ctx:Ctx,dismiss?:()=>void):Screen {
     const next=data.next;
     const suggested=next?.port===port;
     const detail=suggested ? next.reason : data.hints[port];
-    const kinds=live?'Live world':port==='studio'?'Solo · Link sharing':'Solo play';
+    const kinds=live?'Live world':port==='arcade'?'Solo · Co-op':port==='studio'?'Solo · Link sharing':'Solo play';
     const alternate=port==='arcade'?'Pick game':port==='lantern'?'5 errands':port==='studio'?'Shows & art':port==='practice'?'Dig & more':live?'Explore live':'More here';
     const go=port==='nook'?'My Nook':port==='practice'?'Raid practice':port==='studio'?'Wardrobe':live?'Visit Den':
       port==='lantern'?'Visit village':port==='cup'?'Play Cup':'Play Arcade';

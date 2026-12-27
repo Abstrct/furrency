@@ -305,6 +305,25 @@ try {
     await healthy();
     console.log('Cold offline Cloud Ferry, Cup and Back to the selected island passed.');
   }
+  if (initial.paths.some(path=>/^assets\/curling-.*\.js$/.test(path))) {
+    await p.close();
+    p=await open(390,844);
+    await p.goto(root+'#/curling');
+    await wait(ready);
+    await tap('.ic-launch');
+    const draft='.ice-game[data-state="ready"][data-shots="1"]';
+    await screen(draft);
+    await p.reload();
+    await screen(draft);
+    await tap('.ic-hint');
+    await tap('.ic-launch');
+    await screen('.ice-game[data-state="result"] .ic-medals .on:nth-child(3)');
+    await tap('.ic-photo');
+    await screen('.ic-photo-holder canvas');
+    await tap('.ic-close');
+    await healthy();
+    console.log('Cold offline Star Curling, saved throw, three-medal finish and photo passed.');
+  }
   if (initial.paths.some(path=>/^assets\/masquerade-.*\.js$/.test(path))) {
     await p.close();
     p=await open(390,844);

@@ -1,4 +1,6 @@
 import './arcade.css';
+import { iceDraft, watchIce } from '../game/icebox-storage';
+import { wallet } from '../wallet/wallet';
 import { errand } from './errand';
 import { h } from '../core/dom';
 import { audio } from '../core/audio';
@@ -93,10 +95,14 @@ const posters = [
   ['arcade/mole','Dig Mole','Goes Too Deep','Daily challenge','#c8a7ff',()=>best('mole')],
 ] as const;
 function gallery():Screen {
+  const rink=h('small');
   const el=h('section',{class:'screen scrolls ac-hall'},
     h('div',{class:'ac-wall'},
       h('header',null,h('h1',null,glyph('arcade',36),'Arcade'),h('a',{href:'#/nook'},glyph('nook',20),'My Nook')),
-      h('a',{class:'ac-night',href:'#/lantern'},glyph('star',32),h('span',null,'Lantern Night',h('small',null,'Five invitations · One parade')),glyph('go',23)),
+      h('div',{class:'ac-season'},
+        h('a',{class:'ac-night ac-ice',href:'#/curling'},glyph('pounce',32),h('span',null,'Star Curling',
+          rink),glyph('go',23)),
+        h('a',{class:'ac-night',href:'#/lantern'},glyph('star',32),h('span',null,'Lantern Night',h('small',null,'Five invitations · One parade')),glyph('go',23))),
       h('div',{class:'ac-grid'},posters.map(([route,by,name,genre,color,record],i)=>{
         const today=i===3, points=today ? dailyBest()?.points : record();
         return h('a',{href:'#/'+route,class:'ac-poster ac-img'+i,style:{'--tone':color}},
@@ -105,7 +111,19 @@ function gallery():Screen {
       })),
       h('a',{href:'#/rush',class:'ac-rush'},kinIcon(3,70,{still:true}),h('div',null,h('b',null,'Shard Rush'),h('small',null,'30s · Catch gems with Comet Fox')),best('rush')?'Best '+best('rush'):null,glyph('play',22)),
       h('footer',null,'Personal bests stay on this device. Arcade points are just for fun.')));
-  return {el, title:'Arcade',leave(){}};
+  let owner=wallet.active?.playerId;
+  function status() {
+    rink.textContent=iceDraft(owner)?'Resume your rink':'Solo or co-op · Light the sky';
+  }
+  status();
+  let unwatch=watchIce(owner,status);
+  const off=wallet.onChange(()=>{
+    if(owner===wallet.active?.playerId)return;
+    unwatch();
+    owner=wallet.active?.playerId;
+    status();unwatch=watchIce(owner,status);
+  });
+  return {el,title:'Arcade',leave(){off();unwatch();}};
 }
 export function arcade(ctx:Ctx):Screen {
   const latest=ctx.param==='mole.last', solo=ctx.param==='mole.me'||latest;

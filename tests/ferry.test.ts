@@ -35,7 +35,7 @@ for (const port of ports) {
   const d = directory[port];
   assert(d.name.length>0 && d.name.length<=13);
   assert(d.fox.length>10 && d.fox.length<80);
-  assert(d.links.length>0 && d.links.length<=6);
+  assert(d.links.length>0 && d.links.length<=(port==='arcade'?7:6));
   for (const link of d.links) {
     assert(link.label && link.label.length<=20 && Object.hasOwn(G,link.icon));
     assert.equal(link.kind==='live',port==='den');
@@ -46,7 +46,7 @@ for (const port of ports) {
 const expected = [
   'nook','nook/catch','nook/favor','book','chief','masquerade','stickers','pairs/sample','nook/post',
   'lantern', ...errands.map(e=>'lantern/'+e.id), 'cup',
-  'arcade','rush','delivery','flowers','arcade/lunch','arcade/mole',
+  'arcade','curling','rush','delivery','flowers','arcade/lunch','arcade/mole',
   'practice','rehearsal','kin','kin/spar','glyphs','den','hunt','prowl','glow',
 ];
 assert.deepEqual([...routes].sort(),expected.map(path=>'#/'+path).sort());

@@ -344,6 +344,7 @@ export function nook(ctx: Ctx): Screen {
             glyph('dig',17), h('span',null,name), h('b',null,points), glyph('play',16)))));
     }
     pinned(cards);
+    if(!visitor) panel.append(link('#/curling','star','Team up in Star Curling','cyan'));
     panel.append(h('p', { class: 'nk-note' }, 'A postcard is a picture of a room at one moment. It can’t prove who made it or change your game.'));
   }
 
