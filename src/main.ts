@@ -22,7 +22,7 @@ import type { Screen, Ctx } from './screens/types';
 import { grass } from './grass/grass';
 import { startAlarms, watchAway } from './ui/alarms';
 import { clan } from './net/clan';
-import { startBook } from './game/book';
+import { raidNotice, startBook } from './game/book';
 
 const MAKERS: Record<string, () => Promise<(ctx: Ctx) => Screen>> = {
   chief: () => import('./screens/chief').then((m) => m.chief),
@@ -130,8 +130,9 @@ txq.onSettled((j) => {
       else toast(c ? `${word} ${c.step}/${c.required} · DONE TODAY` : `${word} · DONE TODAY`, 'player', 5000);
     }
     else if (/PlanetRaidComplete/.test(urls)) {
-      const took = (j.events || []).filter((e) => e.type === 'EventOreTheft').reduce((n, e) => n + Number(((e.data as Record<string, unknown>)?.eventOreTheftDetail as Record<string, unknown> | undefined)?.amount ?? (e.data as Record<string, unknown>)?.amount ?? 0), 0);
-      toast(took > 0 ? `SNATCH! +${took} SHARD` : 'SNATCH · EMPTY', took > 0 ? 'player' : 'warn', 5000);
+      const notice=raidNotice(j,wallet.active);
+      toast(notice.text, notice.confirmed ? 'player' : 'warn', 5000);
+      if (!notice.confirmed) return;
     }
     audio.howl();
     return;

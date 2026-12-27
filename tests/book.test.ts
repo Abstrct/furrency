@@ -1,5 +1,5 @@
 import { deepStrictEqual as eq, ok } from 'node:assert/strict';
-import { memoryOf, mergeBook, readBook } from '../src/game/book';
+import { memoryOf, mergeBook, raidNotice, readBook } from '../src/game/book';
 import { typeUrlOf } from '../src/wallet/encode';
 
 const a = { playerId: '1-10', address: 'local-address', index: 2 };
@@ -13,6 +13,13 @@ const win = { type:'EventRaid', data:{fleetId, planetId, status:'raidSuccessful'
 const raid = job('MsgPlanetRaidComplete', 100, { fleetId, proof:'private-proof', nonce:'123' }, [theft, win]);
 const page = { kind:'raid', height:100, seized:4 };
 eq(memoryOf(raid, a), page);
+eq(raidNotice(raid,a),{text:'SNATCH! +4 SHARDS',confirmed:true});
+eq(raidNotice({...raid,events:[win]},a),{text:'RAID WON · EMPTY DEN',confirmed:true});
+for (const events of [[], undefined, [{type:win.type,data:{...win.data,status:4}}], [{type:theft.type,data:{...theft.data,amount:'?'}}]]) {
+  eq(raidNotice({...raid,events},a),{text:'RAID UPDATED · CHECK PROWL',confirmed:false});
+}
+eq(raidNotice(raid,null).confirmed,false);
+eq(raidNotice(raid,{...a,index:9}).confirmed,false);
 eq(memoryOf({...raid,events:[{type:theft.type,data:{eventOreTheftDetail:theft.data}}]},a),page);
 eq(memoryOf({...raid,events:[{type:win.type,data:{eventRaidDetail:{...win.data,status:3}}}]},a),{...page,seized:0});
 eq(memoryOf({...raid,events:[theft,theft]},a),{...page,seized:8});

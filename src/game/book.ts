@@ -91,6 +91,15 @@ export function memoryOf(j: Receipt, a: Owner, history: readonly Receipt[] = [])
   return { kind: 'raid', height, seized: result.seized, ...(kin ? { kin } : {}) };
 }
 
+/** The herald and scrapbook agree on what a confirmed trip actually earned.
+ * A queue success with no matching receipt can arrive before the details. */
+export function raidNotice(j:Receipt, owner:Owner|null) {
+  const page=owner && memoryOf(j,owner);
+  if (page?.kind!=='raid') return {text:'RAID UPDATED · CHECK PROWL',confirmed:false};
+  const n=page.seized;
+  return {text:n ? 'SNATCH! +'+n+(n===1?' SHARD':' SHARDS') : 'RAID WON · EMPTY DEN',confirmed:true};
+}
+
 /** Keep every raid and the first known receipt for each milestone. Replaying
  * an old queue or receiving the same settlement in another tab is harmless. */
 export function mergeBook(entries: readonly unknown[]): Memory[] {
