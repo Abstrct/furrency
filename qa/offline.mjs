@@ -282,6 +282,16 @@ try {
     await healthy();
     console.log('Offline Moonberry Cup challenge, free replay and first strike passed.');
   }
+  if (initial.paths.some(path=>/^assets\/rehearsal-.*\.js$/.test(path))) {
+    await p.close();
+    p=await open(390,844);
+    await p.goto(root+'#/rehearsal');
+    await wait(ready);
+    await tap('.rehearsal [data-key="mole"]');
+    await screen('.rehearsal[data-step="dig1"] [data-key="dig"]');
+    await healthy();
+    console.log('Cold offline Dig & Forge rehearsal and first choice passed.');
+  }
   console.log('Cold offline launch passed with a ribbon comic, photo, postcard preview, shared portrait, Lantern Night, all five errands, practice, guide, looks, stickers and five arcade games.');
   await p.goto(root + 'index.html#/book/sample');
   await wait('document.querySelector(".book-page")?.disabled===false');

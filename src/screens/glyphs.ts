@@ -180,6 +180,14 @@ export function glyphs(ctx: Ctx): Screen {
     if (ch.id === 'start' || ch.id === 'prowl') {
       actions.append(h('a',{ class:'fg-link', href:'#/practice' },glyph('prowl',20),'PRACTICE RAID'));
     }
+    if (ch.id === 'dig' || ch.id === 'start') {
+      const tryIt = h('a', { class:ch.id === 'dig' ? 'fg-action' : 'fg-link', href:'#/rehearsal' },
+        glyph('dig',20),'PRACTICE DIG & FORGE');
+      if (ch.id === 'dig') {
+        actions.firstElementChild!.className = 'fg-link';
+        actions.prepend(tryIt);
+      } else actions.append(tryIt);
+    }
   }
   for (const ch of chapters) {
     tabs.append(h('button', { type: 'button', onclick: () => { choose(ch); audio.click(); } }, glyph(ch.icon, 19), ch.name));

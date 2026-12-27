@@ -51,6 +51,7 @@ const ROUTES = [
   { hash: '#/hunt', online: /[\d,]+ DENS/ },
   { hash: '#/den', online: null },
   { hash: '#/practice', online: null, press: '.drill-act', opens: '.drill-undo:not(:disabled)' },
+  { hash: '#/rehearsal', online: null, press: '.rehearsal [data-key="mole"]', opens: '.rehearsal[data-step="dig1"] [data-key="dig"]' },
   { hash: '#/prowl', online: null },
   { hash: '#/glow', online: /#\d+\s+FED\b/ },
   { hash: '#/kin', online: /SUN LION/ },

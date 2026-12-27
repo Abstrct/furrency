@@ -492,3 +492,23 @@
 /* The ticket and the guided first turn carry their own queue feedback. */
 body[data-route=den]:has(.den-landing:not([hidden]),.den-trip-open) .deed:not(.failed) { display: none; }
 body[data-route=den] .sign:not(:has(.sign-b)) { pointer-events: none; }
+
+/* Keep Daily outside the scrolling roster, including on a full island. */
+.den-view .den-pack > .den-daily {
+  flex:none; border:1px solid #ffe879; background:linear-gradient(125deg,#ffed8b,#ffbd38);
+  color:var(--ink); min-height:44px; box-shadow:0 2px #0a0622;
+}
+.den-view .den-pack > .den-daily:hover { background:#ffe678; }
+.den-view .den-daily small { flex:1; text-align:right; font:1000 10px var(--ui); }
+.den-view:not(.den-wide) .den-pack { flex-direction:row; gap:5px; }
+.den-view:not(.den-wide) .den-pack > ul { flex:1; min-width:0; }
+.den-view:not(.den-wide) .den-pack > .den-daily { flex:0 0 59px; min-height:64px; gap:4px; }
+.den-view:not(.den-wide) .den-pack > .den-daily .nm { font-size:15px; }
+.den-view:not(.den-wide) .den-daily :is(small,svg:last-child) { display:none; }
+.den-view.den-side .den-pack { flex-direction:column; }
+.den-view.den-side .den-pack > .den-daily { min-height:52px; flex-basis:52px; }
+.den-reserves span { display:grid; grid-template-columns:auto auto; grid-template-rows:auto auto; align-items:center; justify-items:center; font:900 10px var(--ui); }
+.den-reserves b { grid-column:span 2; }
+.den-day { background:#ffffff09; width:100%; padding:6px 10px; border:var(--line); min-height:44px; align-items:center; border-radius:8px; }
+.den-day:hover { background:#ffffff14; }
+.den-day small { display:flex; gap:3px; align-items:center; }

@@ -115,16 +115,19 @@ env: { CI: true }
 ```
 
 `scripts/smoke.mjs` builds into its own temp directory and serves it the way a static host would.
-The CDP driver in `qa/lib/cdp.mjs` opens 21 routes in headless Chrome. It tests the title, Chief, Sticker Studio, raid practice,
+The CDP driver in `qa/lib/cdp.mjs` opens 22 routes in headless Chrome. It tests the title, Chief, Sticker Studio, raid practice, Dig & Forge rehearsal,
 Nook, Double Take, Moonberry Cup, Lantern Night, Comics, Arcade and its five games, Hunt, Den, Prowl, Glow, Kin and Glyphs at desktop and phone sizes,
 first against the live testnet and again with the testnet unresolvable.
-The full run covers 84 cases. The quick run covers the 21 live desktop cases.
+The full run covers 88 cases. The quick run covers the 22 live desktop cases.
 Canvas checks sample actual painted colors, and the arcade cover sheet must decode.
 
 For deeper checks, run the following commands against a local build or dev server. The title, arrival, pair art,
 comic and storage fixtures use the dev server to load synthetic state. The arrival check replaces the Paw
 and queue in each disposable tab and fails if an order is attempted. Use a production preview on port 5298
-for timings. Set `CUP_SHOTS`, `PAIR_SHOTS`, `GATE_SHOTS` or `ARRIVAL_SHOTS` to an existing directory to save captures.
+for timings. Set `CUP_SHOTS`, `PAIR_SHOTS`, `GATE_SHOTS`, `ARRIVAL_SHOTS`, `SHIFT_SHOTS` or `REHEARSAL_SHOTS` to an existing directory to save captures.
+The Daily check uses the dev server with synthetic Chiefs, trapped orders and a controlled clock.
+The rehearsal runs against a production preview and verifies all nine steps, both choices on the outing,
+the storage boundary, touch rotation and a keyboard run. Both scripts block outside requests.
 The full Cup playtest wins all six duels using real inputs in disposable profiles. It checks a champion PNG,
 replay scrubbing, the response to a challenge and an exact tie. Use `CUP_WIDTH` to isolate 320, 568, 390 or 1440.
 The offline harness creates its own local server and
@@ -133,6 +136,8 @@ exercises interrupted installation, updates and removal. Give it two builds to c
 ```bash
 node qa/gate.mjs http://127.0.0.1:5193/
 node qa/arrival.mjs http://127.0.0.1:5193/
+node qa/shift.mjs http://127.0.0.1:5193/
+node qa/rehearsal.mjs http://127.0.0.1:5298/
 node qa/pair-art.mjs http://127.0.0.1:5193/
 node --import tsx qa/pairs.mjs http://127.0.0.1:5298/
 node --import tsx qa/cup-shelf.mjs http://127.0.0.1:5193/

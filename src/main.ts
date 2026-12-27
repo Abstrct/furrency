@@ -41,6 +41,7 @@ const MAKERS: Record<string, () => Promise<(ctx: Ctx) => Screen>> = {
   den: () => import('./screens/den').then((m) => m.den),
   hunt: () => import('./screens/hunt').then((m) => m.hunt),
   practice: () => import('./screens/practice').then((m) => m.practice),
+  rehearsal: () => import('./screens/rehearsal').then((m) => m.rehearsal),
   prowl: () => import('./screens/prowl').then((m) => m.prowl),
   glow: () => import('./screens/glow').then((m) => m.glow),
   kin: () => import('./screens/kin').then((m) => m.kin),
@@ -103,7 +104,7 @@ async function route() {
   document.body.dataset.route = r.name || 'gate';
   // peeking at another chief's den is part of the hunt
   shell.setRoute(r.name === 'den' && r.param ? 'hunt' : r.name);
-  const ctx: Ctx = { route: r.path, param: r.param, go: (p) => { location.hash = p; }, pact: openPact };
+  const ctx: Ctx = { route: r.path, param: r.param, go: (p) => { location.hash = p; }, pact: openPact, howl: () => shell.toggleHowl(true) };
   current = make(ctx);
   shell.slot.append(current.el);
   current.enter?.();
@@ -134,7 +135,7 @@ txq.onSettled((j) => {
       // one step a day: only the last of a run pays
       const dig = /OreMinerComplete/.test(urls), c = creditOf(j.events), word = dig ? 'DIG' : 'FORGE';
       if (c?.paid) { toast(dig ? 'DIG! +SHARD' : 'FORGE! +ALPHA', 'player', 6000); if (j.playerId) alarms.landed(dig ? 'dig' : 'forge', j.playerId); }
-      else toast(c ? `${word} ${c.step}/${c.required} · DONE TODAY` : `${word} · DONE TODAY`, 'player', 5000);
+      else toast(c ? `${word} ${c.step}/${c.required} · CREDITED` : `${word} · CHECK DAILY`, c ? 'player' : 'warn', 5000);
     }
     else if (/PlanetRaidComplete/.test(urls)) {
       const notice=raidNotice(j,wallet.active);
@@ -144,10 +145,14 @@ txq.onSettled((j) => {
     audio.howl();
     return;
   }
-  if (j.status === 'success' && /StructBuildInitiate/.test(urls)) { toast('CALLING · HOWL ON', 'player', 3000); audio.pop(); return; }
+  if (j.status === 'success' && /StructBuildInitiate/.test(urls)) {
+    const hint = !pow.settings.enabled ? 'HOWL PAUSED' : !pow.settings.autoSubmit ? 'AUTO CLAIM OFF' : 'KEEP TAB OPEN';
+    toast('CALLING · ' + hint, 'player', 3000); audio.pop(); return;
+  }
   if (j.status === 'success' && document.body.dataset.route === 'prowl' && /StructAttack$/.test(urls)) return;
   if (j.status === 'success') { toast(`${j.label.split(' · ')[0]} · DONE`, 'player', 2200); audio.click(); return; }
   if (j.status === 'failed' && takeClaim(j.id)) return;
+  if (j.unknown) { toast('MOVE UNCONFIRMED · STILL CHECKING', 'warn', 7000); return; }
   if (j.status === 'failed' && j.source === 'pow' && /PlanetRaidComplete$/.test(urls)) return;
   if (j.status === 'failed') { toast(j.error || 'NOPE', 'enemy', 7000, canRetry(j) ? { label: 'AGAIN', run: () => { if (canRetry(j)) txq.retry(j.id); } } : undefined); audio.thud(); }
 });

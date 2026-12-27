@@ -1,7 +1,7 @@
 /* The frame around every screen: the top bar of meters (alpha, shard, glow, pulse, howl), the live
  * heartbeat, the paw button, the rail of places, the deeds feed (every signed action, as it lands)
  * and the Howl drawer (the proof-of-work engine at work). */
-import { h, clear, stable } from '../core/dom';
+import { h, clear, stable, confirmBox } from '../core/dom';
 import { glyph, type GlyphName } from './glyphs';
 import { empire } from '../game/empire';
 import { live } from '../chain/live';
@@ -141,6 +141,11 @@ export function mountShell(app: HTMLElement, pact: () => void): Shell {
     const show = [...act, ...[...recent.values()].map((r) => r.job).filter((j) => !act.includes(j))].slice(-5);
     // patched in place: a deed already showing never slides in again
     stable(deeds, (deeds) => { for (const j of show) {
+      if (j.unknown) {
+        deeds.append(h('div',{class:'deed waiting',title:'Checking the result. Don’t send this move again.'},
+          glyph('wait',18,'var(--yellow)'),h('span',{class:'lbl'},worldLabel(j.label)),h('small',{class:'tag'},'CHECKING')));
+        continue;
+      }
       const st = j.status === 'success' ? glyph('done', 18, '#7CFF6B') : j.status === 'failed' ? glyph('warn', 18, '#FF2E88') : j.status === 'pending' || j.status === 'signing' ? glyph('howl', 18, '#22E4FF') : glyph('wait', 18, '#FFE53B');
       deeds.append(h('div', { class: `deed ${j.status === 'signing' ? 'pending' : j.status}`, title: j.error || j.waitReason ? tag(j.error || j.waitReason) : worldLabel(j.label) },
         h('span', { class: 'st' }, st), h('span', { class: 'lbl' }, worldLabel(j.label)), j.status === 'failed' ? h('span', { class: 'refusal', style: { fontSize: '15px', padding: '0 6px' } }, tag(j.error)) : j.status === 'waiting' && j.waitReason ? h('small', { class: 'tag', style: { color: '#FFE53B' } }, tag(j.waitReason)) : null));
@@ -150,7 +155,22 @@ export function mountShell(app: HTMLElement, pact: () => void): Shell {
 
   /* ── the Howl drawer ── */
   let howlOpen = false;
-  function toggleHowl(open?: boolean) { howlOpen = open ?? !howlOpen; howl.hidden = !howlOpen; if (howlOpen) paintHowl(); }
+  let howlOrigin: HTMLElement | null = null;
+  function toggleHowl(open?: boolean) {
+    const next = open ?? !howlOpen;
+    if (next === howlOpen) return;
+    howlOpen = next;
+    howl.hidden = !next;
+    if (next) {
+      howlOrigin = document.activeElement as HTMLElement | null;
+      paintHowl();
+      howl.scrollTop = 0;
+      howl.querySelector<HTMLElement>('.x')?.focus({preventScroll:true});
+    } else {
+      if (howlOrigin?.isConnected) howlOrigin.focus({preventScroll:true});
+      howlOrigin = null;
+    }
+  }
   // A single Escape belongs to the uppermost drawer. Letting it reach the
   // game as well would immediately leave a paused run or a selected rival.
   window.addEventListener('keydown', e => {
@@ -177,7 +197,14 @@ export function mountShell(app: HTMLElement, pact: () => void): Shell {
         h('button', { type: 'button', class: 'cbtn small ' + (s.enabled ? 'violet' : 'paper'), onclick: () => { pow.save({ enabled: !s.enabled }); paintHowl(); } }, glyph(s.enabled ? 'howl' : 'nap', 18, '#0A0612'), s.enabled ? 'ON' : 'OFF'),
         h('button', { type: 'button', class: 'cbtn small', 'aria-label': 'Fewer paws', onclick: () => { pow.save({ threads: Math.max(1, s.threads - 1) }); paintHowl(); } }, '−'),
         h('button', { type: 'button', class: 'cbtn small', 'aria-label': 'More paws', onclick: () => { pow.save({ threads: Math.min(16, s.threads + 1) }); paintHowl(); } }, '+')),
-      tasks.length ? '' : h('p', null, s.enabled ? 'All quiet. Your device howls when you call kin, dig, forge or snatch.' : 'Howling is off. Turn it on to finish calls, digs, forges and snatches.'),
+      s.autoSubmit ? h('p', null, 'Auto claim is on. Keep the working tab open until your move is sent.') :
+        h('div', null, h('p', null, 'Auto claim is off. Finished Howls wait here until you turn it on.'),
+          h('button', { type: 'button', class: 'cbtn small yellow', onclick: async () => {
+            if (await confirmBox('TURN ON AUTO CLAIM?', ['Sends all ready Howls on this device.', 'Future Howls will send automatically.'], 'ENABLE', 'player', { safeFirst: true })) {
+              pow.save({ autoSubmit: true }); paintHowl();
+            }
+          } }, 'REVIEW AUTO CLAIM')),
+      tasks.length ? '' : h('p', null, s.enabled ? 'All quiet. Your device howls when you call Kin, dig, forge or snatch.' : 'Howling is off. Turn it on to finish calls, digs, forges and snatches.'),
       ...tasks.map(taskRow));
   }
   function taskRow(t: PowTask) {
@@ -209,6 +236,7 @@ export function mountShell(app: HTMLElement, pact: () => void): Shell {
     setRoute(name: string) {
       setMore(false);
       if (['visit','book','chief','pairs','lantern','cup'].includes(name)) name = 'nook';
+      if (name === 'rehearsal') name = 'den';
       toggleHowl(false);
       sound.refresh();
       for (const [k, a] of links) { a.classList.toggle('on', k === name); if (k === name) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }

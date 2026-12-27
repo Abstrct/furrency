@@ -6,6 +6,8 @@ export interface Ctx {
   go(path: string): void;
   /** Open the Pact (paw, words, clan, den); 'words' opens on the paw words. */
   pact(start?: 'words'): void;
+  /** Inspect device work without changing the Chief's preferences. */
+  howl(): void;
 }
 
 export interface Screen {
