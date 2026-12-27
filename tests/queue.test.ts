@@ -8,7 +8,7 @@ import { Writer } from '../src/wallet/proto';
 import { ok, done } from './check';
 
 const SIGNER = 'structs1signer';
-let chain: { height: number; sequence: number | null; down?: boolean; tx?: Record<string, { code: number; height: number } | null> };
+let chain: { height: number; sequence: number | null; down?: boolean; tx?: Record<string, { code: number; height: number; events?: unknown[] } | null> };
 
 globalThis.fetch = (async (input: string | URL | Request) => {
   const url = new URL(String(input));
@@ -17,7 +17,7 @@ globalThis.fetch = (async (input: string | URL | Request) => {
   const hit = /\/cosmos\/tx\/v1beta1\/txs\/(\w+)$/.exec(url.pathname);
   if (hit) {
     const t = chain.tx?.[hit[1]];
-    return t ? json({ tx_response: { txhash: hit[1], height: String(t.height), code: t.code, raw_log: t.code ? 'failed to execute message; message index: 0: insufficient funds' : '', gas_used: '1', events: [] } })
+    return t ? json({ tx_response: { txhash: hit[1], height: String(t.height), code: t.code, raw_log: t.code ? 'failed to execute message; message index: 0: insufficient funds' : '', gas_used: '1', events: t.events || [] } })
       : new Response(JSON.stringify({ code: 5, message: `tx not found: ${hit[1]}` }), { status: 404 });
   }
   if (url.pathname.endsWith('/status')) return json({ result: { sync_info: { latest_block_height: String(chain.height + 1) } } });
@@ -106,6 +106,22 @@ ok(j.unknown?.every === 600, 'the gap stops at 600 blocks');
 chain.tx = { U1: { code: 0, height: 1001 } };
 j.unknown = { next: 0, every: 10 }; await q.recheckUnknown();
 ok(j.status === 'success' && !j.unknown && j.height === 1001, 'found later: it settles as having landed');
+
+for (const [msg, paid, code] of [['OreMinerComplete', false, 0], ['OreRefineryComplete', true, 0],
+  ['OreMinerComplete', true, 1], ['Activate', false, 0]] as const) {
+  const data = { action: 'credited', creditedStep: paid ? 3 : 2, payout: paid, production: { required: 3 }, window: { deadline: '1798329600' } };
+  chain.tx = { U3: { height: 1002, code, events: [
+    { type: 'message', attributes: [] },
+    { type: 'structs.structs.EventProduction', attributes: [{ key: 'msg_index', value: '0' }, { key: 'production', value: JSON.stringify(data) }] },
+  ] } };
+  const late = job({ hash: 'U3', status: 'failed', unknown: { next: 2000, every: 600 },
+    msgs: [{ typeUrl: '/structs.structs.MsgStruct' + msg, value: { creator: SIGNER, structId: '5-1' } }] });
+  q.jobs = [late];
+  await q.recheckUnknown();
+  const events = code || msg === 'Activate' ? undefined : [{ type: 'EventProduction', data }];
+  ok(late.status === (code ? 'failed' : 'success') && !late.unknown && late.height === 1002 &&
+    late.attempts === 1 && JSON.stringify(late.events) === JSON.stringify(events), 'late ' + msg + ' code ' + code + ' keeps only successful work receipts');
+}
 
 const k = job({ hash: 'U2', status: 'failed', unknown: { next: 1e9, every: 600 }, updatedAt: 0 });
 const doneJobs = Array.from({ length: 250 }, (_, i) => job({ id: 'd' + i, status: 'success' }));

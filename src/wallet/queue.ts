@@ -83,6 +83,16 @@ export interface EnqueueOpts {
 type Fn = (jobs: TxJob[]) => void;
 type DoneFn = (job: TxJob) => void;
 
+function readEvents(r: TxResult) {
+  if (!Array.isArray(r.events)) return [];
+  return r.events.filter((e) => typeof e?.type === 'string' && e.type.startsWith('structs.structs.')).map((e) => {
+    const a = Array.isArray(e.attributes) ? e.attributes.find((x) => x && x.key !== 'msg_index') : undefined;
+    let data: unknown = a?.value;
+    try { data = JSON.parse(String(a?.value)); } catch { /* raw */ }
+    return { type: e.type.slice('structs.structs.'.length), data };
+  });
+}
+
 const KEY = 'furrency.rites.v1';
 const KEEP_DONE = 200;
 
@@ -377,14 +387,8 @@ class TxQueue {
         let r: TxResult | null = null;
         try { r = await getTx(j.hash!); } catch { continue; }
         if (!r) { await this.lost(j); continue; }
-        const events = r.events.filter((e) => e.type.startsWith('structs.structs.')).map((e) => {
-          const a = e.attributes.find((x) => x.key !== 'msg_index');
-          let data: unknown = a?.value;
-          try { data = JSON.parse(String(a?.value)); } catch { /* raw */ }
-          return { type: e.type.slice('structs.structs.'.length), data };
-        });
         if (r.code === 0) {
-          this.set(j, { status: 'success', height: r.height, gasUsed: r.gasUsed, events });
+          this.set(j, { status: 'success', height: r.height, gasUsed: r.gasUsed, events: readEvents(r) });
           safeEach(this.doneL, (f) => f(j));
         } else {
           this.set(j, { height: r.height, gasUsed: r.gasUsed });
@@ -439,7 +443,11 @@ class TxQueue {
       if (r === undefined) continue;
       if (!r) { const every = Math.min(600, j.unknown!.every * 2); this.set(j, { unknown: { next: h + every, every } }); continue; }
       const ok = r.code === 0;
-      this.set(j, { unknown: undefined, status: ok ? 'success' : 'failed', height: r.height, gasUsed: r.gasUsed, ...(ok ? { error: undefined, code: undefined } : { error: humanError(r.code, '', r.log), code: r.code }) });
+      // A late dig or forge needs the original day's receipt to distinguish a step from a payout.
+      const production = ok && j.msgs.length === 1 && /^MsgStructOre(Miner|Refinery)Complete$/.test(msgName(j.msgs[0]?.typeUrl || ''));
+      this.set(j, { unknown: undefined, status: ok ? 'success' : 'failed', height: r.height, gasUsed: r.gasUsed,
+        ...(production ? { events: readEvents(r) } : {}),
+        ...(ok ? { error: undefined, code: undefined } : { error: humanError(r.code, '', r.log), code: r.code }) });
       safeEach(this.doneL, (f) => f(j));
     }
   }

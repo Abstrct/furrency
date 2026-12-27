@@ -82,7 +82,7 @@ export interface RawProduction {
 export interface TimedView { height: number; objectId: string; planetId: string; status: string; challenge: string; start: number; range: number; firstLegal: number }
 /** A mole's or a badger's day. */
 export interface RigView {
-  height: number; structId: string; planetId: string; kind: 'mine' | 'refine';
+  height: number; playerId?: string; structId: string; planetId: string; kind: 'mine' | 'refine';
   /** Steps a payout takes, and those credited so far in the run. */
   required: number; progress: number; nextStep: number;
   solvedToday: boolean; online: boolean; attempt: string;
@@ -108,24 +108,49 @@ export function rigView(window: RawWindow, p: RawProduction): RigView {
   const challenge = p.job?.challenge ? b64Hex(p.job.challenge) : '';
   const live = !!p.job && p.online && !p.solvedToday && window.version === PROOF_VERSION && p.job.version === PROOF_VERSION && CHALLENGE.test(challenge) && p.submissionBlocker !== 'invalid_challenge';
   return {
-    height: Number(window.height), structId: p.structId, planetId: p.planetId, kind: p.kind === 1 ? 'mine' : 'refine',
+    height: Number(window.height), playerId: p.playerId, structId: p.structId, planetId: p.planetId, kind: p.kind === 1 ? 'mine' : 'refine',
     required: p.required, progress: p.progress, nextStep: p.nextStep, solvedToday: p.solvedToday, online: p.online, attempt: p.attempt,
     activation: p.activationBlocker, submission: p.submissionBlocker, deadline: Number(window.deadline),
     job: live ? { challenge, step: p.job!.step, start: Number(p.job!.startHeight), firstLegal: Number(p.firstLegalHeight), limit: BigInt(window.limit) } : null,
   };
 }
 
-/** What a landed dig or forge earned, from its tx's events: the step credited, of how many, and whether
- * it paid. Null when no event says so (they are best effort): the rig's own reading then tells. */
-export function creditOf(events: { type: string; data: unknown }[] | undefined): { step: number; required: number; paid: boolean } | null {
-  for (const e of events || []) {
-    if (e.type !== 'EventProduction') continue;
-    const d = e.data as { production?: unknown } | null;
-    // the event's one field arrives unwrapped; accept both
-    const r = (d && typeof d === 'object' && 'action' in d ? d : d?.production) as { action?: string; creditedStep?: number; payout?: boolean; production?: { required?: number } } | undefined;
-    if (r?.action === 'credited' && r.creditedStep) return { step: r.creditedStep, required: r.production?.required ?? r.creditedStep, paid: !!r.payout };
+type ProductionEvents = readonly { type: string; data: unknown }[] | undefined;
+type Credit = { step: number; required: number; paid: boolean };
+type CreditTarget = Pick<RigView, 'structId' | 'planetId' | 'playerId' | 'kind'>;
+const row = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+const positive = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v > 0;
+
+/** Count only explicit production credits. Older receipts lack the window used by
+ * the daily report, but can still tell a complete story in the book. */
+export function productionCredit(events: ProductionEvents, target?: CreditTarget): { credit: Credit; window: unknown } | null {
+  if (!Array.isArray(events)) return null;
+  let found = null;
+  for (const e of events) {
+    if (e?.type !== 'EventProduction' || !row(e.data)) continue;
+    // The queue usually unwraps the event's single field. Accept the envelope too.
+    const r = 'action' in e.data ? e.data : e.data.production;
+    if (!row(r) || r.action !== 'credited') continue;
+    if (found || !row(r.production)) return null;
+    const p = r.production, step = r.creditedStep, required = p.required;
+    if (!positive(step) || !positive(required) || step > required ||
+        (r.payout !== undefined && typeof r.payout !== 'boolean') || (r.payout && step !== required)) return null;
+    if (target) {
+      for (const source of [p, r]) {
+        if ((source.structId !== undefined && source.structId !== target.structId) ||
+            (source.playerId !== undefined && source.playerId !== target.playerId) ||
+            (source.planetId !== undefined && source.planetId !== target.planetId) ||
+            (source.kind !== undefined && source.kind !== (target.kind === 'mine' ? 1 : 2))) return null;
+      }
+    }
+    found = { credit: { step, required, paid: r.payout === true }, window: r.window };
   }
-  return null;
+  return found;
+}
+
+/** What a landed dig or forge earned, when the event was available. */
+export function creditOf(events: ProductionEvents): Credit | null {
+  return productionCredit(events)?.credit ?? null;
 }
 
 /** Steps to show for a rig: a run that paid out today reads full until the day turns, though the

@@ -205,6 +205,13 @@ class PowEngine {
   private book = new Map<string, Reading>();
   /** A mole's or badger's day as the chain tells it, or null while unread. */
   rig(structId: string): RigView | null { return (this.book.get(`rig:${structId}`)?.view as RigView | null | undefined) ?? null; }
+  /** A cached reading can be useful to the scheduler while it retries.
+   * Never turn a failed or overdue reading into a Wake prompt. */
+  currentRig(structId: string): RigView | null {
+    const reading = this.book.get(`rig:${structId}`);
+    if (reading && (reading.stale || reading.tries > 0 || live.height - reading.readAt > FRESH.rig)) return null;
+    return this.rig(structId);
+  }
 
   /** The reading of a job, asked for again when `stamp` (what we know of it from elsewhere) changes,
    * when it has stood long enough, and after a refusal. A failed read leaves the last one standing. */
