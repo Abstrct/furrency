@@ -191,6 +191,34 @@ body:has(#signs .sign) .prowl-view:has(.raid-finish) .warbar {
 .raid-journal li { background:#28224d; border-radius:10px; overflow:hidden; }
 .raid-journal li + li { margin-top:8px; }
 .raid-quiet { padding:12px; }
+.raid-salute { color:#85ffe7; overflow-wrap:anywhere; }
+.raid-journal .raid-lineup {
+  display:grid; gap:5px; padding:8px; border:1px solid #7d75ba;
+  background:var(--dots-ink) 0 0/8px 8px,linear-gradient(150deg,#503168,#271743);
+}
+.raid-lineup h3 { color:var(--yellow); }
+.raid-member {
+  display:grid; grid-template-columns:50px minmax(0,1fr) 22px; align-items:center; gap:7px;
+  padding:2px 6px 2px 2px; border-radius:8px; color:var(--yellow);
+  background:linear-gradient(110deg,#71509c 38px,#1c1741 39px);
+}
+.raid-member.guard { color:#85ffe7; background:linear-gradient(110deg,#128095 38px,#102244 39px); }
+.raid-member canvas { width:50px!important; height:50px!important; }
+.raid-member bdi { display:block; font:20px/1 var(--title); overflow-wrap:anywhere; }
+.raid-member small { display:block; color:var(--paper); margin-top:4px; }
+@media (min-width:560px) and (min-height:560px) {
+  .raid-journal .raid-lineup { grid-template-columns:repeat(auto-fit,minmax(147px,1fr)); gap:6px; }
+  .raid-journal .raid-lineup:not(:has(:nth-child(4))) { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .raid-journal .raid-lineup .raid-member:only-of-type { grid-column:1/-1; }
+  .raid-lineup h3 { grid-column:1/-1; }
+  .raid-member {
+    position:relative; display:flex; flex-direction:column; gap:2px; padding:4px 5px 8px;
+    text-align:center; background:linear-gradient(175deg,#71509c 37px,#1c1741 38px);
+  }
+  .raid-member.guard { background:linear-gradient(175deg,#128095 37px,#102244 38px); }
+  .raid-member > svg { position:absolute; top:8px; right:8px; }
+  .raid-member small { text-wrap:balance; }
+}
 .raid-journal small { color:#d0cfed; font-size:12px; }
 .raid-blow { display:grid; grid-template-columns:38% 1fr; align-items:center; }
 .raid-duel {

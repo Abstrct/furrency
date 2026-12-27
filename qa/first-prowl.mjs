@@ -10,6 +10,7 @@ async function trial({me,rival,paw,job,load,typeOf,txq,empire}) {
   const {live}=await load('chain/live'), {wallet}=await load('wallet/wallet');
   const {leader}=await load('core/leader'), {pow}=await load('pow/pow');
   const {roster}=await load('net/roster');
+  const {renameKin}=await load('game/kin-bonds');
   const intercept=(api,key)=>{
     const callbacks=new Set();
     if(key==='onSettled')window.settlements=callbacks;
@@ -65,7 +66,10 @@ async function trial({me,rival,paw,job,load,typeOf,txq,empire}) {
     ]});
     me.ore+=4;rival.ore=0;report(false,false,202);
   };
-  const beat=()=>{live.height=me.readHeight+1;tick({height:live.height});};
+  const beat=()=>{live.lastBlockAt=Date.now();tick({height:++live.height});};
+  window.replay=()=>tick({height:live.height});
+  window.linkState=state=>{live.state=state;empire.emit();};
+  window.live=live;
   const person={id:rival.playerId,name:rival.name,planetId:rival.planetId,guildId:'0-12'};
   const start=()=>{
     show('chief');show('den');empire.players.set(other.playerId,other);
@@ -116,6 +120,25 @@ async function trial({me,rival,paw,job,load,typeOf,txq,empire}) {
     update('success',{height:311,events},true);
     rival.structs.get('5-22').defenders=[];
     live.height=316;report(true,true,316);
+  };
+  window.openDuel=()=>{
+    const height=Math.max(live.height,411);
+    window.duel();
+    renameKin(me.playerId,'5-11','Marmalade');
+    renameKin(me.playerId,'5-37','Shortcake');
+    renameKin(rival.playerId,'5-22','PrivateRival');
+    rival.structs.delete('5-47');
+    rival.structs.get('5-22').defenders=[];
+    Object.assign(live,{height,lastBlockAt:Date.now()});
+    report(true,true,height);
+  };
+  window.guardUpdate=()=>notify({hash:'cover',height:live.height,events:[
+    {type:'EventStructDefender',data:{protectedStructId:'5-22',defendingStructId:'5-78'}},
+  ]});
+  window.cover=(id='5-78')=>{
+    rival.structs.set(id,{...kin(id,8),health:1});
+    rival.structs.get('5-22').defenders=[id];
+    report(true,true,live.height);
   };
   Object.assign(window,{me,rival,leader,pow,txq,empire,out,start,swap,report,win,update,beat,counterRaid});
 }
@@ -289,7 +312,7 @@ try {
       await check('Unconfirmed');await shot('uncertain');
       assert(!await p.eval('!!'+q(send)));await noMore(1);
       await p.eval('update("success",{height:180},true)');await check('Updating');
-      await p.eval('report(false,true,181);pow.settings.enabled=false;empire.emit()');
+      await p.eval('Object.assign(live,{height:181,lastBlockAt:Date.now(),state:"live"});report(false,true,181);pow.settings.enabled=false;empire.emit()');
       await check('Howl paused');await shot('paused');
       await p.eval('pow.settings.enabled=true;pow.settings.autoSubmit=false;empire.emit()');await check('Auto claim off');
       await p.eval('pow.settings.autoSubmit=true;leader.isLeader=false;empire.emit()');await check('Another tab');
@@ -327,6 +350,7 @@ try {
       await confirm(auto,'auto');await tap(yes);
       await check('Auto fight on');await check('Howl handles claims separately');await shot('auto');
       await tap(auto+'[aria-pressed="true"]');await p.eval('beat()');await noMore(1);
+      await check('you’re in control');
       await confirm(auto,'auto');await tap(yes);
       await p.eval('const id=rival.fleetId;rival.fleetId="9-66";beat();rival.fleetId=id;empire.emit()');
       await noMore(1);await ready(auto+'[aria-pressed="false"]');
@@ -335,6 +359,7 @@ try {
       await p.eval('update("failed",{error:"raw refusal"},true)');await check('Guard failed');
       await confirm(auto,'auto');await tap(yes);await p.eval('beat();beat()');await noMore(3);
       await tap('.raid-status .raid-auto');
+      await check('current order stays in line');
       assert.equal(await p.eval('out.at(-1).status'),'queued');
       await p.eval('update("success",{height:182},true);report(true,true,183);beat()');
       await noMore(3);
@@ -420,9 +445,61 @@ try {
       await check('Leap Star');
       await confirm(auto,'auto');await tap(yes);await p.eval('beat()');await noMore(8);
       await check('LEAP TO STAR');await shot('leap');
+      // No reconnect replay. A dropped link invalidates a pending
+      // question too, even if the player's old answer button survives.
+      if(shots)await wait('!document.querySelector(".deed.failed")');
+      await p.eval('openDuel()');
+      await confirm(auto,'auto');await tap(yes);
+      await p.eval('linkState("down");linkState("live");beat()');
+      await noMore(8);await check('Auto stopped');await check('Link lost');await shot('link');
+      await confirm(auto,'auto');await tap(yes);
+      await p.eval('beat()');await noMore(8);await check('Checking both packs');
+      await tap(auto);
+      await p.eval('report(true,true,live.height)');
+      await confirm(auto,'auto');
+      await p.eval('const old=document.querySelector(".rp-confirm");linkState("down");old.click();linkState("live");beat()');
+      await noMore(8);await ready(auto+'[aria-pressed="false"]');
+
+      // A stale read can put the old Boar back on the board. Later the
+      // real guard changes mid-charge, so Auto must re-plan on fresh data.
+      await p.eval('cover("5-47")');
+      await confirm(auto,'auto');await tap(yes);
+      await p.eval('beat()');await check('Checking both packs');await noMore(8);
+      await p.eval('for(let i=0;i<8;i++)beat()');
+      await check('AUTO STOPPED · CHECK REPORT');await noMore(8);
+      // A lingering assignment to a confirmed, absent KO is harmless.
+      await p.eval('openDuel();rival.structs.get("5-22").defenders=["5-47"];charge(0)');
+      await confirm(auto,'auto');await tap(yes);
+      await p.eval('beat()');await noMore(8);
+      await check('1/3 Pulse');await check('2 more beats');
+      assert.match(await p.eval(q('.raid-fighting .raid-order-pair')+'.innerText'),/Shortcake\s*Sun Lion/i);
+      await check('Up to 2 back · No fall expected');await shot('auto-low');
+      await p.eval('guardUpdate();beat();beat()');await noMore(8);await check('Checking both packs');
+      await shot('auto-wait');
+      await p.eval('rival.structs.get("5-22").defenders=["5-78"];report(true,true,live.height);beat()');
+      await check('Checking both packs');await noMore(8);
+      await p.eval('cover();replay()');await noMore(8);
+      await check('4 Pulse · Hit costs 3');await check('No counter expected');await shot('auto-ready');
+      await p.eval('beat()');await noMore(9);
+      assert.deepEqual(await target(),['5-78'],'Auto ignored the new guard');
+      await p.eval('linkState("down");linkState("live");beat()');
+      await check('Auto stopped');await check('Link lost');await noMore(9);
+      assert.equal(await p.eval('out.at(-1).status'),'queued','Disconnect withdrew an accepted order');
+      await p.eval('update("cancelled",{},true)');
+
+      // Even a guard is a real order. Don't sign up for one when no
+      // possible follow-up can survive the counter or Pulse is short.
+      await p.eval('openDuel();Object.assign(me.structs.get("5-11"),{health:2,defenders:[]});Object.assign(me.structs.get("5-37"),{health:1,protectedStructIndex:0});empire.emit()');
+      await confirm(auto,'auto');await tap(yes);
+      await p.eval('beat()');await noMore(9);await check('Check counters');
+      await p.eval('me.structs.get("5-11").health=6;report(true,true,live.height);charge(0)');
+      await confirm(auto,'auto');await tap(yes);
+      await check('0/1 Pulse');await noMore(9);
+      await p.eval('beat()');await noMore(10);
+      assert(await p.eval('out.at(-1).msgs[0].typeUrl.endsWith("MsgStructDefenseSet")'));
       assert(!p.requests.some(r=>r.method==='POST'));
       assert.deepEqual(p.exceptions,[]);
-      console.log(width+'×'+height,mobile?'touch':'keyboard',width===390?'4× CPU':'1× CPU','Hunt '+huntMs+'ms, update '+ms+'ms, idle '+idle.join('/')+' canvas/read, 8 intercepted orders, solo king, Pulse, claims and guard → king only OK');
+      console.log(width+'×'+height,mobile?'touch':'keyboard',width===390?'4× CPU':'1× CPU','Hunt '+huntMs+'ms, update '+ms+'ms, idle '+idle.join('/')+' canvas/read, 10 intercepted orders, solo king, Pulse, claims, guard → king, stale Auto and reconnect OK');
     } catch(e) {
       await shot('error').catch(()=>{});
       console.error(width,e,await p.eval('location.hash+" "+document.body.innerText.slice(-600)').catch(()=>''),p.exceptions.slice(0,1));

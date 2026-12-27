@@ -8,9 +8,10 @@ import { normalizeChief, readChief } from '../game/chief';
 import { defense, theft } from '../game/encounters';
 import { kinName } from '../game/kin-bonds';
 import type { PlayerState } from '../game/empire';
+import { atDen } from '../game/raid-brief';
 import { packPosition, raidEnding, raidHistory, type RaidEnding } from '../game/raid-result';
 import type { scoutPath } from '../game/scout-path';
-import { readBlow, tellBlow, wardKeeper, type Blow } from '../game/war';
+import { alive, guardsOf, readBlow, tellBlow, wardKeeper, type Blow } from '../game/war';
 import { BEASTS, KING_TYPE, beastName } from '../lore';
 import { playerName } from '../realm';
 import { glyph, type GlyphName } from '../ui/glyphs';
@@ -24,6 +25,46 @@ export const privatePack = (player:string) => wallet.unlocked && wallet.active?.
 
 type DefenseResult = {kind:DefenseArt; height:number; shards:number};
 export type ProwlResult = RaidEnding | DefenseResult;
+
+export type GuardMark = {
+  player:string; fleet:string; rival:string; planet:string;
+  id:string; type:number; height:number; fell:boolean; blocked:boolean;
+};
+
+/** A fresh away reading can show who stood guard even when no one hit
+ * the king. Only record the first observation for each actual guard. */
+export function recordWatch(blocks:GuardMark[],p:PlayerState,f:PlayerState) {
+  const king= p.fleet?.commandStruct && p.structs.get(p.fleet.commandStruct);
+  const age=Date.now()-p.readAt;
+  if(!king || !privatePack(p.playerId) || !alive(king) || king.typeId!==KING_TYPE || !atDen(p,f) ||
+     !Number.isSafeInteger(p.readHeight) || !(p.readHeight>0) || !(age>=0 && age<60_000) ||
+     Number(p.target?.planetAttributes?.blockStartRaid)>p.readHeight)return;
+  for(const guard of guardsOf(king,p)) {
+    if (guard.type?.category!=='fleet' || guard.locationId!==p.fleetId || !(guard.health>0) ||
+        !BEASTS[guard.typeId] || blocks.some(m=>m.id===guard.id))continue;
+    if(blocks.length<64)blocks.push({player:p.playerId,fleet:p.fleetId,rival:f.playerId,planet:f.planetId,
+      id:guard.id,type:guard.typeId,height:p.readHeight,fell:false,blocked:false});
+  }
+}
+
+/** A guard assignment isn't an interception. Keep only a witnessed block
+ * of an enemy shot at this king, for the lifetime of this raid view. */
+export function recordBlock(blocks:GuardMark[], blow:Blow, height:number, p:PlayerState, f:PlayerState, floor:number) {
+  const king=p.fleet?.commandStruct;
+  if (!king || !privatePack(p.playerId) || !atDen(p,f) || !Number.isSafeInteger(height) || !(height>floor) ||
+    Number(p.target?.planetAttributes?.blockStartRaid)>height || blow.attackerOwner!==f.playerId) return;
+  for(const s of blow.shots) {
+    if(s.targetOwner!==p.playerId || s.targetId!==king || s.targetType!==KING_TYPE || s.evaded ||
+      !s.blockerId || s.blockerId===king) continue;
+    const guard=p.structs.get(s.blockerId);
+    if(!guard || guard.id!==s.blockerId || !guard.type?.canDefend || guard.type.category!=='fleet' ||
+      guard.typeId!==s.blockerType || guard.locationId!==p.fleetId || !BEASTS[guard.typeId])continue;
+    if (blocks.some(m=>m.blocked && m.height===height && m.id===guard.id)) continue;
+    blocks.push({player:p.playerId,fleet:p.fleetId,rival:f.playerId,planet:f.planetId,
+      id:guard.id,type:guard.typeId,height,fell:s.blockerFelled,blocked:true});
+    if (blocks.length>64) blocks.shift();
+  }
+}
 
 /** Called only for a visit witnessed on this screen. A vanishing fleet
  * alone says nothing about what happened. Match the transaction from the
@@ -85,6 +126,67 @@ function confirmedBlows(p: PlayerState, f: PlayerState, end: RaidEnding) {
     } catch { /* A damaged historical shot mustn't hide the remaining report. */ }
   }
   return blows;
+}
+
+// A confirmed assignment, a witnessed interception and a safe return
+// are three different facts. In particular, a guard on today's home
+// roster isn't proof that it stood watch during a past raid.
+function guardReport(marks:readonly GuardMark[],p:PlayerState,f:PlayerState,end:RaidEnding,home:boolean) {
+  const rows=new Map<string,{id:string;type:number;blocked:boolean;fell:boolean;back:boolean}>();
+  if(!marks.length || !privatePack(p.playerId))return rows;
+  // A second trip to the same rival may have the same four public IDs.
+  // A later confirmed departure fences out evidence from an earlier trip.
+  let departure=0;
+  for (const j of txq.jobs) {
+    if(j.playerId!==p.playerId || j.account!==p.account || j.signer!==p.address ||
+      j.status!=='success' || j.unknown || !j.height || j.height>=end.height || j.msgs?.length!==1)continue;
+    const msg=j.msgs[0];
+    if(msg?.typeUrl?.endsWith('MsgFleetMove') && msg.value?.fleetId===p.fleetId && msg.value.creator===j.signer)
+      departure=Math.max(departure,j.height);
+  }
+  for(const m of marks) {
+    if(m.player!==p.playerId || m.fleet!==p.fleetId || m.rival!==f.playerId || m.planet!==f.planetId ||
+      m.height>end.height || !(m.height>0) || m.height<departure)continue;
+    const s=p.structs.get(m.id);
+    const old=rows.get(m.id);
+    const fell=m.fell || !!old?.fell;
+    const back=home && !fell && !!s && s.id===m.id && s.typeId===m.type && s.locationId===p.fleetId &&
+      alive(s) && s.health>0 && p.readHeight>=end.height;
+    rows.set(m.id,{id:m.id,type:m.type,blocked:m.blocked || !!old?.blocked,fell,back});
+  }
+  return rows;
+}
+type Guards=ReturnType<typeof guardReport>;
+
+function packRoll(blows:ReturnType<typeof confirmedBlows>,guards:Guards,player?:string,star?:Star) {
+  const crew=new Map<string,{id:string;type:number;pounces:number;damage:number}>();
+  for(const {blow} of blows) {
+    const id=blow.attackerId,type=blow.attackerType;
+    if(!BEASTS[type])continue;
+    const member=crew.get(id) || {id,type,pounces:0,damage:0};
+    member.pounces++;
+    for(const s of blow.shots)if(!s.evaded && Number.isSafeInteger(s.damage) && s.damage>0)member.damage+=s.damage;
+    crew.set(id,member);
+  }
+  for(const {id,type} of guards.values()) if(!crew.has(id))crew.set(id,{id,type,pounces:0,damage:0});
+  if(crew.size<2 && !guards.size)return;
+  const cast=h('li',{class:'raid-lineup'},h('h3',null,'PACK HONORS'));
+  for(const {id,type,pounces,damage} of crew.values()) {
+    const guard=guards.get(id), lead=id===star?.id;
+    const name=player ? kinName(player,id,type) : beastName(type);
+    const copy=[
+      guard && (guard.blocked?'Blocked for your king':'Guarded your king'),
+      guard?.back && 'Made it home',
+      guard?.fell && 'Fell on guard',
+      pounces && pounces+(pounces===1?' pounce':' pounces'),
+      damage && damage+' damage',
+    ].filter(Boolean);
+    cast.append(h('div',{class:'raid-member'+(guard?' guard':'')},
+      kinIcon(type,62,{still:true,crown:type===KING_TYPE}),
+      h('div',null,h('bdi',null,name),h('small',null,copy.join(' · '))),
+      glyph(guard?'guard':lead?'ribbon':'pounce',21)));
+  }
+  return {cast,count:crew.size};
 }
 
 type Star = {id:string; type:number; height:number; feat:string};
@@ -156,7 +258,7 @@ export function raidPortrait(end:ProwlResult,p:PlayerState,f:PlayerState):{art:S
   return {star,art:{kind:endingArt(end),seized:end.kind==='won'?end.seized:0,look,pal:star?.type??KING_TYPE}};
 }
 
-function journal(opener: HTMLButtonElement, p: PlayerState, f: PlayerState, end: RaidEnding, again: () => void) {
+function journal(opener: HTMLButtonElement, p: PlayerState, f: PlayerState, end: RaidEnding, again: () => void, guards:Guards) {
   // Keep this read-only view outside the live strike dock. New blocks should
   // neither reset its scroll position nor replay the impact of a single shot.
   const root = opener.closest('.prowl-view');
@@ -168,14 +270,17 @@ function journal(opener: HTMLButtonElement, p: PlayerState, f: PlayerState, end:
   const star=end.kind==='won'?raidStar(blows):undefined;
   const crowns = lostCrowns(blows,end);
   const owner=privatePack(p.playerId)?p.playerId:undefined;
+  const roll=packRoll(blows,guards,owner,star);
+  if(roll)list.append(roll.cast);
   for (const {height,blow} of blows) list.append(blowPanel(height,blow,owner,star));
-  if (!list.children.length) list.append(h('li', {class:'raid-quiet'}, 'No pounces recorded for this trip on this device.'));
+  if (!blows.length) list.append(h('li', {class:'raid-quiet'}, 'No pounces recorded for this trip on this device.'));
   const sheet = h('dialog', { class:'raid-journal', 'aria-label':'Raid log' });
   const close = () => { sheet.close(); sheet.remove(); watch.disconnect(); };
   const watch = new MutationObserver(() => { if (!current()) close(); });
   const done = h('button', {class:'cbtn yellow', type:'button', autofocus:true, onclick:close}, 'DONE');
   sheet.append(h('header',null, h('h2',null,'RAID LOG'),h('span',null,'vs ' + playerName(f))),
-    h('h3',null,'YOUR POUNCES'),list,
+    h('h3',null,roll ? 'ON RECORD · '+roll.count+' KIN'+(blows.length ?
+      ' · '+blows.length+(blows.length===1?' POUNCE':' POUNCES'):'') : 'YOUR POUNCES'),list,
     h('footer',null,fieldPanel(endingArt(end),star?.type),h('div',null,
       h('b',null,resultName(end)),h('small',null,'#' + end.height.toLocaleString()),
       crowns ? h('p',null,crowns + ' Guard your king through the snatch.') : null)),
@@ -214,11 +319,15 @@ function defenseCard(end:DefenseResult, f:PlayerState) {
       link('#/homecoming/stars','paper','star','REMEMBER KIN')));
 }
 
-export function raidCard(end: ProwlResult, p: PlayerState, f: PlayerState, path: ReturnType<typeof scoutPath>, again: () => void, star?:Star) {
+export function raidCard(end: ProwlResult, p: PlayerState, f: PlayerState, path: ReturnType<typeof scoutPath>, again: () => void, star?:Star, blocks:readonly GuardMark[]=[]) {
   if('shards' in end)return defenseCard(end,f);
   const art = endingArt(end);
   const crowns = art === 'defeat' ? lostCrowns(confirmedBlows(p,f,end),end) : '';
   const place = position(p,end);
+  const guards=guardReport(blocks,p,f,end,place==='home');
+  const watch=[...guards.values()].filter(g=>g.back);
+  const helper=watch.find(g=>g.blocked && g.id!==star?.id) ?? watch.find(g=>g.id!==star?.id) ?? watch[0];
+  const spotlight=art==='loot' && p.ore>0 && wardKeeper(p) ? helper : undefined;
   const printed = end.kind === 'won' && readBook(p.playerId).some(m => m.kind === 'raid' &&
     m.height === end.height && m.seized === end.seized);
   const rival = playerName(f);
@@ -226,19 +335,26 @@ export function raidCard(end: ProwlResult, p: PlayerState, f: PlayerState, path:
   const label = resultName(end);
   const story = art === 'empty' || art === 'loot' ? 'Raid won' : art === 'retreat' ? 'No claim' : crowns ? 'Both fell' : 'King down';
   return h('section', {class:'prize raid-finish ' + art, 'aria-label':'Confirmed raid result'},
-    fieldPanel(art,star?.type),
+    fieldPanel(art,star?.type,spotlight && spotlight.id!==star?.id ? spotlight.type : undefined),
     h('div', {class:'raid-stamp',role:'status'},
       h('div',null, h('b',null,story), h('span',null,status)),
       h('strong', {class:label.length > 12 ? 'many' : ''},label),
       h('small',null,h('span',{title:rival},rival),h('span',null,'#' + end.height.toLocaleString()))),
-    h('p',null,crowns || nextStep(p,art,place)),
+    h('p',null,spotlight ? [
+      h('bdi',{class:'raid-salute'},kinName(p.playerId,spotlight.id,spotlight.type)),
+      spotlight.blocked?' blocked for your king and came home. ':' guarded your king and came home. ',
+      'Guard your haul until the final forge.',
+    ] : crowns || nextStep(p,art,place)),
     h('nav',{class:'raid-choices', 'aria-label':'After this raid'},
       art === 'loot' ? link('#/den/daily','yellow','forge','DAILY') : null,
       link('#/den',art === 'loot' || art === 'empty' ? 'cyan' : 'yellow','den','MY DEN'),
       end.kind === 'won' ? link(path.link('hunt',null,art === 'empty'),art === 'empty' ? 'yellow':'paper','hunt','HUNT') :
         link(path.link('practice', f.playerId),'cyan','pounce','PRACTICE'),
-      printed ? link('#/book/raid-' + end.height,'pink','book','READ COMIC') : null,
+      // Keep the log opener in place while the local receipt catches
+      // up with the live win. Only deep-link a page that exists.
+      end.kind === 'won' ? link(printed ? '#/book/raid-' + end.height : '#/book',
+        'pink','book',printed ? 'READ COMIC' : 'MY COMICS') : null,
       h('button', {class:'raid-link',type:'button','aria-haspopup':'dialog',
         'data-key':['log',p.playerId,p.fleetId,f.playerId,f.planetId,end.height,privatePack(p.playerId)].join('/'),
-        onclick:(e:Event)=>journal(e.currentTarget as HTMLButtonElement,p,f,end,again)}, glyph('words',18),'RAID LOG')));
+        onclick:(e:Event)=>journal(e.currentTarget as HTMLButtonElement,p,f,end,again,guards)}, glyph(guards.size?'guard':'words',18),'RAID LOG')));
 }

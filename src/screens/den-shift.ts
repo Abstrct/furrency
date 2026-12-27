@@ -20,11 +20,11 @@ import { dayLeft, outstanding, glowGap, orderNotice, workNotice, type Notice } f
 import { live } from '../chain/live';
 import { num } from '../chain/lcd';
 import { pow } from '../pow/pow';
-import { howlSeconds } from '../pow/howl';
+import { pendingHowlEta } from '../pow/howl';
 import { wallet } from '../wallet/wallet';
 import { txq } from '../wallet/queue';
 import { typeOf } from '../data/catalogue';
-import { beastName, fmtAlpha, fmtSeconds } from '../lore';
+import { beastName, fmtAlpha } from '../lore';
 import { playerName } from '../realm';
 import type { Ctx } from './types';
 
@@ -59,12 +59,7 @@ function device(p:PlayerState, s:OwnedStruct):Notice {
   const task = pow.active.find(t => t.playerId === p.playerId && t.objectId === s.id && t.kind === kind);
   const finished = !!task && pow.enough(task);
   const ready = !!task?.best && task.best.score <= pow.limitNow(task) && (!task.holdUntil || task.holdUntil <= live.height);
-  // Match the Den's estimate. It cannot predict a retry, an expired step
-  // or the time it will take the world to confirm a submitted move.
-  const seconds = finished && !ready && task.refusedAt == null && !task.holdUntil && !task.waits &&
-    (task.status === 'idle' || task.status === 'hashing') ? howlSeconds(task) : null;
-  const estimate = seconds !== null && Number.isFinite(seconds) && seconds >= 3 &&
-    (!task?.deadline || live.now()/1000 + seconds < task.deadline) ? '~'+fmtSeconds(seconds) : '';
+  const estimate = !ready && (finished || kind==='build') && !txq.paused ? pendingHowlEta(task) : '';
   return workNotice({
     leader:leader.isLeader, unlocked:wallet.unlocked, enabled:pow.settings.enabled, autoSubmit:pow.settings.autoSubmit,
     sending:task?.status === 'submitting', working:task?.status === 'hashing',

@@ -158,6 +158,13 @@ try {
       await tap('.kb-choice[data-pin="2"]');
       await ready('.kb-choice[data-pin="2"][aria-pressed=true]');
       assert.equal(await p.eval(q('.kb-total b')+'.textContent'),'3');
+      // Centering a portrait (for example through assistive navigation)
+      // must not scroll the top of the speech bubble behind its frame.
+      assert(await p.eval(`
+        const hero=${q('.kb-hero')}, line=${q('.kb-line')};
+        ${q('.kb-friend')}.scrollIntoView({block:'center',behavior:'instant'});
+        return line.getBoundingClientRect().top>=hero.getBoundingClientRect().top+3;
+      `),'Speech bubble cropped at '+width);
       await sleep(655); await shot('pin'); await fits();
       await tap('.kb-deeds');
       assert.match(await p.eval(q('.kb-history')+'.textContent'),/PouncedBeat 94Answered the callBeat 80$/);

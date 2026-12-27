@@ -274,6 +274,29 @@ body[data-route=prowl] .sign:not(:has(.sign-b)) { pointer-events: none; }
 .raid-order-pair svg { flex:none; color:var(--paper); }
 .raid-order-pair bdi,.raid-fighting b { color:var(--cyan); }
 .raid-fighting { border-color:var(--green); }
+.raid-fighting b { font-size:20px; }
+.raid-fighting .raid-order-pair { gap:6px; }
+.raid-fighting progress { accent-color:var(--green); }
+.raid-forecast { color:var(--green); font:17px/1 var(--title); letter-spacing:.015em; }
+.raid-forecast.trade { color:#ffcb8e; }
+.raid-stopped, .raid-banner .raid-stopped {
+  color:#ffe993; background:var(--ink); border-radius:9px; text-align:center;
+  display:flex; align-items:center; gap:5px; font:17px/1.1 var(--boom); letter-spacing:.02em;
+  padding:5px 9px; max-width:100%; justify-content:center;
+}
+.raid-stopped button {
+  display:grid; place-items:center; min-width:38px; min-height:36px; padding:0; margin:-4px -7px -4px 0;
+  border:2px solid #8060a9; border-radius:7px; background:#30234c; color:var(--paper);
+}
+@media (max-width:700px), (max-height:570px) {
+  .raid-stopped, .raid-banner .raid-stopped { font-size:15px; }
+  .raid-fighting .raid-auto { min-height:42px; }
+}
+@media (orientation:landscape) and (max-height:570px) {
+  .raid-fighting :is(b,span,progress,button) { grid-column:1/-1; }
+  .raid-fighting { display:flex; gap:4px; }
+  .raid-fighting progress { height:8px; }
+}
 .raid-watch { border-color:#ffae83; background:linear-gradient(152deg,#632d50,#18132e 66%); }
 .raid-watch b { color:#ffb1be; font:22px/1 var(--boom); }
 .raid-watch .raid-links .cbtn { min-height:39px; }

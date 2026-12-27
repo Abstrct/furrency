@@ -57,7 +57,7 @@ async function scenarios({me,rival,paw,job,load,typeOf,txq,empire}) {
     for (const typeId of phase==='growing'?[14]:holding || last || phase==='raided' ? [14,15] : []) {
       // Give the raided crew their own IDs. Their partial credit cannot
       // become a second (final) step in the same UTC window.
-      const freshForge=typeId===15 && ['callWait','callHeld','forgeReady'].includes(phase);
+      const freshForge=typeId===15 && ['callIdle','callWait','callHeld','forgeReady'].includes(phase);
       const id='5-'+(freshForge?55:phase==='raided'?typeId+20:typeId), type=typeOf(typeId), mine=typeId===14;
       const online=!mine && ['paused','wait','active','manual','pending','claimUnknown','heating','sent'].includes(phase);
       const won=mine ? ['paid','full'].includes(phase) || last : phase==='settled' || phase==='unpaid';
@@ -66,11 +66,11 @@ async function scenarios({me,rival,paw,job,load,typeOf,txq,empire}) {
       const nextStep=progress+1, required=mine?3:6;
       me.structs.set(id,{id,typeId,type,built:true,online,health:type.maxHealth,locationId:me.planetId,
         ambit:'land',slot:typeId-14,defenders:[]});
-      if (!mine && (phase==='callWait' || phase==='callHeld')) {
+      if (!mine && ['callIdle','callWait','callHeld'].includes(phase)) {
         me.structs.get(id).built=false;
         Object.assign(live,{blockTime:1.5,steadyBlockTime:1.5});
         pow.tasks.set('call:'+id,{id:'call:'+id,playerId:me.playerId,objectId:id,kind:'build',
-          blockStart:93,range:100,firstLegal:129,best:{score:1n},status:'idle',label:'HOWL · CALL',
+          blockStart:93,range:100,firstLegal:129,best:phase==='callIdle'?null:{score:1n},status:'idle',label:'HOWL · CALL',
           holdUntil:phase==='callHeld' ? 150 : undefined, hashes:0,rate:0,workers:0});
         continue;
       }
@@ -229,6 +229,7 @@ try {
       await tap('[data-worker="14"] .ds-cta');
       await wait(q('.den-pack [data-key="5-14"]')+'.ariaPressed==="true" && !'+q('.den-shift'));
       await open();
+      await phase('callIdle'); await word('WAITING TO HOWL · ~'); await fits(); await shot('estimate');
       await phase('callWait'); await word('WAITING TO SEND · ~40S'); await fits(); await shot('solved');
       await phase('callHeld'); await word('WAITING TO SEND');
       assert(!await p.eval(q('.den-shift')+'.innerText.includes("~40S")'));

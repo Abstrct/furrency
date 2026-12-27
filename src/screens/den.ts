@@ -42,7 +42,8 @@ import { arrivalCard, checkDen, firstDen } from '../ui/arrival';
 import { denFrame } from '../scenes/den-layout';
 import { dailyReport, freshDay, linkReady, payout, steps } from './den-shift';
 import { linkStarting } from '../game/shift-live';
-import { callBanner, callPoster, callWait } from './den-call';
+import { callBanner, callPoster, callWait, rhinoPoem } from './den-call';
+import { guardFor } from '../game/war';
 import { dayLeft, outstanding, glowGap } from '../game/shift-status';
 import { raidOrders, raidWaitLabel, raidWaitText, tripDestination, type RaidOrders } from '../game/raid-orders';
 import { requestRetreat, submittingClaim } from '../ui/retreat';
@@ -596,6 +597,12 @@ export function den(ctx: Ctx): Screen {
       h('a', { href: '#/nook' }, glyph('home', 18), 'MY NOOK'),
       h('a', { href: '#/chief' }, glyph('kin', 18), 'MY LOOK')));
   }
+  function firstGuard(p:PlayerState, kin:OwnedStruct) {
+    const king=p.fleet?.commandStruct && p.structs.get(p.fleet.commandStruct);
+    return kin.type?.canDefend && kin.online && !kin.protectedStructIndex && p.online && linkReady() &&
+      p.fleet?.status==='onStation' && king && king.built && king.online && !king.destroyed &&
+      guardFor(p,king)?.id===kin.id && !hasProwled(p);
+  }
   function paintCard(p: PlayerState | null, card: HTMLElement = cardEl) {
     clear(card);
     const s = p && sel ? p.structs.get(sel) : undefined;
@@ -615,6 +622,7 @@ export function den(ctx: Ctx): Screen {
     const owner=p.playerId;
     const bond=mine() && personal(owner) && s.built && !s.destroyed ? readBond(owner,s.id) : null;
     const welcome=mine() && s.built && awaitingArrival===s.id;
+    const poet=mine() && personal(owner) && !s.built && s.typeId===9;
     const portrait=kinIcon(s.typeId, 100, { seedFrom: s.id, crown: s.typeId === 1, asleep: s.built && !s.online, building: s.built ? null : buildProgress(s), hp: s.health / t.maxHealth });
     card.append(
       h('div', { class: 'row den-head', style: { flexWrap: 'nowrap', alignItems: 'flex-start', gap: '10px' } },
@@ -622,20 +630,27 @@ export function den(ctx: Ctx): Screen {
         bond ? h('button',{class:'den-portrait kb-open',type:'button','aria-haspopup':'dialog',
           'aria-label':'Friend card for '+(bond.nickname || L.name), title:'Nickname, pins and deeds',
           onclick:()=>welcome?meet(s.id):openFriend(owner,s.id,s.typeId)},portrait,bond.pin?pinIcon(bond.pin):null,
-          h('span',null,glyph('fur',14),'FRIEND')) : h('div',{class:'den-portrait'},portrait),
+          h('span',null,glyph('fur',14),'FRIEND')) :
+          poet ? h('button',{type:'button',class:'den-portrait dc-rhyme','aria-haspopup':'dialog',
+            'aria-label':'Write a poem with Iron Rhino, just for fun',onclick:()=>rhyme(s.id)},portrait,h('b',null,'RHYME')) :
+            h('div',{class:'den-portrait'},portrait),
         h('div', { class: 'den-identity' },
           h('div', { class: 'row', style: { gap: '4px' } }, h('span', { class: 'chip', style: { color: totem ? 'var(--yellow)' : REALM_COLOR[realmOf(s)] } }, zone), h('span', { class: 'chip', style: { color } }, st)),
           h('h3', { title:bond?.nickname || null,style: { fontSize: '30px', color: 'var(--yellow)', marginTop: '6px' } }, bond?.nickname || L.name),
           h('div', { class: 'boomtxt', style: { fontSize: '20px', color: 'var(--pink)' } }, bond?.nickname ? L.name+' · '+L.role : L.role),
           h('div', { style: { marginTop: '4px' } }, hearts(s.health, t.maxHealth)))));
     if (welcome) {
+      const scout=firstGuard(p,s);
       card.append(h('section',{class:'dc-welcome'},
         h('div',{class:'den-quote',role:'status'},h('b',null,'JOINED!'),
-          h('span',null,(isRig(s) && firstDeed(s.typeId,s.online,!!wakeBlock(s))) ||
+          h('span',null,scout ? 'I’m ready! Pick Guard in Raid Preview.' :
+            !s.online && !totem && s.typeId!==1 ? 'Open Actions to wake me for a raid.' :
+            (isRig(s) && firstDeed(s.typeId,s.online,!!wakeBlock(s))) ||
             friendLine(s.id,s.typeId,s.online?'greet':'rest',2))),
         h('div',{class:'acts'},
           isRig(s) ? h('button',{type:'button',class:'cbtn small yellow',onclick:report.open},glyph('dig',18),'DAILY') :
             bond ? h('button',{type:'button',class:'cbtn small yellow','aria-haspopup':'dialog',onclick:()=>meet(s.id)},glyph('fur',18),'MEET') : null,
+          scout ? h('a',{class:'cbtn small green',href:'#/hunt/shards'},glyph('hunt',18),'SCOUT') : null,
           h('button',{type:'button',class:'cbtn small cyan',onclick:()=>{
             if (joined?.id===s.id) joined=null;
             pick(s.id);
@@ -666,15 +681,22 @@ export function den(ctx: Ctx): Screen {
         waiting.action === 'howl' ?
           h('button', { type:'button', class:'cbtn small yellow', onclick:ctx.howl }, glyph('howl',20),'HOWL') :
           h('a', { class: 'cbtn small yellow', href: '#/practice/den' }, glyph('pounce', 20), 'PRACTICE'),
-        h('a', { class: 'cbtn small cyan', href: '#/hunt' }, glyph('hunt', 20), 'SCOUT'));
+        h('a', { class: 'cbtn small cyan', href: '#/hunt/shards' }, glyph('hunt', 20), 'SCOUT'));
     }
     for (const v of verbsFor(p, s)) {
+      if (v.id==='cancel' && callWait(p,s).finishing) continue;
       const block = v.id === 'on' ? wakeBlock(s) : '';
       if (block) blocked = block;
       acts.append(h('button', { type: 'button', class: `cbtn small ${VERB_COLOR[v.id] || ''}`, title: block || v.hint, disabled: !!block,
         'aria-describedby': block ? 'den-wake-help' : null, onclick: async () => {
         if (v.id === 'on' && (wakeBlock(s) || player()?.structs.get(s.id)?.online || player()?.structs.get(s.id) !== s)) { paint(); return; }
         if (v.danger && !(await confirmBox(`${v.label}?`, [beastName(s.typeId)], v.label))) return;
+        // A final Howl can land while the Stop confirmation is open.
+        if (v.id==='cancel') {
+          const now=player(), current=now?.structs.get(s.id);
+          if (gone || !now || now.playerId!==owner || !mine() || !current || current.built || current.destroyed ||
+              callWait(now,current).finishing) return;
+        }
         if (v.id === 'off' && pow.rig(s.id)?.job && !(await confirmBox('STOP TODAY?', ['HOWL STARTS OVER'], 'NAP'))) return;
         if (v.id === 'off' && s.typeId === 1 && !(await confirmBox('KING NAP?', ['NO CALLS', 'NO PROWL'], 'NAP'))) return;
         deed(p, v.run, v.id !== 'off' && v.id !== 'cancel', s.id);
@@ -724,6 +746,15 @@ export function den(ctx: Ctx): Screen {
     const rhino = typeOf(9);
     return personal(p.playerId) && !!rhino && !calling(p, 9) && !buildBlock(p, rhino) && !!freeFor(p, rhino);
   }
+  // Between signing a Call and seeing the first slot, a second offer
+  // reads as if the first one failed. Use the queue the ribbon already sees.
+  function requestedGuard(p:PlayerState) {
+    for (const type of STRUCT_TYPES) {
+      if (type.category!=='fleet' || type.id===1 || !type.canDefend) continue;
+      const job=calling(p,type.id);
+      if (job) return {type:type.id,note:callWait(p,undefined,job).note};
+    }
+  }
   function firstTrip(chief: string) {
     const p = player();
     if (!p || p.playerId !== chief || !mine() || hasProwled(p) || briefing?.veil.isConnected) return;
@@ -735,11 +766,11 @@ export function den(ctx: Ctx): Screen {
       meet(id);
     }, () => {
       const now = player();
-      if (!veil.isConnected || now?.playerId !== chief || !mine() || !offerRhino(now)) return;
+      if (!veil.isConnected || now?.playerId !== chief || !mine() || !offerRhino(now) || requestedGuard(now)) return;
       veil.remove();
       callDialog(now, undefined, 9);
     });
-    guide.update(p, king, personal(chief), offerRhino(p));
+    guide.update(p, king, personal(chief), offerRhino(p), requestedGuard(p));
     const veil = dialog('FIRST PROWL', 'var(--yellow)', [guide.el]);
     veil.classList.add('den-trip-dialog');
     briefing = { chief, veil, guide };
@@ -799,6 +830,25 @@ export function den(ctx: Ctx): Screen {
   }
 
   let joined: {id:string; until:number} | null = null;
+  let poem: {chief:string; id:string; page:ReturnType<typeof rhinoPoem>} | undefined;
+  function rhyme(id:string) {
+    const p=player(), kin=p?.structs.get(id);
+    if (!p || !personal(p.playerId) || !mine() || kin?.typeId!==9 || kin.built || kin.destroyed || poem?.page.sheet.open) return;
+    poem={chief:p.playerId,id,page:rhinoPoem()};
+    updatePoem(p);
+  }
+  function updatePoem(p:PlayerState|null) {
+    if (!poem) return;
+    const {chief,id,page}=poem, kin=p?.structs.get(id);
+    if (!page.sheet.open || p?.playerId!==chief || !personal(chief) || !mine() || kin?.typeId!==9 || kin.destroyed) {
+      page.close();
+      poem=undefined;
+      return;
+    }
+    const wait=!kin.built && callWait(p,kin);
+    const text=wait ? (wait.estimate ? wait.estimate+' · ' : '')+wait.note : 'Iron Rhino joined!';
+    if (page.status.textContent!==text) page.status.textContent=text;
+  }
   let cheers = 0, lastCheer = -1000, clearCheer = 0;
   function cheer(type:number, portrait:HTMLElement) {
     if (!mine() || performance.now() - lastCheer < 600) return;
@@ -849,13 +899,17 @@ export function den(ctx: Ctx): Screen {
         const wait = callWait(p, building, progress || undefined);
         const [action,run] = wait.action === 'howl' ? ['HOWL',ctx.howl] as const :
           wait.action === 'unlock' ? ['UNLOCK',() => ctx.pact()] as const : practice;
-        list.push({ rank:type === 1 ? -2 : 1, draw: () => callBanner({ ...wait, type, stage:'wait', action, run, cheer:el => cheer(type,el) }) });
+        const poet=!progress && building?.typeId===9 && personal(p.playerId) ? building.id : '';
+        list.push({ rank:type === 1 ? -2 : 1, draw: () => callBanner({ ...wait, type, stage:'wait', action, run,
+          rhyme:poet ? ()=>rhyme(poet) : undefined, cheer:el => cheer(type,el) }) });
       } else if (progress) add(1,'var(--cyan)','wait','CALL · '+denQueue(progress),practice);
       else if (active) add(1,'var(--cyan)','wait','WAKE · '+denQueue(active),practice);
       else if (arriving?.built && !arriving.destroyed && awaitingArrival!==arriving.id && linkReady()) {
         const daily = isRig(arriving);
         list.push({ rank:1, draw: () => callBanner({ type:arriving.typeId, stage:'joined',
-          note:daily ? 'See today’s work' : 'Come say hello!', action:daily ? 'DAILY' : 'MEET',
+          note:daily ? 'See today’s work' : firstGuard(p,arriving) ? 'Guard in Raid Preview' :
+            !arriving.online && arriving.type?.category==='fleet' ? 'Wake me before raids' : 'Come say hello!',
+          action:daily ? 'DAILY' : 'MEET',
           run:() => { if (daily) { joined=null; paint(); report.open(); } else meet(arriving.id); } }) });
       }
       // Recovery is always visible, even when both slots would otherwise go to loss and revenge.
@@ -947,7 +1001,7 @@ export function den(ctx: Ctx): Screen {
         if (done) add(3, 'var(--cyan)', 'dig', `DIG ${stepsOf(done)} DONE · NEXT 00:00 UTC`, ['DAILY', report.open]);
         if (invite && king) {
           if (briefing?.chief === p.playerId && briefing.veil.isConnected)
-            briefing.guide.update(p, king, personal(p.playerId), offerRhino(p));
+            briefing.guide.update(p, king, personal(p.playerId), offerRhino(p), requestedGuard(p));
           const chief = p.playerId;
           invited = chief;
           omens.append(h('div', { class: 'path' },
@@ -1036,8 +1090,10 @@ export function den(ctx: Ctx): Screen {
     const plan = (state:PlayerState, t:StructType) => {
       const at = freeFor(state, t, slot);
       // The king is the only call that needs no king.
+      const pending=calling(state,t.id);
       const why = t.buildLimit && owned(state, t.id) >= t.buildLimit ? 'ONLY ONE' :
-        t.buildLimit === 1 && calling(state,t.id) ? 'CALLING…' :
+        pending?.unknown ? 'UNCONFIRMED' :
+        pending && (t.buildLimit === 1 || pending.status==='success') ? 'CALLING…' :
         !at ? 'NO SLOT' : t.id === 1 ? (state.online ? null : 'LOW GLOW') : buildBlock(state,t);
       return {at,why};
     };
@@ -1304,6 +1360,7 @@ export function den(ctx: Ctx): Screen {
     keepFocus(el, () => { stable(packEl, (b) => paintPack(lp, b)); stable(cardEl, (b) => paintCard(lp, b)); stable(omensEl, (b) => landing.hidden ? paintOmens(lp, b) : clear(b)); stable(dockEl, (b) => paintDock(lp, b)); });
     if (!response.hidden && !omensEl.querySelector('.den-courier[data-stage=wait]')) response.hidden = true;
     details?.update();
+    updatePoem(p);
     showDaily();
     if (p?.planetId && !hatched && !watching) {
       hatched = true;
@@ -1355,6 +1412,7 @@ export function den(ctx: Ctx): Screen {
     if (!p || document.hidden || !landing.hidden) return;
     paintDay();
     report.update();
+    updatePoem(p);
     const eta = cardEl.querySelector('.den-eta');
     const active = sel ? p.structs.get(sel) : null;
     if (eta && active) {
@@ -1404,6 +1462,7 @@ export function den(ctx: Ctx): Screen {
     leave: () => {
       gone = true;
       details?.close();
+      poem?.page.close();
       stopBonds();
       clearTimeout(clearCheer);
       callReview?.veil.remove();

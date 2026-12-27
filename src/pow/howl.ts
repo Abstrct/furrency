@@ -27,6 +27,17 @@ export function howlSeconds(task: PowTask | undefined): number | null {
   told.set(task.id, { s, at: now });
   return s;
 }
+/** A loose estimate of eligibility while the current device works.
+ * Do not count down through a hold, retry, expiry or pending confirmation. */
+export function pendingHowlEta(task: PowTask | undefined) {
+  if (!task || !pow.settings.enabled || !pow.settings.autoSubmit || task.refusedAt != null ||
+      task.holdUntil || task.waits || (task.status !== 'idle' && task.status !== 'hashing')) return '';
+  const seconds = howlSeconds(task);
+  if (seconds == null || !Number.isFinite(seconds) || seconds < 3 ||
+      (task.deadline && live.now()/1000 + seconds >= task.deadline)) return '';
+  return '~' + fmtSeconds(seconds);
+}
+
 /** The earliest moment the target meets what this browser can find. */
 function estimate(task: PowTask): number {
   const block = live.steadyBlockTime || live.blockTime;

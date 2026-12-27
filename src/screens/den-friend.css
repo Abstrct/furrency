@@ -24,7 +24,7 @@
 .kb-dialog .kb-quit { margin-left:auto; width:44px; border-radius:50%; min-height:42px; }
 .kb-page { display:grid; grid-template-columns:minmax(0,.94fr) minmax(0,1.06fr); gap:18px; }
 .kb-hero {
-  position:relative; isolation:isolate; min-height:340px; overflow:hidden; display:flex; flex-direction:column;
+  position:relative; isolation:isolate; min-height:340px; overflow:clip; display:flex; flex-direction:column;
   padding:11px; align-items:center; justify-content:space-between;
   color:var(--ink); border:3px solid var(--ink); border-radius:14px;
   background:radial-gradient(ellipse farthest-side at 50% 83%,#fffba2bd,transparent),var(--dots-ink) 0 0 / 10px 10px,

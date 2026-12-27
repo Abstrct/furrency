@@ -69,7 +69,18 @@ function brokenCrown(b:Studio) {
   oval(38,0,12,15,rose,7);
 }
 
-function paint(c:CanvasRenderingContext2D,kind:EndingArt|DefenseArt,kin:number) {
+function guardShield(b:Studio,kin:number) {
+  const {c,shape,gradient,spark}=b;
+  const shield='M0 -66L64 -48L61 6Q56 53 0 73Q-57 52 -62 6L-65 -48Z';
+  shape(shield,gradient(-56,75,'#aaffef','#01bfce','#115395'),10);
+  c.save();
+  c.clip(new Path2D(shield));
+  stillInk(()=>drawBeast(c,kin,0,58,lore(kin).look.wings?77:88,{seed:kin,t:0,still:true}));
+  c.restore();
+  spark(58,-46,22);
+}
+
+function paint(c:CanvasRenderingContext2D,kind:EndingArt|DefenseArt,kin:number,guard?:number) {
   const b=studio(c),{at,shape,box,line,oval,gradient,spark,star}=b;
   const loss=kind==='defeat'||kind==='stolen', exit=kind==='retreat', win=kind==='loot';
   c.lineJoin=c.lineCap='round';
@@ -123,6 +134,7 @@ function paint(c:CanvasRenderingContext2D,kind:EndingArt|DefenseArt,kin:number) 
     spark(23,246,28);spark(289,51,24);spark(66,269,15);
   }
   if(win)at(274,236,.99,.35,()=>crystal(b));
+  if(win && guard)at(284,72,.88,.16,()=>guardShield(b,guard));
   if(exit)at(263,231,.94,.12,()=>wayHome(b));
   if(loss)at(246,297,1.08,-.16,()=>brokenCrown(b));
   if(kind==='empty')at(261,263,.96,.09,()=>emptyBox(b));
@@ -143,13 +155,13 @@ function paint(c:CanvasRenderingContext2D,kind:EndingArt|DefenseArt,kin:number) 
 
 // stable() paints the UI into detached elements every block. Draw a panel
 // only when it's actually mounted, and give identical panels the same key.
-export function fieldPanel(kind:EndingArt|DefenseArt,kin=KING_TYPE) {
+export function fieldPanel(kind:EndingArt|DefenseArt,kin=KING_TYPE,guard?:number) {
   const canvas=document.createElement('canvas');
   canvas.width=canvas.height=360;
-  canvas.dataset.sig='ending-'+kind+'-'+kin;
+  canvas.dataset.sig='ending-'+kind+'-'+kin+(guard?'-guard-'+guard:'');
   canvas.setAttribute('aria-hidden','true');
   queueMicrotask(()=>{
-    if(canvas.isConnected)paint(canvas.getContext('2d')!,kind,kin);
+    if(canvas.isConnected)paint(canvas.getContext('2d')!,kind,kin,guard);
   });
   return canvas;
 }

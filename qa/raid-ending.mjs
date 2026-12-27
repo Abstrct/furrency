@@ -12,12 +12,13 @@ assert(base.protocol==='http:'&&['localhost','127.0.0.1'].includes(base.hostname
 const shots=process.env.RAID_SHOTS;
 if(shots)await mkdir(shots,{recursive:true});
 
-async function scenes({me,rival,paw,job,load,txq,empire}) {
+async function scenes({me,rival,paw,job,load,txq,empire,typeOf}) {
   const {toast}=await load('core/dom');
   const {splash}=await load('ui/alarms');
   const {live}=await load('chain/live');
   const {wallet}=await load('wallet/wallet');
   const {pow}=await load('pow/pow');
+  const {renameKin}=await load('game/kin-bonds');
   pow.save=pow.submit=()=>{window.orders++;throw Error('Unexpected preference or order')};
   // Only deliver to listeners added by subsequently opened views. Never
   // touch the app's feed, transaction manager or existing observers.
@@ -56,7 +57,8 @@ async function scenes({me,rival,paw,job,load,txq,empire}) {
     Object.assign(live,{height:260,state:'live'});
     Object.assign(rival.fleet,{status:'onStation',locationId:rival.planetId});
     Object.assign(rival,{target:null,readHeight:260});
-    Object.assign(me.structs.get('5-11'),{destroyed:false,health:6,online:true});
+    Object.assign(me.structs.get('5-11'),{destroyed:false,health:6,online:true,defenders:[]});
+    me.target=null;
     rival.name=phase==='empty'?'PinklewhiskerPenguinTheMagnificent':'Prickle';
     Object.assign(me,{ore:phase==='loot'?4:0,readHeight:phase==='loot'?200:255,readAt:Date.now()});
     Object.assign(me.fleet,{status:'onStation',locationId:me.planetId});
@@ -145,12 +147,55 @@ async function scenes({me,rival,paw,job,load,txq,empire}) {
     empire.emit();
   };
   window.balance=()=>me.ore;
+  window.duty=mode=>{
+    const king=me.structs.get('5-11');
+    const guard={...king,typeId:2,type:typeOf(2),id:'5-37',locationId:me.fleetId,health:4,defenders:[]};
+    const striker={...guard,typeId:8,type:typeOf(8),id:'5-38',health:3};
+    me.structs.set(guard.id,guard); me.structs.set(striker.id,striker);
+    king.defenders=mode==='watch'?[guard.id]:[];
+    renameKin(me.playerId,guard.id,'CampfireCheese');
+    renameKin(me.playerId,striker.id,'LittleBiscuit');
+    renameKin(rival.playerId,guard.id,'EnemyPrivate');
+    Object.assign(me,{readAt:Date.now(),readHeight:260,target:rival.planet});
+    txq.jobs=[move(250)];
+    empire.emit();
+    const attack=(height,unit,ko=false)=>{
+      const j=shot(height);
+      j.msgs[0].value.operatingStructId=unit.id;
+      const d=j.events[0].data.eventAttackDetail;
+      Object.assign(d,{attackerStructId:unit.id,attackerStructTypeId:unit.typeId,attackerHealthAfter:unit.health});
+      Object.assign(d.eventAttackShotDetail[0],{targetStructTypeId:ko?1:8,targetStructId:ko?'5-22':'5-411',
+        damage:2,targetDestroyed:ko,targetHealthAfter:ko?0:2});
+      txq.jobs.push(j);
+    };
+    attack(262,striker); attack(265,king,true); attack(266,striker);
+    if(mode!=='watch'){
+      const hit={type:'EventAttack',data:{attackerPlayerId:rival.playerId,attackerStructId:'5-411',
+        attackerStructTypeId:8,attackerHealthAfter:2,eventAttackShotDetail:[{
+          targetPlayerId:me.playerId,targetStructId:king.id,targetStructTypeId:1,targetHealthAfter:6,
+          blocked:true,blockedByStructId:guard.id,blockedByStructTypeId:mode==='wrongType'?9:guard.typeId,
+          evaded:mode==='dodge',blockerHealthAfter:mode==='fell'?0:3,blockerDestroyed:mode==='fell',damage:1}]}};
+      announce({height:mode==='old'?240:267,events:[hit],hash:'test-guard'});
+    }
+    const events=[read(270,3),{type:'EventOreTheft',data:{thiefPlayerId:me.playerId,victimPlayerId:rival.playerId,amount:'4'}}];
+    announce({height:270,events,hash:'test-team'});
+    me.ore=4;
+    window.printComic=()=>{
+      txq.jobs.push(make('PlanetRaidComplete',270,{},events));
+      wallet.emit();
+    };
+    if(mode!=='block')window.printComic();
+    // The latest roster by itself must never infer a role on this trip.
+    king.defenders=[guard.id];
+  };
+  window.lockPaw=value=>{window.locked=value;wallet.emit()};
 }
 
 const browser=await launchChrome({gpu:true,extraArgs:[
   '--disable-background-networking','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1']});
 try {
   for(const [width,height] of [[320,568],[568,320],[480,320],[390,844],[844,390],[768,1024],[1280,800],[1440,900]]) {
+    if(process.env.RAID_WIDTH && Number(process.env.RAID_WIDTH)!==width) continue;
     const phone=width<800;
     const p=await browser.newPage({isolated:true,width,height});
     const wait=expr=>p.waitFor(expr,{timeout:7000,every:60});
@@ -394,10 +439,51 @@ try {
         await wait(q('.raid-preview:not([hidden])')+' && !'+q('.wipe'));
         assert(!await p.eval('!!'+q('.raid-finish')),'A new preview reopened the last result');
       }
+      for(const mode of width===320?['block','watch','old','wrongType','dodge','fell']:['block']){
+        await row('active');
+        await p.eval('duty('+JSON.stringify(mode)+')');
+        await wait(q('.raid-finish.loot'));
+        assert(!await p.eval('!!'+q('.raid-salute')),'No return claim on an old away reading');
+        await p.eval('refreshPanel("home")');
+        const back=mode==='watch'||mode==='block';
+        assert.equal(await p.eval('!!'+q('.raid-salute')),back,'Guard return on '+mode);
+        if(back) {
+          assert.equal(await p.eval(q('.raid-salute')+'.textContent'),'CampfireCheese');
+          assert.match(await p.eval(q('.raid-finish p')+'.textContent'),mode==='watch'?/guarded your king/:/blocked for your king/);
+          assert.equal(await p.eval(q('.raid-finish canvas')+'.dataset.sig'),'ending-loot-1-guard-2');
+        }
+        assert.match(await p.eval(q('.raid-star')+'.innerText'),/SUN LION.*KING KO/s);
+        await fit(); if(mode==='block') await shot('team');
+        await tap('.raid-link'); await wait(q('.raid-lineup'));
+        const roll=await p.eval(q('.raid-lineup')+'.innerText');
+        assert.match(roll,/LittleBiscuit.*2 pounces · 4 damage/is);
+        assert.match(roll,/SUN LION.*1 pounce · 2 damage/s);
+        assert.equal(roll.includes('Made it home'),back);
+        assert.equal(roll.includes('Fell on guard'),mode==='fell');
+        assert.equal(roll.includes('CampfireCheese'),back||mode==='fell');
+        assert(!roll.includes('EnemyPrivate'));
+        if(mode==='block') {
+          // The live result can reach the dock before the Paw's receipt
+          // adds a comic. A player already reading the log stays there.
+          assert.equal(await p.eval(q('.raid-choices .pink')+'.getAttribute("href")'),'#/book');
+          await p.eval(`window.openLog=document.querySelector('.raid-journal');
+            window.logButton=document.querySelector('.raid-link'); printComic()`);
+          await wait(q('.raid-choices [href="#/book/raid-270"]'));
+          assert(await p.eval('openLog.isConnected && openLog.open && logButton.isConnected'),
+            'Late comic closed the raid log');
+          await shot('roll');
+          await p.eval('lockPaw(true)');await wait('!'+q('.raid-journal'));
+          assert(!await p.eval(q('.prowl-view')+'.textContent.includes("CampfireCheese")'));
+          await tap('.raid-link'); await wait(q('.raid-lineup'));
+          assert(!/CampfireCheese|LittleBiscuit|EnemyPrivate/i.test(await p.eval(q('.raid-journal')+'.textContent')));
+        }
+        await p.key('Escape'); await wait('!'+q('.raid-journal'));
+        if(mode==='block')await p.eval('lockPaw(false)');
+      }
       assert.equal(await p.eval('orders'),0);
       assert.deepEqual(p.exceptions,[]);
       assert(!p.requests.some(r=>r.method!=='GET'||r.url.includes('/__relay/')||!r.url.startsWith(base.origin+'/')));
-      console.log(width+'×'+height,'· four raids, three defenses, double fall, actionable alerts, scoped log, home and Daily. Smallest button',minimum+'px');
+      console.log(width+'×'+height,'· four raids, three defenses, double fall, actionable alerts, team credit, block, home, privacy and Daily. Smallest button',minimum+'px');
     }catch(e){
       await shot('error').catch(()=>{});
       console.error(width,e.message,await p.eval('document.body.innerText.slice(-700)').catch(()=>''),p.exceptions.slice(0,2));

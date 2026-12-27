@@ -9,6 +9,7 @@ assert(app.protocol === 'http:' && ['127.0.0.1','localhost'].includes(app.hostna
 
 async function setup({me, rival, paw, job, load, typeOf, txq, empire}) {
   const { live } = await load('chain/live'), { pow } = await load('pow/pow'), { leader } = await load('core/leader');
+  txq.step=async()=>false;
   show('chief');
   const king = me.structs.get('5-11');
   const arrived = new Map();
@@ -50,6 +51,17 @@ async function setup({me, rival, paw, job, load, typeOf, txq, empire}) {
       if (built) arrived.set(id,me.structs.get(id));
       if (!built) pow.tasks.set(id,{id,playerId:me.playerId,objectId:id,kind:'build',label:'HOWL · CALL',
         blockStart:65,firstLegal:100,range:250,hashes:0,rate:0,workers:0,status:'idle',best:null});
+      if (typeId===9) {
+        // Boar is napping so this is the first available guard.
+        me.structs.get('5-8').online=false;
+        if (stage==='solved') Object.assign(pow.tasks.get(id),{best:{score:1n},range:20,firstLegal:128});
+        if (stage==='sending') pow.tasks.get(id).status='submitting';
+        if (stage==='reading') {
+          const j=job('StructBuildComplete','success',{height:101,label:'HOWL · CALL',updatedAt:Date.now()-10000});
+          j.msgs[0].value.structId=id;
+          txq.jobs.push(j);
+        }
+      }
     }
     empire.players.set(me.playerId,me);
     empire.players.set(rival.playerId,rival);
@@ -119,7 +131,18 @@ try {
       await ready('.den-courier[data-stage="joined"]');
       await tap('.dc-action'); await ready('.kb-dialog[open][data-welcome=true]');
       await shot('new-lion'); await tap('.kb-quit'); await tap('.den-card .x');
-      await ready('.den-trip-open');
+      await phase('charging',8); await tap('.den-trip-open');
+      const guardInfo=async text=>{
+        assert((await p.eval(q('.den-trip-intro')+'.innerText')).includes(text),text);
+        assert(!await p.eval('!!'+q('.den-trip-intro [data-key="rhino"]')));
+        assert(await p.eval('const e='+q('.den-trip-dialog .panel')+'; return e.scrollHeight<=e.clientHeight+1'));
+      };
+      await guardInfo('BOULDER BOAR · PULSE 0/1');
+      await phase('pending',9); await guardInfo('IRON RHINO · Sent');
+      await phase('unknown',9); await guardInfo('Unconfirmed · don’t resend'); await shot('guard-wait');
+      await phase('read',9); await guardInfo('Call started · updating Den');
+      await phase('new'); await ready('.den-trip-intro [data-key="rhino"]');
+      await p.key('Escape'); await sleep(100);
       await tap('.den-trip-hide');
       const fits = async () => {
         const clipped = await p.eval(`[...document.querySelectorAll('.dc-poster,.dc-send,.dc-back,.den-courier,.dc-speech,.omens,.den-dialog .panel')]
@@ -180,6 +203,12 @@ try {
         if (['charging','waiting','paused'].includes(stage)) await shot(stage);
         await fits();
         assert.equal(await p.eval('!!'+q('.dc-track')),stage==='waiting');
+        if (stage==='unknown') {
+          await tap('.dock button');
+          await ready('.callcard[data-kin="14"]:disabled');
+          assert.equal(await p.eval(q('.callcard[data-kin="14"] .why')+'.textContent'),'UNCONFIRMED');
+          await p.key('Escape'); await sleep(100);
+        }
         if (stage==='paused') {
           await tap('.dc-action'); await ready('.howl:not([hidden])'); await p.key('Escape');
         }
@@ -202,9 +231,35 @@ try {
       await tap('.kb-quit'); await tap('.den-card .x');
       // A selected Kin can arrive while Practice and Scout are under the
       // player's fingers. Neither position may become a live order button.
-      await phase('waiting',9); await tap('.den-pack [data-key="5-9"]');
+      await phase('waiting',9);
+      await tap('.den-courier .dc-rhyme'); await ready('.dc-poem[open]'); await shot('poem');
+      const poemFits=async()=>assert(await p.eval(`
+        const sheet=${q('.dc-poem')};
+        return sheet.scrollHeight<=sheet.clientHeight+1 && sheet.scrollWidth<=sheet.clientWidth+1 &&
+          [...sheet.querySelectorAll('button')].every(e=>e.clientHeight+2>=40);
+      `),'Poem fits and choices remain tappable');
+      await poemFits();
+      await tap('.dc-words button:nth-child(2)'); await poemFits();
+      await tap('.dc-words button:nth-child(3)'); await poemFits();
+      assert.match(await p.eval(q('.dc-verses')+'.innerText'),/fright[\s\S]+berry drink/);
+      await phase('solved',9); await status('Howl done');
+      await p.waitFor(q('.dc-poem-status')+'.textContent.includes("Howl done")');
+      await shot('poem-done');
+      await tap('.dc-words button:first-child'); await ready('.dc-poem[data-verse="0"]');
+      await p.key('Escape'); await p.waitFor('!'+q('.dc-poem'));
+      await tap('.den-pack [data-key="5-9"]');
       await ready('.dc-building .acts [href="#/practice/den"]'); await shot('wait-card');
+      assert(await p.eval('!!'+q('.dc-building [href="#/hunt/shards"]')));
+      await phase('sending',9);
+      assert(!await p.eval(q('.dc-building')+'.innerText.includes("STOP")'));
+      await phase('reading',9);
+      assert.equal(await p.eval(q('.dc-building .den-eta')+'.textContent'),'Joining · updating Den');
+      assert(!await p.eval('!!'+q('.dc-welcome')));
+      await tap('.den-card .dc-rhyme');
       await phase('arrived',9); await ready('.dc-welcome');
+      assert.equal(await p.eval(q('.dc-poem-status')+'.textContent'),'Iron Rhino joined!');
+      await tap('.dc-poem .x'); await ready('.dc-welcome a[href="#/hunt/shards"]');
+      assert.match(await p.eval(q('.dc-welcome')+'.innerText'),/Guard in Raid Preview/);
       assert.deepEqual(await p.eval('[...document.querySelectorAll(".den-card .acts button")].map(b=>b.textContent)'),['MEET','ACTIONS']);
       assert(!await p.eval('!!'+q('.den-courier[data-stage="joined"]')));
       await shot('meet-card');

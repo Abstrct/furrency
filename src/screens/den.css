@@ -778,6 +778,8 @@ body[data-route=den]:has(.den-view .den-news) #signs .sign.enemy { display:none;
 .den-view .dc-welcome .den-quote { display:flex; min-height:48px; }
 .den-view .dc-welcome .den-quote b { display:block; background:#92f499; color:var(--ink); font-size:16px; margin:0; }
 .den-view .dc-welcome .acts .cbtn { min-height:44px; }
+.den-view .dc-welcome .acts:has(a) { grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; }
+.den-view .dc-welcome .acts:has(a) .cbtn { font-size:16px; gap:3px; }
 .den-view .dc-welcome svg.gl { flex:none; }
 .den-cover-dock .dock, .den-cover-omens :is(.omens,.dc-response) { visibility:hidden; }
 @container (height<360px) {
@@ -820,4 +822,74 @@ body[data-route=den]:has(.den-view .den-news) #signs .sign.enemy { display:none;
   .dc-choices .callcard canvas { width:clamp(54px,20dvh,83px)!important; height:auto!important; }
   .dc-choices .callcard .first { font-size:13px; right:1px; }
   .dc-choices .callcard .dc-card-action { min-height:24px; }
+}
+
+/* An invitation to finish Iron Rhino's two secret couplets. */
+.dc-rhyme { position:relative; cursor:pointer; padding:0; }
+.dc-rhyme b {
+  position:absolute; bottom:-2px; left:50%; translate:-50% 0; padding:1px 4px;
+  background:var(--ink); color:#ffe56c; border-radius:5px; font:14px/1 var(--boom);
+}
+.den-portrait.dc-rhyme { border-color:#fbcb5f; }
+.den-portrait.dc-rhyme b { background:var(--yellow); color:var(--ink); bottom:0; width:100%; border-radius:0; }
+.den-courier .dc-rhyme canvas { translate:0 -5%; }
+.den-courier .dc-rhyme:hover b { color:var(--cyan); }
+.dc-poem {
+  --rule:30px;
+  color:var(--paper); background:radial-gradient(#ffffff0e 1.3px,transparent 1.6px) 0 0/8px 8px,#202349;
+  padding:9px 12px 11px; margin:auto; max-width:none; width:min(464px,100% - 20px);
+  max-height:calc(100dvh - 18px); overflow:auto; overscroll-behavior:contain;
+  border:3px solid var(--ink); border-radius:20px; box-shadow:0 4px var(--ink),inset 0 0 0 2px #6866a2;
+}
+.dc-poem::backdrop { background:#080420cc; }
+.dc-poem header { display:flex; align-items:center; gap:7px; color:var(--yellow); margin-bottom:8px; }
+.dc-poem header h2 { font:clamp(24px,6vw,32px)/1 var(--boom); margin:0; }
+.dc-poem header button { margin-left:auto; }
+.dc-page { display:grid; gap:9px; }
+.dc-poet {
+  display:flex; position:relative; align-items:center; justify-content:center; isolation:isolate;
+  background:radial-gradient(#ffffff4c 1px,transparent 1.7px) 0 0/6px 6px,
+    repeating-conic-gradient(from -8deg at 20% 50%,#ffbd43 0 16deg,#ffc950 16deg 32deg);
+  border:3px solid var(--ink); border-radius:14px; padding:6px 8px 0 2px;
+}
+.dc-poet canvas { width:min(40%,22dvh)!important; height:auto!important; flex:none; }
+.dc-aside {
+  position:relative; padding:10px; margin:0 0 6px 6px; color:var(--ink); background:var(--paper);
+  font:900 16px/1.2 var(--ui); border:3px solid var(--ink); border-radius:12px; rotate:-2deg;
+}
+.dc-aside::before {
+  content:''; position:absolute; left:-9px; top:50%; width:11px; height:11px;
+  transform:skew(-22deg) rotate(45deg); border:3px solid var(--ink); border-width:0 0 3px 3px; background:inherit;
+}
+.dc-paper {
+  position:relative; border:2px solid var(--ink); border-radius:9px; box-shadow:0 3px #060720;
+  background:linear-gradient(90deg, transparent 18px,#fb947d 18px 20px, transparent 20px),
+    repeating-linear-gradient(#fffae5 0 calc(var(--rule) - 1px),#cbd5dd calc(var(--rule) - 1px) var(--rule));
+}
+.dc-paper::before { content:''; position:absolute; inset:0 auto 0 3px; width:10px; background:radial-gradient(circle,#18193c 3px,transparent 4px) top / 10px var(--rule); }
+.dc-verses { padding:0 2px 0 23px; font:800 clamp(14px,3.9vw,18px)/var(--rule) var(--ui); color:var(--ink); }
+.dc-verses p { margin:0; }
+.dc-verses b { display:inline-block; line-height:1.2; color:#a31657; font-weight:1000; }
+.dc-poem[data-verse="0"] .dc-verses p + p { color:#66627c; }
+.dc-words { display:flex; gap:6px; margin:2px 0 5px; }
+.dc-words .cbtn { flex:1; font-size:19px; letter-spacing:0; min-height:46px; padding:3px; border-radius:10px; }
+.dc-words .cbtn:first-child { background:var(--paper); }
+.dc-words .cbtn:nth-child(2) { background:var(--yellow); }
+.dc-words .cbtn:nth-child(3) { background:var(--cyan); }
+.dc-poem footer { display:flex; flex-wrap:wrap; justify-content:center; gap:2px 13px; font:800 12px/1.22 var(--ui); color:#c0bce4; margin-top:6px; }
+.dc-poem-status { color:var(--cyan); }
+@media (width < 365px), (height < 540px) {
+  .dc-poem { --rule:25px; padding:6px 8px 9px; }
+  .dc-aside { padding:8px; font-size:14px; }
+  .dc-verses { font-size:13px; }
+  .dc-words .cbtn { font-size:16px; }
+}
+@media (height<485px) and (width>=510px) {
+  .dc-poem { width:min(680px,100% - 20px); }
+  .dc-page { grid-template-columns:36% 1fr; }
+  .dc-poet { grid-row:1 / 3; flex-direction:column-reverse; padding:4px 6px 0; justify-content:space-between; }
+  .dc-poet canvas { width:89px!important; }
+  .dc-aside { margin:0; text-align:center; }
+  .dc-aside::before { top:auto; bottom:-9px; left:50%; }
+  .dc-verses { font-size:clamp(13px,2.55vw,17px); }
 }

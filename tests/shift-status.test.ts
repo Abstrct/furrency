@@ -37,9 +37,14 @@ const timed = {...device, finished:true, estimate:'~40S', calling:true};
 assert.equal(workNotice(timed).title,'WAITING TO SEND · ~40S');
 assert.match(workNotice(timed).help,/Call solved.*once confirmed/);
 assert.equal(workNotice({...timed,calling:false}).title,'WAITING TO SEND · ~40S');
+const arriving = {...timed,finished:false};
+assert.equal(workNotice(arriving).title,'HOWLING HERE · ~40S');
+assert.equal(workNotice({...arriving,working:false}).title,'WAITING TO HOWL · ~40S');
+assert.equal(workNotice({...arriving,calling:false}).title,'HOWLING HERE');
 for (const patch of [{blocked:true},{ready:true},{sending:true},{leader:false},{enabled:false},
-  {autoSubmit:false},{unlocked:false},{finished:false}]) {
+  {autoSubmit:false},{unlocked:false}]) {
   assert(!workNotice({...timed,...patch}).title.includes('~'),'no stale timer '+JSON.stringify(patch));
+  if (!patch.ready) assert(!workNotice({...arriving,...patch}).title.includes('~'));
 }
 assert.equal(status({finished:true,ready:true}),'READY TO SEND');
 assert.equal(status({finished:true,ready:true,blocked:true}),'CLAIM ON HOLD');

@@ -70,10 +70,13 @@ export function workNotice(d: DeviceWork): Notice {
     return notice('READY TO SEND','Keep this tab open. Auto claim will send your finished Howl.');
   }
   if (!d.enabled) return notice('HOWL PAUSED','This device is resting. Turn Howl on to keep working.');
-  if (d.working) return notice('HOWLING HERE',d.autoSubmit ?
+  const callTime = d.calling && d.autoSubmit && d.estimate ? ' · '+d.estimate : '';
+  if (d.working) return notice('HOWLING HERE'+callTime,d.autoSubmit ?
     'Closing this tab stops the work here. Stay until the move is sent.' :
     'Stay in this tab. Auto claim is off, so the result will wait for you.');
-  return notice('WAITING TO HOWL','Keep this tab open. Your device waits for a turn or an easier beat.');
+  return notice('WAITING TO HOWL'+callTime,callTime ?
+    'Keep this tab open. You can play Sky Mail while I travel.' :
+    'Keep this tab open. Your device waits for a turn or an easier beat.');
 }
 
 /** Keep small shortages visible even if the compact HUD rounds them off. */

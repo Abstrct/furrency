@@ -11,6 +11,7 @@ import { alive, wyrmOf } from '../game/war';
 import { playerName } from '../realm';
 import { beastName } from '../lore';
 import { pow } from '../pow/pow';
+import { pendingHowlEta } from '../pow/howl';
 
 const action=(cls:string,icon:GlyphName,label:string,click:()=>void,disabled=false)=>
   h('button',{type:'button',class:cls,onclick:click,disabled},glyph(icon,20),label);
@@ -22,14 +23,17 @@ export const settingsNote=()=>settings()+'. '+(pow.settings.enabled && pow.setti
 
 /** A call in progress is visible in the Den, but it cannot fight yet.
  * Keep solo travel available even when the safest next step is at home. */
-export function soloTip(p:PlayerState) {
+export function soloTip(p:PlayerState, device?:Device) {
   const king=wyrmOf(p);
   if(!king || !alive(king) || !king.online)return '';
   const pack=[...p.structs.values()].filter(s=>s.id!==king.id && !s.destroyed && s.type?.category==='fleet');
   if(pack.some(s=>alive(s) && s.online))return '';
   const guard=pack.find(s=>s.built && s.type?.canDefend) || pack.find(s=>s.type?.canDefend);
   const tip=guard?(guard.built?'Wake ':'Wait for ')+beastName(guard.typeId):'Call a guard';
-  return 'Your king fights alone. '+tip+' in your Den.';
+  const eta = guard && !guard.built && device?.leader && device.unlocked && !device.paused
+    ? pendingHowlEta(pow.active.find(t=>t.kind==='build' && t.playerId===p.playerId && t.objectId===guard.id))
+    : '';
+  return 'Your king fights alone. '+tip+(eta ? ' · '+eta : ' in your Den.');
 }
 
 type Device = {unlocked:boolean; leader:boolean; paused:boolean};
@@ -104,7 +108,7 @@ export function briefing() {
         h('div',{class:'rp-plan',role:'status'},h('h1',null,title),
           !job && plan.detail && h('b',null,plan.detail),h('p',null,intro)));
       if(!job && plan.send) {
-        const solo=soloTip(p);
+        const solo=soloTip(p,device);
         body.append(solo ? h('a',{class:'rp-risk rp-solo',href:'#/den'},glyph('guard',20),
           h('span',null,h('b',null,solo),p.ore?' '+riskAtHome(p.ore):''),glyph('go',18)) :
           h('div',{class:'rp-risk'},glyph('den',20),riskAtHome(p.ore)));
