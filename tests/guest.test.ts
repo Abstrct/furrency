@@ -6,6 +6,7 @@ import { joinGuild } from '../src/game/onboard';
 import { readHome, saveHome, giveHeart } from '../src/game/home';
 import { readChief, saveChief } from '../src/game/chief';
 import { postcard, starCard, savedCards } from '../src/game/postcards';
+import { invite, readFestival, saveLantern, saveStars } from '../src/game/lantern';
 
 const store = new Map<string,string>();
 Object.defineProperty(globalThis, 'localStorage', { value: {
@@ -22,6 +23,10 @@ const look = {...readChief(), name: 'Miso' as const};
 saveChief(look);
 const token = postcard(guest,look);
 assert(starCard(token,null,true));
+invite('mole');
+saveLantern({shape:1,color:2,mark:3});
+saveStars(0,3);
+const progress = readFestival();
 
 const playerId = '1-725';
 Object.defineProperty(wallet, 'account', { value: (index:number)=>({ index,address:'test' }) });
@@ -35,6 +40,7 @@ Object.defineProperty(wallet, 'setAccount', { value: (_:number, patch:{playerId:
   assert.equal(first.companion, 4);
   assert.deepEqual(readChief(playerId), look);
   assert.deepEqual(savedCards(playerId),[token]);
+  assert.deepEqual(readFestival(playerId),progress);
   giveHeart(first);
   saveHome(first,playerId);
   count++;
@@ -46,7 +52,9 @@ assert.equal(readHome(playerId).firstToss?.score, 11);
 const decorated = readHome(playerId);
 decorated.items[0].x = 39;
 saveHome(decorated,playerId);
+invite('lunch');
+assert.notDeepEqual(readFestival(),progress);
 assert.equal(await joinGuild(0,'test','test'),playerId);
 assert.equal(count,2);
 assert.equal(readHome(playerId).hearts[4], 3);
-console.log('guest: room, first comic, pins and Chief present before account change, existing data preserved');
+console.log('guest: room, first comic, pins, Chief and festival present before account change, existing data preserved');

@@ -6,6 +6,7 @@
  * `GUILD{guildId}ADDRESS{address}NONCE{proxyNonce}`); the guild's transaction agent then
  * broadcasts MsgGuildMembershipJoinProxy. The new player id appears on chain a block or few later. */
 import { welcomeChief } from './chief';
+import { welcomeFestival } from './lantern';
 import { welcomeHome } from './home';
 import { welcomeCards } from './postcards';
 import { wallet } from '../wallet/wallet';
@@ -57,7 +58,7 @@ export async function joinGuild(index: number, guildId: string, username: string
   // guest inventory before those rooms read it or accept another pet / edit.
   function joined(playerId: string) {
     if (index === 0 && !acct?.playerId && wallet.account(index)?.address === acct?.address) {
-      for (const copy of [welcomeHome, welcomeChief, welcomeCards]) {
+      for (const copy of [welcomeHome, welcomeChief, welcomeCards, welcomeFestival]) {
         try { copy(playerId); } catch { /* Cosmetic storage cannot fail a signup. */ }
       }
     }
