@@ -46,8 +46,11 @@ const server = createServer((req, res) => {
   } else if (route === 'nook.webp' && edition === 'broken') res.end('bad response');
   else res.end(readFileSync(join(site.dir, route)));
 });
-// Use OFFLINE_GPU=1 to compare native presentation with software GL.
-const browser = await launchChrome({gpu:process.env.OFFLINE_GPU==='1',extraArgs:[
+// Keep the software run on the CPU for Canvas 2D. Emulating GPU drawing
+// with software GL can spend seconds compiling shaders on a cold profile.
+const gpu=process.env.OFFLINE_GPU==='1';
+const browser = await launchChrome({gpu,extraArgs:[
+  ...(gpu?[]:['--disable-accelerated-2d-canvas']),
   '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1',
   '--disable-background-networking',
 ]});
@@ -441,6 +444,18 @@ try {
   await wait(process.argv[3] ? ready : ctl+'?.textContent.includes("REMOVE")');
   await screen('.book-page:not(:disabled)');
   assert.match(await p.eval('document.querySelector(".book-page").ariaLabel'),/Green thumb/);
+  if (updated.paths.some(path=>/^assets\/passport-.*\.js$/.test(path))) {
+    // A new chapter must read real achievements from the previous edition
+    // with the origin still offline, even when it had no Passport screen.
+    await p.goto(root+'#/passport');
+    await screen('.ps-stamp[data-id="friends"][data-level="1"]');
+    if (initial.paths.some(path=>/^assets\/curling-.*\.js$/.test(path)))
+      await screen('.ps-stamp[data-id="curling"][data-level="1"]');
+    await screen('.ps-stamp[data-id="lantern"][data-level="1"]');
+    await shot('carried');
+    await healthy();
+    console.log('Passport recognized the earlier edition’s saved adventures while still offline.');
+  }
   await tap('.rail-more'); await shot('updated');
   await tap('.offline-control');
   await wait(ctl + '?.textContent.includes("SAVE GAME FILES")');

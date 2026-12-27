@@ -158,7 +158,12 @@ The full Cup playtest wins all six duels using real inputs in disposable profile
 replay scrubbing, the response to a challenge and an exact tie. Use `CUP_WIDTH` to isolate 320, 568, 390 or 1440.
 The offline harness creates its own local server and
 exercises interrupted installation, updates and removal. Give it two builds to check a real upgrade.
-Set `OFFLINE_GPU=1` to use native graphics for a second run alongside software rendering.
+Set `OFFLINE_GPU=1` to use native graphics for a second run alongside CPU Canvas rendering.
+To check a release archive, unpack it into a fresh directory. Pass that directory to
+`node qa/release.mjs` in place of `dist`. The check starts the container’s static server on a free
+loopback port with the relay off. It compares the responses with each original file, verifies the
+worker’s offline digests and checks MIME types, caching, install icons and compression. Add
+`--play` to earn stamps through the served game and skate on a rotating phone profile.
 
 ```bash
 node qa/gate.mjs http://127.0.0.1:5193/
@@ -207,6 +212,7 @@ node --import tsx qa/flight-rush.mjs http://127.0.0.1:5193/
 node qa/book.mjs http://127.0.0.1:5193/
 node qa/storage.mjs http://127.0.0.1:5193/
 node qa/offline.mjs dist
+node qa/release.mjs dist --play
 ```
 
 A check fails on:

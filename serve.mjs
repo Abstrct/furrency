@@ -119,7 +119,7 @@ const server = createServer((req, res) => {
     res.end('Server error');
   });
 });
-server.listen(PORT, HOST, () => console.log(`furrency on http://${HOST}:${PORT} (site: ${ROOT})`));
+server.listen(PORT, HOST, () => console.log(`furrency on http://${HOST}:${server.address().port} (site: ${ROOT})`));
 
 // `docker stop` sends SIGTERM to PID 1: finish in-flight requests, then go.
 for (const sig of ['SIGTERM', 'SIGINT']) {
