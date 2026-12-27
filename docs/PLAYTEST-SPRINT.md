@@ -743,67 +743,146 @@ Give two Chiefs something to accomplish together. A little comet has knocked the
 
 ### The first throw
 
-- [ ] 451 Try a visit, Yarn Toss and an existing challenge on a narrow phone and desktop. Identify what currently feels shared and what a friend can actually change.
-- [ ] 452 Put the new rink where a fresh guest and a returning Chief can find it.
-- [ ] 453 Show the Chief and a furry skating partner in the scene with their own looks intact.
-- [ ] 454 Tell the joke and show a reachable first star before asking anyone to read instructions.
-- [ ] 455 Make the first action obvious without autoplay or a mandatory tutorial.
-- [ ] 456 Aim with a thumb or pointer and show a useful path before a throw.
-- [ ] 457 Offer large aim and power controls that work without a drag or a steady hand.
-- [ ] 458 Provide keyboard aiming, power, launch and a safe way to undo.
-- [ ] 459 Let the player try a shot at their own pace, including a reduced motion option.
-- [ ] 460 Keep the next action within easy reach in portrait, landscape and wide desktop layouts.
+- [x] 451 Try a visit, Yarn Toss and an existing challenge on a narrow phone and desktop. Identify what currently feels shared and what a friend can actually change.
+- [x] 452 Put the new rink where a fresh guest and a returning Chief can find it.
+- [x] 453 Show the Chief and a furry skating partner in the scene with their own looks intact.
+- [x] 454 Tell the joke and show a reachable first star before asking anyone to read instructions.
+- [x] 455 Make the first action obvious without autoplay or a mandatory tutorial.
+- [x] 456 Aim with a thumb or pointer and show a useful path before a throw.
+- [x] 457 Offer large aim and power controls that work without a drag or a steady hand.
+- [x] 458 Provide keyboard aiming, power, launch and a safe way to undo.
+- [x] 459 Let the player try a shot at their own pace, including a reduced motion option.
+- [x] 460 Keep the next action within easy reach in portrait, landscape and wide desktop layouts.
 
 ### Make the ice fun
 
-- [ ] 461 Build a consistent rink in game units, independent of the phone shape or frame rate.
-- [ ] 462 Give the comet a believable push, glide, ricochet and stop.
-- [ ] 463 Prevent tunneling, corner escapes, jitter and perpetual motion even on a slow device.
-- [ ] 464 Make the aiming preview use the same physical rules as a shot.
-- [ ] 465 Let players discover a skillful bank or chain that a straight throw cannot match.
-- [ ] 466 Design at least six distinct hand-built constellations with varied approaches.
-- [ ] 467 Give each rink its own visual identity and a reason to try again.
-- [ ] 468 Reward a clear team goal. Make a narrow miss understandable and a perfect run memorable.
-- [ ] 469 Let a player undo their own mistake or restart a round without losing a previous best.
-- [ ] 470 Verify winnable routes with a deterministic replay and a second independent check on every rink.
+- [x] 461 Build a consistent rink in game units, independent of the phone shape or frame rate.
+- [x] 462 Give the comet a believable push, glide, ricochet and stop.
+- [x] 463 Prevent tunneling, corner escapes, jitter and perpetual motion even on a slow device.
+- [x] 464 Make the aiming preview use the same physical rules as a shot.
+- [x] 465 Let players discover a skillful bank or chain that a straight throw cannot match.
+- [x] 466 Design at least six distinct hand-built constellations with varied approaches.
+- [x] 467 Give each rink its own visual identity and a reason to try again.
+- [x] 468 Reward a clear team goal. Make a narrow miss understandable and a perfect run memorable.
+- [x] 469 Let a player undo their own mistake or restart a round without losing a previous best.
+- [x] 470 Verify winnable routes with a deterministic replay and a second independent check on every rink.
 
 ### A friend can change the story
 
-- [ ] 471 Give the two skaters different turns and show who has the next throw.
-- [ ] 472 Make pass-and-play clear, with an equally complete solo game.
-- [ ] 473 Let a friend continue a partly played rink from an invitation.
-- [ ] 474 Preview the exact contents of an invitation before copying anything.
-- [ ] 475 Share curated appearances and legal throws only. Keep account and room details out.
-- [ ] 476 Restore the starting layout and replay the turns to calculate the score.
-- [ ] 477 Prevent editing a partner’s earlier throws while continuing the invitation.
-- [ ] 478 Let a second device finish and send back a completed highlight.
-- [ ] 479 Give malformed, out-of-range, incomplete and future links a kind way out.
-- [ ] 480 Test a full round trip between isolated players. Do not publish or send anything.
+- [x] 471 Give the two skaters different turns and show who has the next throw.
+- [x] 472 Make pass-and-play clear, with an equally complete solo game.
+- [x] 473 Let a friend continue a partly played rink from an invitation.
+- [x] 474 Preview the exact contents of an invitation before copying anything.
+- [x] 475 Share curated appearances and legal throws only. Keep account and room details out.
+- [x] 476 Restore the starting layout and replay the turns to calculate the score.
+- [x] 477 Prevent editing a partner’s earlier throws while continuing the invitation.
+- [x] 478 Let a second device finish and send back a completed highlight.
+- [x] 479 Give malformed, out-of-range, incomplete and future links a kind way out.
+- [x] 480 Test a full round trip between isolated players. Do not publish or send anything.
 
 ### Make it feel like home
 
-- [ ] 481 Draw original rink scenery with reflections, rails, stars and visible depth.
-- [ ] 482 Animate the two skaters’ reactions, a trailing comet and the constellation lighting up.
-- [ ] 483 Use symbols, readable text and position as well as color to describe the game.
-- [ ] 484 Make hit, near miss and bank feel different with the existing sound controls respected.
-- [ ] 485 Give every partner a little personality. Celebrate a joint achievement.
-- [ ] 486 Offer a replay or a shareable illustrated souvenir of a finished round.
-- [ ] 487 Remember personal progress across visits without crediting a spectator.
-- [ ] 488 Preserve a guest’s progress upon the first Paw and keep different players separate.
-- [ ] 489 Handle offline play, damaged saves and unavailable storage without losing the game in hand.
-- [ ] 490 Let someone resume the rink from Explore and return from a detour without exposing a private invite.
+- [x] 481 Draw original rink scenery with reflections, rails, stars and visible depth.
+- [x] 482 Animate the two skaters’ reactions, a trailing comet and the constellation lighting up.
+- [x] 483 Use symbols, readable text and position as well as color to describe the game.
+- [x] 484 Make hit, near miss and bank feel different with the existing sound controls respected.
+- [x] 485 Give every partner a little personality. Celebrate a joint achievement.
+- [x] 486 Offer a replay or a shareable illustrated souvenir of a finished round.
+- [x] 487 Remember personal progress across visits without crediting a spectator.
+- [x] 488 Preserve a guest’s progress upon the first Paw and keep different players separate.
+- [x] 489 Handle offline play, damaged saves and unavailable storage without losing the game in hand.
+- [x] 490 Let someone resume the rink from Explore and return from a detour without exposing a private invite.
 
 ### Play it for real
 
-- [ ] 491 Play a full solo round on a 320×568 phone with one thumb.
-- [ ] 492 Complete a pass-and-play round in short landscape with no sideways scrolling.
-- [ ] 493 Play by keyboard on desktop from entry to a clear and a replay.
-- [ ] 494 Rotate a high-density phone during aim and during a shot. Open a menu during flight.
-- [ ] 495 Check a tablet, a long name, unusual ears or wings and reduced motion.
-- [ ] 496 Measure first use, time to react, speed on a slower CPU, idle drawing and cleanup.
-- [ ] 497 Stress simultaneous presses, pause and resume, stuck inputs, bad saves and switching profile.
-- [ ] 498 Check visits, existing Arcade games, Explore, old challenge links and an offline upgrade.
-- [ ] 499 Run types, unit suites, production build and nested public-read and outage checks.
-- [ ] 500 Repeat, repair anything frustrating, archive the verified build, update the evidence and plan the next fifty.
+- [x] 491 Play a full solo round on a 320×568 phone with one thumb.
+- [x] 492 Complete a pass-and-play round in short landscape with no sideways scrolling.
+- [x] 493 Play by keyboard on desktop from entry to a clear and a replay.
+- [x] 494 Rotate a high-density phone during aim and during a shot. Open a menu during flight.
+- [x] 495 Check a tablet, a long name, unusual ears or wings and reduced motion.
+- [x] 496 Measure first use, time to react, speed on a slower CPU, idle drawing and cleanup.
+- [x] 497 Stress simultaneous presses, pause and resume, stuck inputs, bad saves and switching profile.
+- [x] 498 Check visits, existing Arcade games, Explore, old challenge links and an offline upgrade.
+- [x] 499 Run types, unit suites, production build and nested public-read and outage checks.
+- [x] 500 Repeat, repair anything frustrating, archive the verified build, update the evidence and plan the next fifty.
 
 ## Round ten log
+- 10:04 PM. Played catch on a visit, opened a postcard and tried cave challenges at 320, 390, 568 and desktop widths. A visitor could pose with someone or try to beat them. There was no way to contribute the next move to a common win.
+- 10:12 PM. Made six rinks with their own landscapes, obstacles, winter partners and constellation reveals. A straight throw lights four of the six stars in Star Kite. At 24° right, power two finds the last two. The preview and flight use the same path. Checked all 4,530 throws from clear ice, 163 near misses closer than one ice unit, 19 back-to-back banks, three pickups between samples and 1,432 reachable hint decisions. Independently scored the paths. Each rink needs at least two shots and has a two-shot solution.
+- 10:16 PM. Found a 155 px rink on a small phone, a cropped name, a missing bat, a board that moved under the player and a confusing “No new stars” after picking up four. Added an expand control, bringing that board to about 280 px. Kept the aim, result and pause layouts steady. Switched Briar to Painted bat. Distinguished last-turn feedback from what the new aim will do. Corrected a blurry resize by watching the drawing surface directly.
+- 10:19 PM. Snowdrop and Pumpkin passed a game between two isolated browsers. The first throw lit two, the reply reached four, and Snowdrop finished the set. Checked the last turn, a miss, Undo and the winning alternative. The owner and visitor kept their independent games. Replayed both results. Tried nine bad links, disabled clipboard access and a reload. Kept all copies inside the test. Shortened the share panel to show the copy button in landscape and moved the photo controls beside the preview.
+- 10:21 PM. Verified all 221 species, every appearance choice, all 755 shot encodings, profile switches during a throw and a modal, handoff on first Paw, damaged records, competing tabs and unavailable or full storage. Corrected a case where an invalid short record could beat a real clear under quota pressure. Checked the full Explore directory at three sizes, the rotating map on a fourth, guest entry and return, all 24 pinned visits, Arcade and challenge replays. The production rink is a separate 21.48 kB gzipped script. The 3.97 kB print module waits until a photo is requested.
+- 10:23 PM. Completed all six rinks on a 320×568 touch profile with reduced motion. Reached 18/18, lost the first rink in four throws, undid the last miss and won with one medal. The three-medal best survived. A second player took over on a 568×320 phone. On a rotating 390×844 phone, tried two fingers, changed orientation during aim and flight, paused with More and resumed. Also played a tablet and a keyboard-only desktop clear and replay. Verified 60 layout checks across twenty sizes and decoded three 2400×1600 PNGs. Cold offline play restored a throw and opened the team photo. Both editions, a broken upgrade, two tabs and removal passed with 112 cached files.
+- 10:24 PM. In the final Chromium run, Arcade click to first rink draw took 46, 155, 269, 174 and 172 ms at 320×568, 568×320, 390×844, 768×1024 and 1340×830. The double-density 390 profile used 4× CPU slowdown. Longest observed aim input to draw there was 6.1 ms. Second-flight 95th percentile drawing intervals were 18.1–18.6 ms across the four animated profiles. The reduced-motion profile used two frames. Checked zero extra rink draws over 500 ms idle, released canvases and no response to H after leaving. These are emulations on one machine.
+- 10:25 PM. Both type checks, all 40 unit suites and all 100 nested production public-read and outage checks passed. Reopened the ZIP and compared all 119 files with the build. Saved 42 captures and the checks with it. The next round brings earned progress together on one page. The ferry can already suggest one return trip, but it takes several visits to see which adventures a Chief has finished.
+
+## Round eleven · Cloud Ferry Passport
+
+A Chief can collect lanterns, medals, ribbons and stories, yet it takes several visits to find out how far they’ve come. Make one little book they’ll want to open, fill with stamps and keep. It should work on the first visit and after months away. The book reflects existing local play. No daily penalties, live orders, public profile or second record of earned progress.
+
+### A reason to come back
+
+- [ ] 501 Try to pick up yesterday’s adventure on the ferry and in the Nook. Look for a way to tell what’s still out there.
+- [ ] 502 Give the map a clear way to open the Passport on desktop and phone.
+- [ ] 503 Make a second entrance from the owner’s Nook. Leave guest postcards and private visits alone.
+- [ ] 504 Make the first page feel like an illustrated travel book belonging to this Chief.
+- [ ] 505 Show all six destinations and how far the Chief has come.
+- [ ] 506 Give a brand new guest a small goal achievable without a Paw.
+- [ ] 507 Give a returning Chief a specific suggestion from unfinished collections.
+- [ ] 508 Put a paused duel or unfinished rink ahead of a fresh outing.
+- [ ] 509 Vary the suggested outing on different days. Never expire an achievement or take one away for missing a day.
+- [ ] 510 Let a player explore freely after earning everything.
+
+### Make the stamps mean something
+
+- [ ] 511 Count saved friendship ribbons from all 15 pals.
+- [ ] 512 Count the five Lantern Night invitations.
+- [ ] 513 Count the six Moonberry rivals beaten using their actual winning moves.
+- [ ] 514 Count the six Star Curling constellations from verified local throws.
+- [ ] 515 Count a Masquerade act only when the saved costume meets its wishes.
+- [ ] 516 Count earned raid practice stars. Leave the live Den and its trophies alone.
+- [ ] 517 Give each collection a first stamp and a different finish for completing the set.
+- [ ] 518 Carry over past play automatically. Keep seasonal parcels and Comics intact.
+- [ ] 519 Keep the next step useful for partial progress and for someone with one missing piece.
+- [ ] 520 Return to the right activity from every page. Avoid surprise transactions, invite tokens and stale links.
+
+### Worth keeping
+
+- [ ] 521 Draw six original stamps with different subjects, shapes and lettering.
+- [ ] 522 Make the unearned designs intriguing and readable.
+- [ ] 523 Give earned stamps a satisfying ink impression with a replayable reaction.
+- [ ] 524 Make gold editions easy to recognize in grayscale.
+- [ ] 525 Layer the player’s Chief, chosen colors and outfit into the artwork.
+- [ ] 526 Give each stop a small story, observation or joke from a local.
+- [ ] 527 Build a high resolution keepsake for a collection in progress.
+- [ ] 528 Give a full set a special illustrated finish.
+- [ ] 529 Show the print preview before saving. Keep the image free of identifiers and activity links.
+- [ ] 530 Decode a real PNG. Handle failure, cancellation and repeated visits to the print shop.
+
+### Bring it everywhere
+
+- [ ] 531 Keep all six stamp actions operable by keyboard, touch and pointer.
+- [ ] 532 Label the stamps, progress and goals for a screen reader.
+- [ ] 533 Keep focus on the chosen stop and restore it after a dialog.
+- [ ] 534 Honor reduced motion and sound preferences.
+- [ ] 535 Fit small phones, landscape, tablets, laptop windows and large monitors.
+- [ ] 536 Keep the book responsive at high density on a slower CPU.
+- [ ] 537 Keep the title and map free of the book’s drawing and scoring code until requested.
+- [ ] 538 Stop animation when still or covered and release resources on exit.
+- [ ] 539 Re-read the right book after changing Paw, including during a preview.
+- [ ] 540 Handle disabled storage, broken records and changes from another tab.
+
+### Travel on it
+
+- [ ] 541 Get a first stamp through actual play from a blank profile and come back to see it.
+- [ ] 542 Reopen as a returning guest, follow a suggestion and see progress change.
+- [ ] 543 Test an incomplete set, six first stamps, a fully gilded book and nearly complete collections.
+- [ ] 544 Check a long Chief name, tall ears and wide wings at phone and print sizes.
+- [ ] 545 Try keyboard-only play from the first entrance to a game and back.
+- [ ] 546 Rotate mid-visit, take a detour and come back without stale overlays.
+- [ ] 547 Check a cold offline book, an upgrade, browser history and old visit links.
+- [ ] 548 Retest the map, first arrival and any affected aspect of the Nook.
+- [ ] 549 Run types, unit suites, a production build and nested public-read and outage checks.
+- [ ] 550 Fix regressions, replay the affected journeys, document the evidence and prepare the final playable build.
+
+## Round eleven log
