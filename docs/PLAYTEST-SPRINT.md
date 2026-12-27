@@ -822,67 +822,149 @@ A Chief can collect lanterns, medals, ribbons and stories, yet it takes several 
 
 ### A reason to come back
 
-- [ ] 501 Try to pick up yesterday’s adventure on the ferry and in the Nook. Look for a way to tell what’s still out there.
-- [ ] 502 Give the map a clear way to open the Passport on desktop and phone.
-- [ ] 503 Make a second entrance from the owner’s Nook. Leave guest postcards and private visits alone.
-- [ ] 504 Make the first page feel like an illustrated travel book belonging to this Chief.
-- [ ] 505 Show all six destinations and how far the Chief has come.
-- [ ] 506 Give a brand new guest a small goal achievable without a Paw.
-- [ ] 507 Give a returning Chief a specific suggestion from unfinished collections.
-- [ ] 508 Put a paused duel or unfinished rink ahead of a fresh outing.
-- [ ] 509 Vary the suggested outing on different days. Never expire an achievement or take one away for missing a day.
-- [ ] 510 Let a player explore freely after earning everything.
+- [x] 501 Try to pick up yesterday’s adventure on the ferry and in the Nook. Look for a way to tell what’s still out there.
+- [x] 502 Give the map a clear way to open the Passport on desktop and phone.
+- [x] 503 Make a second entrance from the owner’s Nook. Leave guest postcards and private visits alone.
+- [x] 504 Make the first page feel like an illustrated travel book belonging to this Chief.
+- [x] 505 Show all six destinations and how far the Chief has come.
+- [x] 506 Give a brand new guest a small goal achievable without a Paw.
+- [x] 507 Give a returning Chief a specific suggestion from unfinished collections.
+- [x] 508 Put a paused duel or unfinished rink ahead of a fresh outing.
+- [x] 509 Vary the suggested outing on different days. Never expire an achievement or take one away for missing a day.
+- [x] 510 Let a player explore freely after earning everything.
 
 ### Make the stamps mean something
 
-- [ ] 511 Count saved friendship ribbons from all 15 pals.
-- [ ] 512 Count the five Lantern Night invitations.
-- [ ] 513 Count the six Moonberry rivals beaten using their actual winning moves.
-- [ ] 514 Count the six Star Curling constellations from verified local throws.
-- [ ] 515 Count a Masquerade act only when the saved costume meets its wishes.
-- [ ] 516 Count earned raid practice stars. Leave the live Den and its trophies alone.
-- [ ] 517 Give each collection a first stamp and a different finish for completing the set.
-- [ ] 518 Carry over past play automatically. Keep seasonal parcels and Comics intact.
-- [ ] 519 Keep the next step useful for partial progress and for someone with one missing piece.
-- [ ] 520 Return to the right activity from every page. Avoid surprise transactions, invite tokens and stale links.
+- [x] 511 Count saved friendship ribbons from all 15 pals.
+- [x] 512 Count the five Lantern Night invitations.
+- [x] 513 Count the six Moonberry rivals beaten using their actual winning moves.
+- [x] 514 Count the six Star Curling constellations from verified local throws.
+- [x] 515 Count a Masquerade act only when the saved costume meets its wishes.
+- [x] 516 Count earned raid practice stars. Leave the live Den and its trophies alone.
+- [x] 517 Give each collection a first stamp and a different finish for completing the set.
+- [x] 518 Carry over past play automatically. Keep seasonal parcels and Comics intact.
+- [x] 519 Keep the next step useful for partial progress and for someone with one missing piece.
+- [x] 520 Return to the right activity from every page. Avoid surprise transactions, invite tokens and stale links.
 
 ### Worth keeping
 
-- [ ] 521 Draw six original stamps with different subjects, shapes and lettering.
-- [ ] 522 Make the unearned designs intriguing and readable.
-- [ ] 523 Give earned stamps a satisfying ink impression with a replayable reaction.
-- [ ] 524 Make gold editions easy to recognize in grayscale.
-- [ ] 525 Layer the player’s Chief, chosen colors and outfit into the artwork.
-- [ ] 526 Give each stop a small story, observation or joke from a local.
-- [ ] 527 Build a high resolution keepsake for a collection in progress.
-- [ ] 528 Give a full set a special illustrated finish.
-- [ ] 529 Show the print preview before saving. Keep the image free of identifiers and activity links.
-- [ ] 530 Decode a real PNG. Handle failure, cancellation and repeated visits to the print shop.
+- [x] 521 Draw six original stamps with different subjects, shapes and lettering.
+- [x] 522 Make the unearned designs intriguing and readable.
+- [x] 523 Give earned stamps a satisfying ink impression with a replayable reaction.
+- [x] 524 Make gold editions easy to recognize in grayscale.
+- [x] 525 Layer the player’s Chief, chosen colors and outfit into the artwork.
+- [x] 526 Give each stop a small story, observation or joke from a local.
+- [x] 527 Build a high resolution keepsake for a collection in progress.
+- [x] 528 Give a full set a special illustrated finish.
+- [x] 529 Show the print preview before saving. Keep the image free of identifiers and activity links.
+- [x] 530 Decode a real PNG. Handle failure, cancellation and repeated visits to the print shop.
 
 ### Bring it everywhere
 
-- [ ] 531 Keep all six stamp actions operable by keyboard, touch and pointer.
-- [ ] 532 Label the stamps, progress and goals for a screen reader.
-- [ ] 533 Keep focus on the chosen stop and restore it after a dialog.
-- [ ] 534 Honor reduced motion and sound preferences.
-- [ ] 535 Fit small phones, landscape, tablets, laptop windows and large monitors.
-- [ ] 536 Keep the book responsive at high density on a slower CPU.
-- [ ] 537 Keep the title and map free of the book’s drawing and scoring code until requested.
-- [ ] 538 Stop animation when still or covered and release resources on exit.
-- [ ] 539 Re-read the right book after changing Paw, including during a preview.
-- [ ] 540 Handle disabled storage, broken records and changes from another tab.
+- [x] 531 Keep all six stamp actions operable by keyboard, touch and pointer.
+- [x] 532 Label the stamps, progress and goals for a screen reader.
+- [x] 533 Keep focus on the chosen stop and restore it after a dialog.
+- [x] 534 Honor reduced motion and sound preferences.
+- [x] 535 Fit small phones, landscape, tablets, laptop windows and large monitors.
+- [x] 536 Keep the book responsive at high density on a slower CPU.
+- [x] 537 Keep the title and map free of the book’s drawing and scoring code until requested.
+- [x] 538 Stop animation when still or covered and release resources on exit.
+- [x] 539 Re-read the right book after changing Paw, including during a preview.
+- [x] 540 Handle disabled storage, broken records and changes from another tab.
 
 ### Travel on it
 
-- [ ] 541 Get a first stamp through actual play from a blank profile and come back to see it.
-- [ ] 542 Reopen as a returning guest, follow a suggestion and see progress change.
-- [ ] 543 Test an incomplete set, six first stamps, a fully gilded book and nearly complete collections.
-- [ ] 544 Check a long Chief name, tall ears and wide wings at phone and print sizes.
-- [ ] 545 Try keyboard-only play from the first entrance to a game and back.
-- [ ] 546 Rotate mid-visit, take a detour and come back without stale overlays.
-- [ ] 547 Check a cold offline book, an upgrade, browser history and old visit links.
-- [ ] 548 Retest the map, first arrival and any affected aspect of the Nook.
-- [ ] 549 Run types, unit suites, a production build and nested public-read and outage checks.
-- [ ] 550 Fix regressions, replay the affected journeys, document the evidence and prepare the final playable build.
+- [x] 541 Get a first stamp through actual play from a blank profile and come back to see it.
+- [x] 542 Reopen as a returning guest, follow a suggestion and see progress change.
+- [x] 543 Test an incomplete set, six first stamps, a fully gilded book and nearly complete collections.
+- [x] 544 Check a long Chief name, tall ears and wide wings at phone and print sizes.
+- [x] 545 Try keyboard-only play from the first entrance to a game and back.
+- [x] 546 Rotate mid-visit, take a detour and come back without stale overlays.
+- [x] 547 Check a cold offline book, an upgrade, browser history and old visit links.
+- [x] 548 Retest the map, first arrival and any affected aspect of the Nook.
+- [x] 549 Run types, unit suites, a production build and nested public-read and outage checks.
+- [x] 550 Fix regressions, replay the affected journeys, document the evidence and prepare the final playable build.
 
 ## Round eleven log
+- 10:27 PM. A fresh guest tossed a comet, returned by ferry, gave daisies to Boulder Boar and reopened the Nook. The ferry remembered the rink. There was nowhere to see both achievements and choose a third. Repeated this on a small phone, in landscape and on desktop.
+- 10:33 PM. Added the Passport to Explore, All stops, the owner’s Nook and More. The six stamp designs use ink for the first win and a crown, stars and gold for a complete collection. The book reads the original saves. It never writes a second score. A newcomer gets a gift to choose. Later suggestions favor unfinished duels and throws. Someone who finishes every set can still play. Checked all 41 single gaps, 15 ribbons, five invitations, six Cup victories, six local rinks, six qualifying performances and nine practice stars. Tested local dates across daylight saving and the date line.
+- 10:36 PM. The first 320×480 ticket was cut off and a short landscape portrait measured only 35 px. Reworked the spread, enlarged the portrait, distinguished Surprise me from Today’s pick and kept all six targets in reach. Fixed a tilted ferry title on tablet and a cut-off Studio destination. Checked 28 sizes × six stamp choices and 32 sizes × seven islands. Selection leaves the map in place.
+- 10:40 PM. Tested 72 badge renders, every species, split eyes, long names and wings. Decoded four art proofs. Changing private state and suggestions left the printed pixels identical. In a second tab, moved from fresh to six first stamps, near-complete and all gold. Changed the active Paw during a print, closed the preview during a save, denied storage and retried a failed image. Two 2400×1600 downloads decoded in memory and matched the proofs. The reader and print shop load separately at 11.71 and 4.84 kB gzipped.
+- 10:46 PM. Caught a long freeze hidden by quick menu rendering. In four unmuted-effects guest profiles, opening the first audio context took 25 to 2,684 ms. After fixing menu taps the first gift still blocked for 2,500 to 6,991 ms in seven more trials. Short cues now play from an in-memory waveform or the same effect rendered offline. Keep an already-running sound graph for people who turn it on. The seven repeat journeys showed no live audio context opens or long tasks between the map and first ribbon. Touch feedback waits for a committed click. Muting stops delayed starts, including a stalled player that had already accepted the sound.
+- 10:53 PM. A delayed clan answer could assign the previous Chief to a replacement Paw at the same slot. Bound the continuation to the original address. Nine simulated changes now stop safely. An unchanged Paw signs once, retries the identical request and receives its guest inventory. The Auto review explains that opening the map leaves Auto running and leaving Prowl stops it. Replayed each review and an intercepted journey through the first shard at 320, 568, 390, 768 and 1340 widths. Verified the stop and cancellation controls, duplicate taps, uncertain receipts, retreat and four endings. No live orders.
+- 10:55 PM. After a first win, finding More was an unnecessary extra puzzle. Trips out of the book now give you a yellow Stamps ticket. Glow stays in More. At 320×568, earned all six stamps through the controls, including a two-throw rink interrupted after throw one. Returned through the ticket, More and browser history. Reloaded all six. Earned two stamps each on landscape, a rotating double-density phone at 4× CPU slowdown, tablet and keyboard-only desktop. Opening took 39, 211, 299, 195 and 57 ms respectively including transitions. Selection through two frames took 19 to 33 ms. Checked idle paint counts, canvas release, dialog focus, printable PNGs and reduced motion. Replayed guest and visitor paths, the 33 destinations and Back, profile switches, all 24 pinned visits, title, Daily and the first arrival.
+- 10:56 PM. The phone and desktop sound fixtures decoded twelve effects, exercised autoplay refusals, rapid input, stalled playback, mute during rendering, reload, cache eviction and an explicitly enabled sound graph. The nine gameplay calls took at most 1.6 ms of synchronous setup normally and 9.4 ms at 4× CPU slowdown. No long tasks in those runs. Measured playback requests in muted Chromium. Physical speakers, browser autoplay differences and latency at an explicit sound or music toggle remain unverified.
+- 10:58 PM. Two cold offline tests timed out at the rink when using emulated GPU rendering. A frame trace showed a 4.47 s gap even with effects off. Native graphics took 2.63 and 1.44 seconds for the two throws, including flight. Added a CPU Canvas pass to exercise software drawing without the graphics emulator translating the 2D work. Both modes now pass the full installation, broken update, recovery, two tabs and removal at the original timeouts. Upgraded from the previous archive with 112 cached files to this edition with 119. Reopened offline to see the ribbon, invitation and rink stamps alongside the unfinished Cup. The graphics emulator can still stall under load.
+- 10:59 PM. At 55d8d0f the server test compares every file in an unpacked release and checks all offline digests. The ZIP matched 126 production files. It served 5,168,304 bytes as 4,201,025 compressed bytes. Played directly from that extraction at all five sizes. On the throttled phone the largest aim-to-draw time was 7.2 ms and the 95th percentile frame interval was 18.1 ms. Saved 58 captures, logs and a separate Highlights gallery. Checked its filters and original-size views at 14 sizes, tested touch and verified the packaged gallery against its 13 source images.
+- 11:02 PM. Both TypeScript projects, all 42 unit suites and two nested 104-case sweeps passed. The second sweep used the committed game and covered all 26 routes on desktop and phone with public reads and again with a simulated outage. Started closing verification. The archive is Furrency-Passport.zip. An independent build gets a new offline edition by design. With the same edition ID all 126 files matched the preview and extraction byte for byte.
+
+## Round twelve · Final release checks
+
+The last pass verifies the game a player would actually open. Treat these as checks, not a feature count. Start the full root smoke run early. The final fifteen minutes are for release verification, recording evidence and leaving a playable build. Keep every live order synthetic. Leave the two existing local servers and untracked editor settings alone.
+
+### Take the game out of the box
+
+- [ ] 551 Confirm the sprint branch, base commit and clean tracked worktree.
+- [ ] 552 Recheck both TypeScript projects against the committed tree.
+- [ ] 553 Rerun the complete unit suite and verify the two new suites are included.
+- [ ] 554 Build in a separate directory and compare it against the playable release without disrupting the preview.
+- [ ] 555 Check the archive for unexpected files and compare every extracted file with the build.
+- [ ] 556 Verify the static host serves the entry point and matching modules under real HTTP.
+- [ ] 557 Recheck offline digests, icon paths and scope from the unpacked build.
+- [ ] 558 Confirm that assets revalidate appropriately and a missing script returns a real error.
+- [ ] 559 Record the final ZIP size, file count and checksum.
+- [ ] 560 Verify the local preview URL serves the current release.
+
+### Exercise fresh and returning players
+
+- [ ] 561 Sweep all 26 routes on desktop under the root path with anonymous public reads.
+- [ ] 562 Do the same in a fresh phone profile.
+- [ ] 563 Repeat with the public node unavailable on desktop.
+- [ ] 564 Repeat the outage case on a phone. Watch for a false live indicator.
+- [ ] 565 Confirm the final project subpath sweep from the last round ran the same game code.
+- [ ] 566 Verify title choices, first guest, return and continuing a saved game.
+- [ ] 567 Follow every ferry destination from the shortest supported phone and return.
+- [ ] 568 Follow every ferry destination by keyboard at desktop size.
+- [ ] 569 Confirm a detour pauses a timed game, and see how the player can resume it.
+- [ ] 570 Check the owner and visitor versions of the Nook after the return ticket change.
+
+### Give each adventure a turn
+
+- [ ] 571 Deliver a real first gift and revisit its ribbon from the newest release.
+- [ ] 572 Finish the five errands and show a saved lantern in its parade.
+- [ ] 573 Make a picture with a second Chief and decode an exported keepsake.
+- [ ] 574 Win all six bakery duels on one profile and check the championship result.
+- [ ] 575 Reverse a decision in the nine-day Dig & Forge rehearsal.
+- [ ] 576 Verify a split-eye look and a saved portrait or character sheet.
+- [ ] 577 Take a tailored outfit through the theatre and inspect the cast album.
+- [ ] 578 Exchange a Star Curling invitation between two isolated Chiefs.
+- [ ] 579 Verify a rotating, throttled rink from the release files and record the aim and flight timings.
+- [ ] 580 Inspect a six-stamp Passport from normal play and verify that real progress survives a reload.
+
+### Trust the right report
+
+- [ ] 581 Verify a delayed clan reply cannot affect a replacement Paw.
+- [ ] 582 Confirm a normal synthetic retry uses one signature and preserves guest progress.
+- [ ] 583 Check the first arrival, wait and handoff with intercepted actions on phone and desktop.
+- [ ] 584 Verify the new Auto explanation and its safe default in the smallest Prowl review.
+- [ ] 585 Confirm a changed opponent stops Auto and old controls cannot cancel a newer move.
+- [ ] 586 Check the pause, unknown-receipt and retry paths against the recorded order counts.
+- [ ] 587 Check four possible endings and the scope of an individual Chief’s log.
+- [ ] 588 Verify the payout display follows the correct Chief, day and Kin.
+- [ ] 589 Confirm the public read sweep shows the game’s own vocabulary.
+- [ ] 590 Record which checks used live public data and which used synthetic fixtures.
+
+### Leave a playable release
+
+- [ ] 591 Verify forward migration from the previous archive and that saved stamps appear while offline.
+- [ ] 592 Check recovery after a broken download, waiting updates with two tabs and removal.
+- [ ] 593 Review first-action timings in default and slowed settings. Record the distinction between playback request and audibility.
+- [ ] 594 Check the cold CPU Canvas and native graphics evidence and report any unresolved performance risk.
+- [ ] 595 Check the highlights gallery’s desktop and phone views, image references and sample captions.
+- [ ] 596 Put the final game, highlights, logs and repeatable QA commands within easy reach.
+- [ ] 597 Preserve the earlier archives alongside the final game.
+- [ ] 598 Verify no temporary profiles, local account data or editor settings entered the branch or game archive.
+- [ ] 599 Save the evidence on the local branch and run the full diff and status checks.
+- [ ] 600 Record remaining physical-device and network limitations for handoff.
+
+## Final verification log
