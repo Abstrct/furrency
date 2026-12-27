@@ -504,67 +504,146 @@ The world has places to go. Let people recognize themselves when they get there.
 
 ### Start in the mirror
 
-- [ ] 301 Make a favorite character at 320×568 and with a desktop keyboard. Save it, switch species and return. Record the hard parts, frame costs and any lost choices.
-- [ ] 302 Save representative old-look, postcard, photo invite and challenge fixtures before changing any format.
-- [ ] 303 Put expressive choices where a new guest looking for color will discover them.
-- [ ] 304 Show both a useful portrait size and the next choice without a blind scroll.
-- [ ] 305 Make a preview of a tiny marking or pupil readable before committing.
-- [ ] 306 Tell the player which side they’re changing, using the same orientation as the mirror.
-- [ ] 307 Give a player a way to try two looks against one another without filling a saved slot.
-- [ ] 308 Preserve Undo and Redo across changes to more than one color.
-- [ ] 309 Make returning to a species’ original colors reversible.
-- [ ] 310 Keep the saved-here or temporary notice honest after a failed write.
+- [x] 301 Make a favorite character at 320×568 and with a desktop keyboard. Save it, switch species and return. Record the hard parts, frame costs and any lost choices.
+- [x] 302 Save representative old-look, postcard, photo invite and challenge fixtures before changing any format.
+- [x] 303 Put expressive choices where a new guest looking for color will discover them.
+- [x] 304 Show both a useful portrait size and the next choice without a blind scroll.
+- [x] 305 Make a preview of a tiny marking or pupil readable before committing.
+- [x] 306 Tell the player which side they’re changing, using the same orientation as the mirror.
+- [x] 307 Give a player a way to try two looks against one another without filling a saved slot.
+- [x] 308 Preserve Undo and Redo across changes to more than one color.
+- [x] 309 Make returning to a species’ original colors reversible.
+- [x] 310 Keep the saved-here or temporary notice honest after a failed write.
 
 ### Looks with personality
 
-- [ ] 311 Give the two eyes independent color choices.
-- [ ] 312 Make matching the eyes again a single deliberate action.
-- [ ] 313 Let a player choose a marking color independently of their base coat.
-- [ ] 314 Offer at least one more separately colored feature with a clear silhouette.
-- [ ] 315 Add several illustrated markings with different shapes, including an asymmetric one.
-- [ ] 316 Check that custom patterns follow the face without painting over the eyes or mouth.
-- [ ] 317 Keep a pale-on-pale or dark-on-dark combination legible or show why the change is subtle.
-- [ ] 318 Test the new choices with wings, hats, horns, tall ears, no ears and no tail.
-- [ ] 319 Make color names available without relying on hue or hover.
-- [ ] 320 Let a player keep their favorite details during a random roll.
+- [x] 311 Give the two eyes independent color choices.
+- [x] 312 Make matching the eyes again a single deliberate action.
+- [x] 313 Let a player choose a marking color independently of their base coat.
+- [x] 314 Offer at least one more separately colored feature with a clear silhouette.
+- [x] 315 Add several illustrated markings with different shapes, including an asymmetric one.
+- [x] 316 Check that custom patterns follow the face without painting over the eyes or mouth.
+- [x] 317 Keep a pale-on-pale or dark-on-dark combination legible or show why the change is subtle.
+- [x] 318 Test the new choices with wings, hats, horns, tall ears, no ears and no tail.
+- [x] 319 Make color names available without relying on hue or hover.
+- [x] 320 Let a player keep their favorite details during a random roll.
 
 ### A character sheet to keep
 
-- [ ] 321 Design a printable, illustrated character sheet for the current Chief.
-- [ ] 322 Feature a large hero pose with a clear view of the face.
-- [ ] 323 Include several expressions or gestures that are actually drawn in different poses.
-- [ ] 324 Give the sheet a legible coat, markings, eyes and outfit palette sampled from the renderer.
-- [ ] 325 Show the chosen nickname and species with room for the longest combinations.
-- [ ] 326 Give a Chief a choice of print treatments or backdrops.
-- [ ] 327 Make the sheet preview large enough to appreciate and easy to return from.
-- [ ] 328 Offer an actual high-resolution PNG without a sign-up or third-party service.
-- [ ] 329 Check the file dimensions, sampled colors and content using the downloaded file.
-- [ ] 330 Make it clear how to keep the picture if a save is blocked.
+- [x] 321 Design a printable, illustrated character sheet for the current Chief.
+- [x] 322 Feature a large hero pose with a clear view of the face.
+- [x] 323 Include several expressions or gestures that are actually drawn in different poses.
+- [x] 324 Give the sheet a legible coat, markings, eyes and outfit palette sampled from the renderer.
+- [x] 325 Show the chosen nickname and species with room for the longest combinations.
+- [x] 326 Give a Chief a choice of print treatments or backdrops.
+- [x] 327 Make the sheet preview large enough to appreciate and easy to return from.
+- [x] 328 Offer an actual high-resolution PNG without a sign-up or third-party service.
+- [x] 329 Check the file dimensions, sampled colors and content using the downloaded file.
+- [x] 330 Make it clear how to keep the picture if a save is blocked.
 
 ### Bring the look along
 
-- [ ] 331 Safely read previously saved Chiefs, locks and full wardrobes.
-- [ ] 332 Retain the old appearance when every new setting is at its default.
-- [ ] 333 Check that saving, wearing and borrowing preserve the intended parts only.
-- [ ] 334 Preserve the look through a reload, two profiles and a guest-to-first-Paw rehearsal.
-- [ ] 335 Check today’s and older postcard, pin and Double Take links, including one with an attached game.
-- [ ] 336 Reject malformed, oversized and unknown appearance inputs. No supplied text, paint instructions or remote assets.
-- [ ] 337 Show a customized Chief in the room, stickers and at least one story or celebration.
-- [ ] 338 Pose a custom Chief with a second player with different markings. Check both in the photo export.
-- [ ] 339 Keep a visitor read-only and a recipient’s own wardrobe intact.
-- [ ] 340 Keep appearance information and print options out of live orders and account recovery.
+- [x] 331 Safely read previously saved Chiefs, locks and full wardrobes.
+- [x] 332 Retain the old appearance when every new setting is at its default.
+- [x] 333 Check that saving, wearing and borrowing preserve the intended parts only.
+- [x] 334 Preserve the look through a reload, two profiles and a guest-to-first-Paw rehearsal.
+- [x] 335 Check today’s and older postcard, pin and Double Take links, including one with an attached game.
+- [x] 336 Reject malformed, oversized and unknown appearance inputs. No supplied text, paint instructions or remote assets.
+- [x] 337 Show a customized Chief in the room, stickers and at least one story or celebration.
+- [x] 338 Pose a custom Chief with a second player with different markings. Check both in the photo export.
+- [x] 339 Keep a visitor read-only and a recipient’s own wardrobe intact.
+- [x] 340 Keep appearance information and print options out of live orders and account recovery.
 
 ### Ship it beautifully
 
-- [ ] 341 Check the minimum, most ornate and most contrasting looks across every family.
-- [ ] 342 Exercise the editor and print preview at 320 portrait and 568 landscape with touch.
-- [ ] 343 Try tablet sizes and rotate a phone during editing and in the print preview.
-- [ ] 344 Complete creation, saving, comparison and printing by keyboard with reduced motion.
-- [ ] 345 Measure opening, changing colors and exporting on desktop and a throttled phone.
-- [ ] 346 Reduce redundant painting or unnecessary downloads and verify hidden or closed editors stay quiet.
-- [ ] 347 Open a new look offline and make a print while disconnected.
-- [ ] 348 Run the full project checks, production build and the desktop and phone public-read and outage sweeps.
-- [ ] 349 Replay the opening challenge, compare it to the baseline and fix the weakest moment.
-- [ ] 350 Archive the verified build and representative artwork, update the record and plan the next fifty.
+- [x] 341 Check the minimum, most ornate and most contrasting looks across every family.
+- [x] 342 Exercise the editor and print preview at 320 portrait and 568 landscape with touch.
+- [x] 343 Try tablet sizes and rotate a phone during editing and in the print preview.
+- [x] 344 Complete creation, saving, comparison and printing by keyboard with reduced motion.
+- [x] 345 Measure opening, changing colors and exporting on desktop and a throttled phone.
+- [x] 346 Reduce redundant painting or unnecessary downloads and verify hidden or closed editors stay quiet.
+- [x] 347 Open a new look offline and make a print while disconnected.
+- [x] 348 Run the full project checks, production build and the desktop and phone public-read and outage sweeps.
+- [x] 349 Replay the opening challenge, compare it to the baseline and fix the weakest moment.
+- [x] 350 Archive the verified build and representative artwork, update the record and plan the next fifty.
 
 ## Round seven log
+
+- 8:54 PM Toronto. Saved a Cocoa Fox, tried another species and restored the slot at 320×568, 568×320, 390×844 with 4× CPU slowdown and 1280×780. The appearance survived. The phone could only see unlabeled swatches, eyes were below every marking and comparing meant using a permanent slot. The forward-only keyboard walk took 106 Tabs. The throttled phone took 66 ms to show the old Coat panel and 27–28 ms to change a color. Captured legacy Chiefs, postcards, a replay visit, photo link and 258 reference illustrations before changing the format.
+- 9:00 PM. Colors now opens directly to Fur, Marks, Eyes or Tail. Added Comet, Swoop, Constellation and Petals, separate eye colors with Match, dyed tails, a mark palette and reversible natural colors. Compare keeps one temporary look beside the one you’re wearing. The old eyes lock still protects both eyes. All 2,197 combinations of the three new color choices passed round trips. A full room, legacy pins, full wardrobes, old challenges and first-Paw handoff all passed against synthetic data.
+- 9:03 PM. Checked 1,738 renders covering 221 species, 21 families, all 16 markings and the wing and tail combinations. All 258 old portraits were identical pixel for pixel. Widened dyed cheeks for large-eyed species and fixed the wing tips hiding some tails. The right sitter’s signature appeared on the wrong side in Double Take. Corrected the reflection and checked eye and pattern positions in an actual 2400×1600 print before and after swapping places. Revisited two Chiefs, the Nook, Stickers, the parade and read-only visits at 320 and 1280.
+- 9:08 PM. A quick switch from Compare into the print shop left an empty box when the previous Close arrived late. Fixed it, along with the missing left edge on enlarged proofs, clipped short-landscape controls and focus after the last Redo. Confirmed readable fallback artwork when downloading is blocked, a useful message when encoding fails, no export after switching profiles, accurate temporary-save notices and recovery after a failed write. The 20-size check includes 320×480, 480×320, tablet and 1920×1080.
+- 9:10 PM. Verified the pictured Chief, three expressions, dimensions, labeled swatches, proof edges and matching artwork in four downloaded 1920×2400 Daybreak and Midnight PNGs. Checked the cold offline editor, changed an eye, reloaded, printed again and upgraded from the previous build with two tabs. The cache held 102 files. All 34 suites, typecheck, build and the 92 public-read and outage checks passed. The browser sweep began before the final keyboard, thumbnail and compact screen refinements. Rechecked these in production.
+- 9:12 PM. An overlapping browser run lost its debug connection. Gave each Chrome process a unique temporary profile and verified its listening address before attaching. Three simultaneous processes used distinct sockets, and closing the first left both others usable. Checkpoint af37eb1. Repeated the complete production journey independently. The Cocoa Fox now took 38 Tabs with the new shortcuts and bidirectional navigation. Opening from the title through the second frame took 141, 243, 529 and 71 ms at 320, 568, 390 and 1280. The throttled 390 phone took 28–31 ms to react to edits and 265 ms for the sheet PNG. Desktop took 22–32 and 109 ms. First opening includes the page transition on animated profiles. Paused previews made no extra portrait draws. Old appearances remained unchanged.
+- Checkpoint 22684fc. Saved the verified production archive and compared all 109 files after extraction. Artwork, downloads, the before and after captures and the final browser logs are in round-seven. Tests used isolated Chrome with phone emulation. Physical devices, other browser engines and paper printing remain unverified. No real profiles or live game orders were used.
+
+## Round eight · The Midnight Masquerade
+
+Make getting dressed into a game. At the village theatre every costume trunk has gone to the wrong act. Take your Chief backstage, dress from a tiny rack, read three ridiculous requests from the cast and put on a show. Let the last bow be as fun as the first. The cast reacts to a performance, never to a person’s species, body or identity. A real wardrobe is personal. The stage borrows a copy.
+
+### Opening night
+
+- [ ] 351 Take a new guest from the title to a customized portrait and look for a reason to play with that character. Test phone and desktop. Record what is fun and where the path ends.
+- [ ] 352 Give a player a visible, appealing way to play from My Chief.
+- [ ] 353 Get a new or returning guest into the theatre straight from Explore.
+- [ ] 354 Make the first request and the first playable choice visible together.
+- [ ] 355 Give the player’s own signature colors, species, nickname and features a starring role.
+- [ ] 356 Explain the difference between a costume and a saved outfit without interrupting the first choice.
+- [ ] 357 Make the first laugh or cast reaction happen before a tutorial could finish.
+- [ ] 358 Let a hesitant player see a sample or a useful hint while retaining control.
+- [ ] 359 Keep choices untimed and let a player change their mind for free.
+- [ ] 360 Give the theatre a clear exit and a reason to return.
+
+### A puzzle in the dressing room
+
+- [ ] 361 Write at least six distinct shows with a shared comic story and a finale.
+- [ ] 362 Give three recognizable cast members per show different wishes and voices.
+- [ ] 363 Make the first show teach one rule by playing.
+- [ ] 364 Introduce a combination that helps two cast members at once.
+- [ ] 365 Make at least one role require an unexpected tradeoff between pieces.
+- [ ] 366 Give an advanced player a reason to try for a better result after the curtain call.
+- [ ] 367 Keep more than one excellent answer possible. Check the choices exhaustively.
+- [ ] 368 Show the player why each wish was fulfilled or missed.
+- [ ] 369 Make an unsuccessful performance an amusing moment with an immediate retry.
+- [ ] 370 Keep species, chosen colors of fur and eyes, anatomy and account status out of scoring.
+
+### Put on a show
+
+- [ ] 371 Build an illustrated stage with a proscenium, real scenery and warm lighting.
+- [ ] 372 Give different productions different scenic details, props and visual jokes.
+- [ ] 373 Let players see actual pieces on their own Chief before settling on a choice.
+- [ ] 374 Let the cast react visibly as well as in words.
+- [ ] 375 Animate a short stage entrance, costume reveal or bow.
+- [ ] 376 Make the important poses readable without motion and let hurried players skip the wait.
+- [ ] 377 Give the final performance its own celebration.
+- [ ] 378 Make a collectible visual memento of a performance.
+- [ ] 379 Let a player keep a favorite stage look deliberately or return to their original look.
+- [ ] 380 Make the experience work in silence and respect existing sound preferences.
+
+### Encore
+
+- [ ] 381 Let a returning player resume an unfinished costume.
+- [ ] 382 Remember the best performance for each act and never erase a good score after a worse run.
+- [ ] 383 Replay an earlier show without losing later progress.
+- [ ] 384 Make the progress display legible without relying on colored stars alone.
+- [ ] 385 Keep a guest’s production separate from existing Chiefs. Check the first-Paw handoff.
+- [ ] 386 Handle an unavailable save with an honest notice and a playable session.
+- [ ] 387 Reject corrupt costumes and recalculate scores from legitimate choices.
+- [ ] 388 Keep the wardrobe, pins, invites, raid records and live resources unchanged during play.
+- [ ] 389 Try the shortest and longest names and the most elaborate looks in all key scenes.
+- [ ] 390 Load the theatre only on entry. Keep it quiet at rest and clean up on departure.
+
+### Dress rehearsal
+
+- [ ] 391 Finish the whole season by touch at 320×568.
+- [ ] 392 Finish it in short landscape and rotate a phone mid-show.
+- [ ] 393 Play by keyboard with reduced motion on desktop, including help, retry and the finale.
+- [ ] 394 Try a tablet and check the smallest available tap targets, line breaks and contrast.
+- [ ] 395 Verify a disconnected cold opening, a new costume and a saved performance.
+- [ ] 396 Measure first opening, repeated changes and the curtain call on desktop and a throttled phone.
+- [ ] 397 Replay the earlier studio, map, visitor and print flows after adding the new production.
+- [ ] 398 Run the full project checks, production build and public-read and outage browser sweeps.
+- [ ] 399 Revisit the first five minutes with fresh eyes, fix the weakest moment and repeat.
+- [ ] 400 Archive a verified build and the strongest shots, update the record and plan the next fifty.
+
+## Round eight log
