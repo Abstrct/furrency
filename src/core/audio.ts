@@ -11,6 +11,7 @@ function ac(): AudioContext | null {
 
 class Sfx {
   muted = false;
+  private clickPending = false;
   constructor() { try { this.muted = localStorage.getItem('furrency.sfx') === 'off'; } catch { /* default on */ } }
   private go(): AudioContext | null { return this.muted ? null : ac(); }
   private tone(freq: number, dur: number, type: OscillatorType, gain: number, glide?: number, at = 0) {
@@ -35,7 +36,27 @@ class Sfx {
   }
   coin() { this.tone(1318, 0.09, 'square', 0.05); this.tone(1976, 0.22, 'square', 0.05, undefined, 0.07); }
   pop() { this.tone(420, 0.12, 'sine', 0.22, 900); }
-  click() { this.tone(760, 0.05, 'triangle', 0.1); }
+  click(sound:'tap'|'pop'='tap') {
+    if (this.muted) return;
+    const play = () => sound==='pop' ? this.pop() : this.tone(760, 0.05, 'triangle', 0.1);
+    // Opening the system audio device can take a couple hundred milliseconds.
+    // Let the first UI response paint before opening it. Only defer an
+    // incidental click, never a gameplay cue or an explicit sound toggle.
+    if (!shared && typeof navigator !== 'undefined' && navigator.userActivation?.isActive &&
+        typeof requestAnimationFrame === 'function') {
+      if (this.clickPending) return;
+      this.clickPending = true;
+      const start = performance.now();
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        this.clickPending = false;
+        if (!shared && !document.hidden && performance.now() - start < 300) {
+          play();
+        }
+      }));
+      return;
+    }
+    play();
+  }
   pow() { this.noise(0.22, 0.5, 900); this.tone(140, 0.25, 'sawtooth', 0.18, 50); }
   zap() { this.tone(1600, 0.2, 'sawtooth', 0.07, 220); }
   thud() { this.tone(90, 0.3, 'sine', 0.35, 40); this.noise(0.1, 0.25, 300); }
