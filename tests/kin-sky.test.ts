@@ -1,0 +1,164 @@
+import assert from 'node:assert/strict';
+import echo from '../src/game/kin-games/bat';
+import orbit from '../src/game/kin-games/bear';
+import patrol from '../src/game/kin-games/hog';
+import { randomFor, type GameFactory, type Round } from '../src/game/kin-games/play';
+
+type Input='keys'|'touch'|'pad';
+const fixtures=[echo,orbit,patrol];
+const step=1/60;
+
+function start(factory:GameFactory,day=44,reduced=false) {
+  const cues:string[]=[];
+  const type=factory===echo?6:factory===orbit?2:10;
+  const game=factory({random:randomFor(day,type),kin:()=>{},sound:s=>cues.push(s),poem:[],reduced});
+  assert(game.hint.length<=46&&game.say.length<=65&&game.buttons.length<=4);
+  assert(game.buttons.every(s=>s.length<=(game.buttons.length===4?5:8)));
+  assert.equal(game.score,0);
+  return {game,cues};
+}
+
+function advance(game:Round,until:()=>boolean) {
+  let frames=0;
+  while(!until()&&!game.done&&frames<3600){
+    game.tick(step);frames++;
+    assert(game.say.length<=65&&Number.isSafeInteger(game.score)&&game.score>=0);
+  }
+  assert(until(),'Round or cue timed out: '+game.say);
+  return frames;
+}
+
+function tap(game:Round,mode:Input,i:number,keys:string[],point=[200,180]) {
+  if(mode==='pad'){game.button(i,true);game.button(i,false);}
+  if(mode==='keys'){game.key!(keys[i],true);game.key!(keys[i],false);}
+  if(mode==='touch'){
+    const p={x:point[0],y:point[1]};
+    game.pointer!('down',p);game.pointer!('move',p);game.pointer!('up',p);
+  }
+}
+
+function idle(factory:GameFactory){
+  const {game,cues}=start(factory);
+  game.button(0,false);game.key!('ArrowRight',false);
+  game.pointer!('move',{x:10,y:300});game.pointer!('cancel',{x:10,y:300});
+  assert.deepEqual(cues,[]);
+  const time=advance(game,()=>game.done)*step;
+  assert(time>=20&&time<=60);
+  assert(game.result&&game.result.length<=38);
+  assert.equal(game.score,0);
+  assert(cues.length&&cues.every(s=>s==='miss'));
+  const result=[game.say,game.result,game.score,cues.length];
+  game.button(1,true);game.key!('ArrowLeft',true);game.pointer!('down',{x:50,y:290});game.tick(step);
+  assert.deepEqual([game.say,game.result,game.score,cues.length],result);
+}
+fixtures.forEach(idle);
+
+const batKeys=['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'];
+function duet(g:Round,mode:Input,reverse:boolean){
+  const shape=g.say.startsWith('Zig')?0:1,dir=g.say.includes('left')?2:3;
+  for(const i of reverse?[dir,shape]:[shape,dir])tap(g,mode,i,batKeys,[56+96*i,291]);
+}
+function echoes(mode:Input,day:number,reduced:boolean) {
+  const {game:g,cues}=start(echo,day,reduced);
+  let frames=0;
+  for(let i=0;i<12;i++) {
+    assert.match(g.say,/^(Zig|Wave) to the (left|right)/);
+    duet(g,mode,i%2===1);
+    const earned=g.score;
+    assert.equal(cues.at(-1),'great');
+    g.button(0,true);g.button(2,true);
+    assert.equal(g.score,earned,'One squeak only pays once');
+    frames+=advance(g,()=>g.done||g.say.includes('Tap a shape'));
+  }
+  assert(g.done&&frames*step>=20);
+  assert.equal(g.score,1650);
+  assert.equal(g.result,'12 of 12 echoes · Best run 12');
+}
+{
+  const {game:g,cues}=start(echo);
+  g.button(g.say.startsWith('Zig')?1:0,true);g.button(3,true);
+  assert.equal(g.score,0);assert.equal(cues.at(-1),'miss');
+  advance(g,()=>g.say.includes('Tap a shape'));
+  for(let i=0;i<110;i++)g.tick(step);
+  duet(g,'touch',true);
+  assert.equal(g.score,70,'Slower echo is still good, with no streak carried');
+}
+
+const bearKeys=['ArrowLeft','ArrowUp','ArrowDown','ArrowRight'];
+const lanes=[[47,180],[200,34],[200,326],[353,180]];
+function hush(mode:Input,day:number,reduced:boolean) {
+  const {game:g,cues}=start(orbit,day,reduced);
+  let at=-.47,frames=0;
+  for(let i=0;i<20;i++){
+    // Reach the dotted center of the interception ring.
+    const target=at+47/(35+1.62*i);
+    while(frames*step<target){g.tick(step);frames++;}
+    const side=g.buttons.findIndex(d=>g.say.startsWith('Pulse '+d+' '));
+    assert(side>=0,g.say);
+    tap(g,mode,side,bearKeys,lanes[side]);
+    assert.equal(cues.at(-1),'great');
+    at+=2.25-i*.056;
+  }
+  advance(g,()=>g.done);
+  assert.equal(g.score,3125);
+  assert.equal(g.result,'20 of 20 hushed · 20 perfect');
+}
+{
+  const {game:g}=start(orbit);
+  g.key!(' ',true);
+  assert.equal(g.score,0,'Early pulse waits for contact');
+  for(let i=0;i<13;i++)g.tick(step);
+  assert.equal(g.score,85);
+  g.key!(' ',true);assert.equal(g.score,85,'No repeated reward during cooldown');
+  const {game:wrong,cues}=start(orbit);
+  const side=wrong.buttons.findIndex(d=>wrong.say.startsWith('Pulse '+d+' '));
+  wrong.button((side+1)%4,true);wrong.button(side,true);
+  advance(wrong,()=>cues.includes('miss'));assert.equal(wrong.score,0);
+}
+
+const hogKeys=['ArrowLeft',' ','ArrowRight'];
+function watch(mode:Input,day:number,reduced:boolean){
+  const {game:g}=start(patrol,day,reduced);
+  let score=0,pops=0;
+  for(let wave=0;wave<14;wave++){
+    const targets=g.buttons.map((s,i)=>g.say.includes(s)?i:-1).filter(i=>i>=0);
+    assert(targets.length===1||targets.length===2);
+    for(const i of targets) {
+      tap(g,mode,i,hogKeys,[70+130*i,97]);
+      score+=120+5*Math.min(5,pops++);
+      g.button(i,true);
+      assert.equal(g.score,score,'Only one shot on a storm');
+    }
+    score+=50;
+    advance(g,()=>g.done||g.say.startsWith('Pop '));
+    assert.equal(g.score,score,'Gold line pays the clean wave bonus once');
+  }
+  assert(g.done);
+  assert.equal(g.result,pops+'/'+pops+' popped · 0 slips');
+  return g.score;
+}
+{
+  const {game:g,cues}=start(patrol);
+  const i=g.buttons.findIndex(s=>g.say.includes(s));
+  for(let j=0;j<125;j++)g.tick(step);
+  g.button(i,true);assert.equal(g.score,90,'A late shot loses the quick bonus');
+  g.button((i+1)%3,true);assert.equal(g.score,0,'Kite penalty floors at zero');
+  assert.equal(cues.at(-1),'miss');
+  advance(g,()=>g.say.startsWith('Pop '));
+  assert.equal(g.score,0,'A broken kite spoils a clean wave');
+}
+for(const game of fixtures) {
+  const first=Array.from({length:12},(_,d)=>start(game,d).game.say);
+  assert(new Set(first).size>1);
+  assert.deepEqual(first,first.map((_,d)=>start(game,d,true).game.say));
+}
+for(const day of [0,44,20000,20814]){
+  let reference=0;
+  for(const mode of ['touch','pad','keys'] as const){
+    echoes(mode,day,mode==='touch');hush(mode,day,mode==='keys');
+    const score=watch(mode,day,mode==='pad');
+    if(reference)assert.equal(score,reference);
+    reference=score;
+  }
+}
+console.log('Kin sky games passed · 36 perfect runs, mute cues, combo breaks, timing, day parity and idle finishes');

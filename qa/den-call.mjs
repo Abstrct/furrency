@@ -282,6 +282,8 @@ try {
       await tap('.dc-words button:nth-child(2)'); await poemFits();
       await tap('.dc-words button:nth-child(3)'); await poemFits();
       assert.match(await p.eval(q('.dc-verses')+'.innerText'),/fright[\s\S]+berry drink/);
+      // Only the completed choices should reach this Rhino's first delivery.
+      assert.equal(await p.eval("localStorage.getItem('furrency.poem.v1.1-11.5-9')"),'12');
       await phase('solved',9); await status('Howl done');
       await p.waitFor(q('.dc-poem-status')+'.textContent.includes("Howl done")');
       await shot('poem-done');
@@ -308,6 +310,28 @@ try {
       assert.equal(await p.eval(q('.kb-total b')+'.textContent'),'1');
       await tap('.kb-quit'); await ready('.den-card:not(.idle)');
       assert.match(await p.eval(q('.den-card .acts')+'.innerText'),/NAP/);
+      // The newly arrived guard is awake. Deliver the actual Call poem
+      // through the shortcut without spending any live Pulse.
+      await ready('.den-drop');
+      await p.eval(q('.den-drop')+'.scrollIntoView({block:"nearest",behavior:"instant"})');
+      await tap('.den-drop'); await ready('.kg[data-type="9"][open]');
+      await p.eval(`
+        window.lines=[];
+        const write=CanvasRenderingContext2D.prototype.fillText;
+        CanvasRenderingContext2D.prototype.fillText=function(text,...args){
+          if(this.canvas.closest('.kg .sd-field') && !lines.includes(text))lines.push(text);
+          write.call(this,text,...args);
+        };
+      `);
+      await tap('.kg .sd-go');
+      await tap('.kg-action:first-child');
+      await p.send('Input.dispatchKeyEvent',{type:'rawKeyDown',key:'ArrowRight',code:'ArrowRight'});
+      await p.waitFor(q('.sd-bubble')+'.textContent.includes("Release now")',{every:20,timeout:5000});
+      await p.send('Input.dispatchKeyEvent',{type:'keyUp',key:'ArrowRight',code:'ArrowRight'});
+      await p.waitFor('lines.includes("I wrote this poem with berry drink.")');
+      assert(await p.eval('lines.includes("I guard your dreams with all my fright.")'));
+      await shot('love-letter');
+      await tap('.sd-close');await tap('.kb-quit');
       await p.eval('location.hash="#/den/1-22"'); await ready('.den-summary');
       assert(!await p.eval('!!'+q('.den-courier')));
       assert.deepEqual(p.exceptions,[]);

@@ -432,12 +432,13 @@ export function hunt(ctx: Ctx): Screen {
     prev.disabled = page === 0; next.disabled = (page + 1) * PAGE >= order.length;
     const stamp = freshness();
     const scanned = seen.size ? order.filter(d => !d.mine && seen.has(d.id)).length : 0;
+    const holderLabel=(n:number)=>short(n)+(n===1?' RIVAL WITH ':' RIVALS WITH ');
     box.append(partial && stamp !== 'OFFLINE' ? h('span', { class: 'hunt-source' }, failed ? 'RETRYING…' : 'SCOUTING…') :
       stamp ? h('span', { class: 'hunt-source hunt-old' }, glyph('wait', 15), stamp) :
       scanned ? h('span', { class: 'hunt-source' }, scanned, ' / ', order.filter(d => !d.mine).length, ' SEEN') :
       filter === 'quiet' ? h('span', { class: 'hunt-source' }, 'IDLE WITH SHARDS') :
       filter !== 'all' && !route.village ? h('span', { class: 'hunt-source' }, filter==='rich' ? 'ADD IDLE FOR QUIET DENS' : 'ADD SHARD FOR LOOT') :
-        h('span', { class: 'hunt-source' }, short(order.filter((d) => !d.mine && d.ore).length), ' RIVALS WITH ', glyph('shard', 14, '#FF8599'), h('span', { class: 'sr' }, 'shards')));
+        h('span', { class: 'hunt-source' }, holderLabel(order.filter(d=>!d.mine && d.ore).length), glyph('shard', 14, '#FF8599'), h('span', { class: 'sr' }, 'shards')));
     if (order.length > PAGE) box.append(prev, h('span', null, (page + 1) + ' / ' + Math.ceil(order.length / PAGE)), next);
   }
   function repaintPage() {
@@ -643,9 +644,10 @@ export function hunt(ctx: Ctx): Screen {
     const now = Date.now();
     track(now);
     const q = search.value.trim().toUpperCase();
+    const exactId = /^\d+$/.test(q) ? '1-'+q : q;
     filteredMatches = 0;
     const rows = [...dens.values()].filter((d) => {
-      if (q && !d.name.includes(q) && !clanOf(d.clan).name.includes(q) && d.id !== q && tag(d.id) !== q) return false;
+      if (q && !d.name.includes(q) && !clanOf(d.clan).name.includes(q) && d.id !== exactId && tag(d.id) !== q) return false;
       if ((!scope || d.clan === scope) && filterDen(d,filter)) return true;
       if (q) filteredMatches++;
       return false;

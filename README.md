@@ -29,7 +29,7 @@ Furrency has its own art, names and rules of thumb. The public ledger decides wh
 - **Den → Daily** shows a Chief which shards are underground, which can be stolen and how much Alpha is available. See credited steps, the next day in local time and what needs your attention before you close the tab. A full bar means the steps are complete. A receipt for the right Chief, Kin and day confirms the payout. **Open Howl** shows your device settings. **Review Call** opens the picker without placing an order.
 - **Moonberry Cup** opens from the Nook or after the last practice raid. Help Ferret save the floating bakery by winning six duels. Choose a striker and a target, check the counter, then Pounce. Each duel has three stars for beating the king, staying within the Pulse goal and meeting the rival’s special condition in one run. Bring the trophy home and save a champion photo.
 - **Den → Friend** opens from a Kin’s portrait. Give them a nickname, play, pet them and choose a pin. Tap a deed to hear how they remember it. Two Kin of the same species keep separate memories. Names, pins and friendship live on this device and have no combat effect.
-- **Dig Mole → Friend → Star Drop** unlocks when your Mole arrives, even while asleep. Tap the cave, click Drop or press Space when the yellow center crosses the dotted line. Catch five stars in a row for up to 600 points. Everyone gets the same cave each day at midnight UTC. Daily and all-time bests stay on this device for each Paw. Playing spends no Pulse and sends no orders.
+- **Den → Kin games** opens from the yellow game label beside Pet or from your Kin’s Friend card. The game unlocks on arrival, even while that Kin sleeps. Everyone gets the same daily challenge at midnight UTC. Replay as often as you like. Daily and all-time bests stay on this device for each Paw. Playing spends no Pulse and sends no orders.
 - **Daily → Sky Mail** has a new rail puzzle every day at 00:00 UTC. Deliver the parcel and earn a confirmed Dig or Forge step to stamp your ticket. The first confirmed Alpha payout unlocks a souvenir Gold Pass. Tickets and pins are local collectibles.
 - **Homecoming** keeps the last letter from your pack. Read about changes in Kin, shards and Alpha, then check today’s adventure. **Rivals** shows recent encounters on this device. **Scout again** opens a fresh report. **Stars** lets you light a lantern for a Kin who fell in a witnessed battle. A missing Kin alone never creates a memorial.
 - **Challenge** lets a friend try to beat a duel or watch your moves one at a time. The link contains only the puzzle and strikes. Stars decide the winner, then lower Pulse, less HP lost and fewer strikes. Watching a replay leaves your own scores unchanged. The Cup and practice use the bundled Kin stats so a live update cannot change a puzzle mid-game.
@@ -38,6 +38,22 @@ Furrency has its own art, names and rules of thumb. The public ledger decides wh
 - **More → Offline play** saves a copy of the built game on supported browsers over HTTPS or localhost. Wait for **Offline ready** before disconnecting. Reopen the same site to draw, decorate, play the Arcade or read saved comics. Reconnect for the live world. Tap **Offline ready** to remove downloaded game files.
 
 Cosmetics, friendships, pinned snapshots and the illustrated shelf are local to the browser and profile. Clearing site data can erase them. A Paw restores access to the live account only. Local games never pay live loot or issue orders. Export photos, stickers or comics to keep a copy.
+
+### Games your Kin teach you
+
+| Kin | Game | How to play |
+| --- | --- | --- |
+| Iron Rhino | Love Letter Express | Pick a bag, hold toward the mailbox and release when the heart turns green. Three letters earn nine points. Finish Rhino’s Secret during the Call to send your own poem. |
+| Dig Mole | Star Drop | Tap or press Space when yellow crosses the dotted line. Five perfect catches score 600. |
+| Forge Badger | Tea Trolley | Pour from left to right. Remember the first ingredient for a returning regular and earn a bonus. |
+| Shade Bat | Echo Chamber | Match the shape and direction of each squeak, in either order. Sound is optional. |
+| Storm Hare | Ribbon Relay | Draw from the bolt to the lamp. Collect stars, avoid puddles and retrace your route to undo. |
+| Tide Otter | Tide Pool Polish | Drag the pebble through the sand without nudging a sleeping clam. |
+| Quill Hog | Cloud Patrol | Pop purple balloons. Let smiling kites past. |
+| Star Bear | Hush Orbit | Pulse toward each fireball as it crosses the dotted line in the blue ring. |
+| Void Owl | Midnight Library | Seal a warning tile before the others hatch. Keep a path open to the book. Take as long as you like. |
+
+Touch the playfield, use the buttons or follow the keyboard hints. Press **P** to pause or resume and **Escape** to leave. Closing the visit ends the round. A different Kin of the same species can keep chasing the same Paw’s record. Each Rhino keeps a separate poem.
 
 ## Play
 

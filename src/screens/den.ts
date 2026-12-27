@@ -1,6 +1,7 @@
 /* The Den: local play and confirmed memories sit alongside the live island.
  * Only real game actions pass through deed(). Visiting another den is read-only. */
 import './den.css';
+import { kinGames } from '../game/kin-games/catalogue';
 import { h, svg, clear, toast, confirmBox, keepFocus, stable, modal } from '../core/dom';
 import type { Ctx, Screen } from './types';
 import { mountStage } from '../art/stage';
@@ -312,11 +313,11 @@ export function den(ctx: Ctx): Screen {
         h('b', null, kinMood(type, cue)), h('span', null, line)),
       h('div', { class: 'den-social' },
         button('pet', 'fur', 'PET'),
-        asleep && s && type===14 ? h('button',{type:'button',class:'den-drop','aria-haspopup':'dialog',
-          title:'Star Drop · Play without waking Dig Mole',onclick:()=>{
+        s && kinGames[type] ? h('button',{type:'button',class:'den-drop','aria-haspopup':'dialog',
+          'aria-label':'Play '+kinGames[type].title,title:kinGames[type].title+(asleep?' · Play without waking '+beastName(type):''),onclick:()=>{
             const owner=player()?.playerId;
-            if(owner)void openFriend(owner,s.id,type)?.playStarDrop();
-          }},glyph('star',17),'STAR DROP') : asleep ? null : button('play', 'arcade', 'PLAY'),
+            if(owner)void openFriend(owner,s.id,type)?.playGame();
+          }},glyph('star',17),kinGames[type].label) : asleep ? null : button('play', 'arcade', 'PLAY'),
         s && type <= 15 ? h('a', { class: 'den-pal', href: '#/nook', title: 'Visit your Nook · Friendship on this device' },
           h('span', null, friend), h('small', null, 'NOOK', glyph('go', 13))) :
           h('span', { title: 'Friendship on this device' }, friend)),
@@ -628,16 +629,17 @@ export function den(ctx: Ctx): Screen {
     const owner=p.playerId;
     const bond=mine() && personal(owner) && s.built && !s.destroyed ? readBond(owner,s.id) : null;
     const welcome=mine() && s.built && awaitingArrival===s.id;
+    const game=kinGames[s.typeId];
     const poet=mine() && personal(owner) && !s.built && s.typeId===9;
     const portrait=kinIcon(s.typeId, 100, { seedFrom: s.id, crown: s.typeId === 1, asleep: s.built && !s.online, building: s.built ? null : buildProgress(s), hp: s.health / t.maxHealth });
     card.append(
       h('div', { class: 'row den-head', style: { flexWrap: 'nowrap', alignItems: 'flex-start', gap: '10px' } },
         h('button', { type: 'button', class: 'x', 'aria-label': 'Close', onclick: () => pick(null) }, glyph('close', 18, '#FFF8E7')),
         bond ? h('button',{class:'den-portrait kb-open',type:'button','aria-haspopup':'dialog',
-          'aria-label':'Friend card for '+(bond.nickname || L.name)+(s.typeId===14?' and Star Drop':''),
-          title:s.typeId===14?'Open Friend to play Star Drop':'Nickname, pins and deeds',
+          'aria-label':'Friend card for '+(bond.nickname || L.name)+(game?' and '+game.title:''),
+          title:game?'Open Friend to play '+game.title:'Nickname, pins and deeds',
           onclick:()=>welcome?meet(s.id):openFriend(owner,s.id,s.typeId)},portrait,bond.pin?pinIcon(bond.pin):null,
-          h('span',null,glyph(s.typeId===14?'star':'fur',14),'FRIEND')) :
+          h('span',null,glyph(game?'star':'fur',14),'FRIEND')) :
           poet ? h('button',{type:'button',class:'den-portrait dc-rhyme','aria-haspopup':'dialog',
             'aria-label':'Write a poem with Iron Rhino, just for fun',onclick:()=>rhyme(s.id)},portrait,h('b',null,'RHYME')) :
             h('div',{class:'den-portrait'},portrait),
@@ -841,7 +843,7 @@ export function den(ctx: Ctx): Screen {
   function rhyme(id:string) {
     const p=player(), kin=p?.structs.get(id);
     if (!p || !personal(p.playerId) || !mine() || kin?.typeId!==9 || kin.built || kin.destroyed || poem?.page.sheet.open) return;
-    poem={chief:p.playerId,id,page:rhinoPoem()};
+    poem={chief:p.playerId,id,page:rhinoPoem(p.playerId,id)};
     updatePoem(p);
   }
   function updatePoem(p:PlayerState|null) {

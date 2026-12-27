@@ -1,3 +1,4 @@
+import { verses as pages, keepPoem } from '../game/kin-games/poem';
 /* A Call has three distinct moments. An order in the queue isn't a Kin,
  * and a Howl estimate isn't proof that a Kin has arrived. */
 import { h } from '../core/dom';
@@ -46,19 +47,7 @@ export function callWait(p: PlayerState, s?: OwnedStruct, order?: TxJob): CallWa
 
 /** A private, two-couplet travel game. The caller owns the status line
  * and the lifetime of this sheet. Nothing here can affect a Call. */
-export function rhinoPoem() {
-  const pages = [
-    {
-      first:'I cross the silver clouds by night.', second:'I guard your dreams with all my ',
-      words:['might','fright','light'],
-      lines:['Might. Yes. Did I sound brave?', 'A little fright is good for the soul.', 'My horn glows when I blush.'],
-    },
-    {
-      first:'Behind my shield my cheeks turn pink.', second:'I wrote this poem with ',
-      words:['ink','a wink','berry drink'],
-      lines:['For you. I signed it with a hoofprint.', 'Shh. They think I only write reports.', 'A poem you can smell. My finest work.'],
-    },
-  ];
+export function rhinoPoem(owner:string, id:string) {
   const picks:string[]=[];
   const note = h('p',{class:'dc-aside',role:'status'},'Help me rhyme? Don’t tell the King.');
   const status = h('span',{class:'dc-poem-status'});
@@ -86,6 +75,7 @@ export function rhinoPoem() {
       h('button',{type:'button',class:'cbtn small yellow',onclick:close},'BACK TO DEN'));
     else choices.replaceChildren(...page.words.map((word,i)=>h('button',{type:'button',class:'cbtn small',onclick:()=>{
       picks.push(word);
+      if (picks.length===pages.length) keepPoem(owner,id,picks);
       note.textContent=page.lines[i];
       audio.pop();
       draw();

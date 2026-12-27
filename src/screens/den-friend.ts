@@ -1,6 +1,7 @@
 /* A private page for one actual member of the pack. It has no order,
  * account or signing controls. */
 import './den-friend.css';
+import { kinGames } from '../game/kin-games/catalogue';
 import { h, keepFocus, stable, svg } from '../core/dom';
 import { audio } from '../core/audio';
 import { deedStory, distinctions, dressKin, friendLine, kinName, pins, quirkOf, readBond, renameKin, temporaryBond, tidyName } from '../game/kin-bonds';
@@ -34,14 +35,20 @@ export function friendCard({owner,id,type,read,touch,refresh,welcome}: Friend) {
   const current=()=>dlg.open && read();
   let game:{close:()=>void}|undefined;
   let loading=false;
-  async function playStarDrop() {
-    if(type!==14 || !current() || loading) return;
+  const activity=kinGames[type];
+  async function playGame() {
+    if(!activity || !current() || loading) return;
     loading=true;
     try {
-      const {starDrop}=await import('./star-drop');
-      if(current()) game=starDrop(owner,nickname(),()=>!!current());
+      if(activity.load){
+        const [{visit},{default:create}]=await Promise.all([import('./kin-game'),activity.load()]);
+        if(current())game=visit(type,id,owner,nickname(),()=>!!current(),create);
+      } else {
+        const {starDrop}=await import('./star-drop');
+        if(current())game=starDrop(owner,nickname(),()=>!!current());
+      }
     } catch {
-      if(current()){ note='Couldn’t open Star Drop. Try again when connected.';update(); }
+      if(current()){ note='Couldn’t open '+activity.title+'. Try again when connected.';update(); }
     } finally { loading=false; }
   }
   function close() {
@@ -164,8 +171,9 @@ export function friendCard({owner,id,type,read,touch,refresh,welcome}: Friend) {
               glyph(s.online?'arcade':'nap',19),s.online?'PLAY':'ASLEEP'),
             h('div',{class:'kb-total'},h('b',null,glyph('fur',17),score),bondName(score))),
           tab==='name'?'':h('div',{class:'kb-tabs'},selector('pins','PINS'),selector('deeds','DEEDS · '+marks.length),
-            type===14 && h('button',{type:'button',class:'kb-game','aria-haspopup':'dialog',onclick:playStarDrop},
-              glyph('star',17),'STAR DROP')));
+            activity && h('button',{type:'button',class:'kb-game',title:activity.title,'aria-label':'Play '+activity.title,
+              'aria-haspopup':'dialog',onclick:playGame},
+              glyph('star',17),activity.label)));
       });
       if (tab==='name') return;
       stable(body,el=>{
@@ -197,5 +205,5 @@ export function friendCard({owner,id,type,read,touch,refresh,welcome}: Friend) {
   document.body.append(dlg);
   dlg.showModal(); update();
   quit.focus({preventScroll:true});
-  return {update,close,playStarDrop};
+  return {update,close,playGame};
 }
