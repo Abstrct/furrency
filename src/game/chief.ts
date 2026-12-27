@@ -20,7 +20,9 @@ export const dyes = {
 };
 const keys = <T extends object>(o: T) => Object.keys(o) as (keyof T)[];
 export const choices = {
-  coat: keys(coats), pattern: ['Blaze', 'Mask', 'Stripes', 'Spots', 'Freckles', 'Moon', 'Split', 'Panda', 'Plain', 'Dapple', 'Heart', 'Bolts'],
+  coat: keys(coats),
+  pattern: ['Blaze', 'Mask', 'Stripes', 'Spots', 'Freckles', 'Moon', 'Split', 'Panda', 'Plain', 'Dapple', 'Heart', 'Bolts',
+    'Comet', 'Swoop', 'Constellation', 'Petals'],
   ears: ['Pointed', 'Tufted', 'Round', 'Lop', 'Tall', 'Leaf', 'Wide', 'Gills', 'Fins', 'Plumes', 'Antennae', 'None'],
   tail: ['Brush', 'Ringed', 'Curled', 'Fin', 'Plume', 'Puff', 'None'],
   horns: ['None', 'Sprout', 'Antlers', 'Ram', 'Spike', 'Unicorn'],
@@ -33,6 +35,10 @@ export const choices = {
   pose: ['Wave', 'Proud', 'Paws up', 'Shy', 'Tilt'],
   name: ['Comet', 'Pip', 'Bean', 'Fizz', 'Mochi', 'Bubbles', 'Tofu', 'Jinx', 'Peach', 'Wisp', 'Yuzu', 'Pixel', 'Taro', 'Miso', 'Nori', 'Pocky', 'Flint', 'Cinder', 'Pumpkin', 'Snowdrop', 'Briar', 'Doodle', 'Kiki', 'Ziggy'],
   scene: ['Lagoon', 'Sorbet', 'Honey', 'Mint', 'Cosmos', 'Sakura'],
+  // Eyes are named from the viewer's side of the mirror.
+  rightEye: ['Match', ...keys(dyes)],
+  marking: ['Natural', ...keys(dyes)],
+  tailDye: ['Natural', ...keys(dyes)],
 } as const;
 export type ChiefLook = { species: string } & { -readonly [K in keyof typeof choices]: (typeof choices)[K][number] };
 type Traits = Pick<ChiefLook, 'coat' | 'pattern' | 'ears' | 'horns' | 'wings' | 'tail'>;
@@ -168,9 +174,11 @@ family('Myths', 'Leaf', 'Brush', [
   ['Kitsune', 'Vanilla', 'Panda', { ears: 'Pointed' }], ['Manticore', 'Berry', 'Stripes', { wings: 'Drake' }],
   ['Hippogriff', 'Cocoa', 'Split', { wings: 'Feather' }], ['Pegasus', 'Orchid', 'Moon', { wings: 'Feather', tail: 'Plume' }],
 ]);
+const accents = { rightEye: 'Match', marking: 'Natural', tailDye: 'Natural' } as const;
 export const defaultChief: ChiefLook = {
   species: 'Red panda', name: 'Comet', coat: 'Ember', pattern: 'Panda', ears: 'Round', tail: 'Ringed', horns: 'None',
   wings: 'None', eyes: 'Pool', pupil: 'Round', outfit: 'Hoodie', dye: 'Pool', hat: 'Goggles', mood: 'Smile', pose: 'Wave', scene: 'Lagoon',
+  ...accents,
 };
 export function asSpecies(look: ChiefLook, name: string): ChiefLook {
   const found = species.get(name);
@@ -178,13 +186,33 @@ export function asSpecies(look: ChiefLook, name: string): ChiefLook {
   const { family: _, ...traits } = found;
   return { ...look, ...traits };
 }
+/** Restore the species' colors without regrowing ears, changing an outfit
+ * or losing an expression. The editor can undo this as a single change. */
+export function naturalColors(look: ChiefLook): ChiefLook {
+  const { coat, pattern } = species.get(look.species) ?? defaultChief;
+  return { ...look, coat, pattern, eyes: defaultChief.eyes, ...accents };
+}
 export function normalizeChief(data: unknown): ChiefLook {
   const fields = (data && typeof data === 'object' && !Array.isArray(data) ? data : {}) as Record<string, unknown>;
-  const out = asSpecies(defaultChief, typeof fields.species === 'string' ? fields.species : defaultChief.species);
+  const name = Object.hasOwn(fields, 'species') && typeof fields.species === 'string' ? fields.species : defaultChief.species;
+  const out = asSpecies(defaultChief, name);
   for (const k of keys(choices)) {
     if (Object.hasOwn(fields, k) && (choices[k] as readonly unknown[]).includes(fields[k])) Object.assign(out, { [k]: fields[k] });
   }
   return out;
+}
+
+/** The v1 postcard and photo readers verify the exact bytes of an incoming
+ * link, including key order. Absent accents reproduce the original artwork.
+ * Keep them absent on the wire unless the user actually chose a dye. */
+export function publicLook(look: ChiefLook) {
+  const { rightEye, marking, tailDye, ...original } = normalizeChief(look);
+  return {
+    ...original,
+    ...(rightEye === accents.rightEye ? {} : { rightEye }),
+    ...(marking === accents.marking ? {} : { marking }),
+    ...(tailDye === accents.tailDye ? {} : { tailDye }),
+  };
 }
 
 export const chiefName = (look: ChiefLook) => look.name + ' ' + look.species;
@@ -194,20 +222,25 @@ export function randomChief(random = Math.random): ChiefLook {
   for (const k of ['name', 'dye', 'eyes', 'hat', 'pose', 'outfit', 'pupil', 'mood', 'scene'] as const)
     Object.assign(result, { [k]: pick<string>(choices[k]) });
   if (random() < .35) result.coat = pick(choices.coat);
+  if (random() < .35) result.pattern = pick(choices.pattern);
+  if (random() < .25) result.rightEye = pick(choices.eyes.filter(value => value !== result.eyes));
+  if (random() < .35) result.marking = pick(choices.eyes);
+  if (random() < .35) result.tailDye = pick(choices.eyes);
   return result;
 }
 
 /** Local editor preferences. They are not part of ChiefLook or a public postcard. */
 export const partTitles = {
   name: 'Nickname', species: 'Species', coat: 'Fur color', pattern: 'Markings',
-  eyes: 'Eye color', pupil: 'Pupils', ears: 'Ears', tail: 'Tail', horns: 'Horns', wings: 'Wings',
+  marking: 'Mark color', eyes: 'Left eye', rightEye: 'Right eye', pupil: 'Pupils',
+  ears: 'Ears', tail: 'Tail', tailDye: 'Tail color', horns: 'Horns', wings: 'Wings',
   dye: 'Fabric color', hat: 'Headwear', outfit: 'Outfit', mood: 'Expression', pose: 'Pose', scene: 'Backdrop',
 } satisfies Record<keyof ChiefLook, string>;
 export const parts = keys(partTitles);
 export const lookGroups = {
   'Full look': parts,
   Wardrobe: ['hat', 'dye', 'outfit'],
-  Colors: ['coat', 'pattern', 'eyes', 'pupil', 'dye'],
+  Colors: ['coat', 'pattern', 'marking', 'eyes', 'rightEye', 'pupil', 'tailDye', 'dye'],
   Pose: ['mood', 'pose', 'scene'],
 } as const;
 export type LookGroup = keyof typeof lookGroups;
@@ -227,7 +260,7 @@ export function shuffleChief(current: ChiefLook, locks: ReadonlySet<keyof ChiefL
       Object.assign(next, { [k]: options[Math.floor(random() * options.length)] });
     }
   }
-  for (const k of locks) Object.assign(next, { [k]: current[k] });
+  for (const k of parts) if (locks.has(k)) Object.assign(next, { [k]: current[k] });
   if (parts.some(k => next[k] !== current[k])) return next;
   // A shuffle with just one free option should always do something.
   const k = parts.find(p => !locks.has(p));
@@ -250,18 +283,39 @@ function put(key: string, value: unknown): boolean {
 const chiefKey = (id?: string | null) => 'furrency.chief.v1.' + homeKey(id);
 export function readLocks(id?: string | null): Set<keyof ChiefLook> {
   const selected = get(chiefKey(id) + '.locks');
-  return new Set(Array.isArray(selected) ? parts.filter(k => selected.includes(k)) : []);
+  const stored = new Set(Array.isArray(selected) ? selected : []);
+  // A pre-split "eyes" lock protected the pair. Store an explicit left-only
+  // choice under a distinct local alias, without rewriting existing saves.
+  if (stored.has('eyes') && !stored.has('rightEye')) {
+    if (parts.every(k => Object.hasOwn(accents, k) || stored.has(k))) return new Set(parts);
+    stored.add('rightEye');
+  }
+  if (stored.has('leftEye')) stored.add('eyes');
+  return new Set(parts.filter(k => stored.has(k)));
 }
 export function saveLocks(selected: ReadonlySet<keyof ChiefLook>, id?: string | null) {
-  return put(chiefKey(id) + '.locks', parts.filter(k => selected.has(k)));
+  const names = parts.filter(k => selected.has(k));
+  return put(chiefKey(id) + '.locks', names.map(k => k === 'eyes' && !selected.has('rightEye') ? 'leftEye' : k));
 }
 export const readChief = (id?: string | null) => normalizeChief(get(chiefKey(id)));
 export function saveChief(look: ChiefLook, id?: string | null): void { put(chiefKey(id), normalizeChief(look)); }
-export const sessionOnly = (id?: string | null) => memory.has(chiefKey(id));
+export function sessionOnly(id?: string | null) {
+  const key = chiefKey(id);
+  return memory.has(key) || memory.has(key + '.looks') || memory.has(key + '.locks');
+}
 export const MAX_LOOKS = 12;
 export function readLooks(id?: string | null): ChiefLook[] {
   const looks = get(chiefKey(id) + '.looks');
-  return Array.isArray(looks) ? looks.slice(0, MAX_LOOKS).map(normalizeChief) : [];
+  if (!Array.isArray(looks)) return [];
+  // Keep partially readable slots, but never fill a damaged wardrobe with
+  // copies of the default Chief or count them as a returning player's save.
+  const saved: ChiefLook[] = [];
+  for (const item of looks.slice(0, MAX_LOOKS)) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+    const look = normalizeChief(item);
+    if (parts.some(k => item[k] === look[k])) saved.push(look);
+  }
+  return saved;
 }
 export function saveLooks(looks: ChiefLook[], id?: string | null): boolean {
   return put(chiefKey(id) + '.looks', looks.slice(0, MAX_LOOKS).map(normalizeChief));

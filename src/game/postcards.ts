@@ -1,7 +1,7 @@
 /** A visit is a frozen, read-only postcard. Its fragment contains a closed vocabulary of art choices.
  * No remote assets, names typed by the player, account IDs, instructions or private game state. */
 import { replay } from './arcade';
-import { normalizeChief, type ChiefLook } from './chief';
+import { normalizeChief, publicLook, type ChiefLook } from './chief';
 import { homeKey, roomFrom, type Room } from './home';
 
 export const WISHES = ['Come visit!', 'I love your Nook!', 'Sending snacks!', 'See you at the arcade!', 'High paw!', 'Happy Molemas!'];
@@ -15,11 +15,11 @@ export function postcard(room: Room, look: ChiefLook, wish = 0, run?: string): s
   const v = roomFrom(room);
   if (!v) throw Error('Invalid room');
   const art = v.items.map(i => [i.kind, i.x, i.y, i.size, Number(i.flip)]);
-  const code = encode(JSON.stringify([1, normalizeChief(look), v.title, v.companion, v.rug, v.light, art, wish]));
+  const code = encode(JSON.stringify([1, publicLook(look), v.title, v.companion, v.rug, v.light, art, wish]));
   return run && replay(run) ? code + '~' + run : code;
 }
 export function unpack(token: string): Card | null {
-  if (token.length > 2100) return null;
+  if (typeof token !== 'string' || token.length > 2100) return null;
   const [code,run,...rest] = token.split('~');
   if (rest.length || (run !== undefined && !replay(run))) return null;
   if (!/^[\w-]{16,2048}$/.test(code)) return null;

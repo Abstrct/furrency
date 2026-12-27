@@ -305,6 +305,31 @@ try {
     await healthy();
     console.log('Cold offline Cloud Ferry, Cup and Back to the selected island passed.');
   }
+  if (initial.paths.some(path=>/^assets\/chief-sheet-.*\.js$/.test(path))) {
+    await p.close();
+    p=await open(320,568);
+    await p.goto(root+'#/chief');
+    await wait(ready);
+    await tap('.ch-tabs [title=Colors]');
+    await tap('[data-color=Eyes]');
+    await tap('[data-side=rightEye]');
+    await tap('[data-part=rightEye][value=Cherry]');
+    await p.reload();
+    await screen('.ch-portrait');
+    assert.equal(await p.eval('JSON.parse(localStorage.getItem("furrency.chief.v1.guest")).rightEye'),'Cherry');
+    // Check a genuine offline PNG without sending a file to the Downloads folder.
+    await p.eval(`HTMLAnchorElement.prototype.click=async function(){
+      const image=await createImageBitmap(await fetch(this.href).then(r=>r.blob()));
+      window.sheet=[image.width,image.height]; image.close();
+    };`);
+    await tap('.ch-toolbar [title=Export]');
+    await tap('.ch-print:not(:disabled)');
+    await wait('!!window.sheet');
+    assert.deepEqual(await p.eval('window.sheet'),[1920,2400]);
+    await p.key('Escape');
+    await healthy();
+    console.log('Cold offline eye split, reload and high-resolution character sheet passed.');
+  }
   console.log('Cold offline launch passed with a ribbon comic, photo, postcard preview, shared portrait, Lantern Night, all five errands, practice, guide, looks, stickers and five arcade games.');
   await p.goto(root + 'index.html#/book/sample');
   await wait('document.querySelector(".book-page")?.disabled===false');

@@ -1,6 +1,6 @@
 /** The frame holds two independent looks. Only the current photographer's
  * snapshot goes into a new invitation. It contains no room or previous link. */
-import { asSpecies, defaultChief, normalizeChief, type ChiefLook } from './chief';
+import { asSpecies, defaultChief, normalizeChief, publicLook, type ChiefLook } from './chief';
 import { KIN } from './home';
 import { unpack } from './postcards';
 
@@ -37,7 +37,7 @@ function valid(style:Portrait) {
  * The sender becomes the host. Reverse the roles to keep everyone in place. */
 export function invitation(sender:Sitter, style:Portrait) {
   if(!KIN.some(id=>id===sender.pal) || !valid(style)) throw Error('Incomplete portrait');
-  const data=JSON.stringify([normalizeChief(sender.look),sender.pal]);
+  const data=JSON.stringify([publicLook(sender.look),sender.pal]);
   const encoded=btoa(String.fromCharCode(...new TextEncoder().encode(data)))
     .replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
   return 'p1.'+style.backdrop+style.pose+style.caption+Number(!style.swap)+'.'+encoded;
@@ -49,7 +49,7 @@ export interface Sitting {
   style:Portrait;
 }
 export function sitting(token?:string):Sitting|null {
-  if(!token || token.length>2100) return null;
+  if(typeof token!=='string' || !token || token.length>2100) return null;
   if(token==='sample') return {kind:'sample',host:sampleFriend,style:{...firstPortrait}};
   if(!token.startsWith('p1.')) {
     const card=unpack(token);

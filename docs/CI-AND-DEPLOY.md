@@ -132,6 +132,10 @@ The ferry checks cover guest entry and return, all 30 destinations, keyboard and
 the mid-game overlay, idle drawing, profile changes and unavailable storage. The save fixtures need
 the dev server. Use `FERRY_SHOTS`, `FERRY_ENTRY_SHOTS` or `FERRY_SAVE_SHOTS` for captures.
 Run `FERRY_SIZES=1 node qa/ferry.mjs http://127.0.0.1:5298/` to check all seven island selections at 32 sizes.
+The studio tests cover both eye colors, custom markings, comparison, keyboard controls, recoverable saves,
+legacy visits, mirrored photo poses and downloaded character sheets. The art, visit and recovery fixtures
+use the dev server. Use `COLOR_SHOTS`, `CHIEF_SHEET_SHOTS`, `TRUE_ART_SHOTS` or `TRUE_VISIT_SHOTS`
+for captures. Set `COLOR_SIZES=1` with the 320 profile to survey 20 viewports.
 The full Cup playtest wins all six duels using real inputs in disposable profiles. It checks a champion PNG,
 replay scrubbing, the response to a challenge and an exact tie. Use `CUP_WIDTH` to isolate 320, 568, 390 or 1440.
 The offline harness creates its own local server and
@@ -145,6 +149,12 @@ node qa/rehearsal.mjs http://127.0.0.1:5298/
 node qa/ferry.mjs http://127.0.0.1:5298/
 node --import tsx qa/ferry-entry.mjs http://127.0.0.1:5298/
 node qa/ferry-saves.mjs http://127.0.0.1:5193/
+node qa/colors.mjs http://127.0.0.1:5298/
+COLOR_SIZES=1 node qa/colors.mjs http://127.0.0.1:5298/ 320
+node --import tsx qa/chief-sheet.mjs http://127.0.0.1:5298/
+node qa/color-recovery.mjs http://127.0.0.1:5193/
+node qa/true-art.mjs http://127.0.0.1:5193/
+node --import tsx qa/true-visits.mjs http://127.0.0.1:5193/
 node qa/pair-art.mjs http://127.0.0.1:5193/
 node --import tsx qa/pairs.mjs http://127.0.0.1:5298/
 node --import tsx qa/cup-shelf.mjs http://127.0.0.1:5193/

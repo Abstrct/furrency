@@ -205,7 +205,7 @@
   .ch-tabs { gap: 2px; padding: 6px; }
   .ch-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
-@container ((width < 740px) and (height > 444px)) or (width < 480px) or ((width < 870px) and (height > 790px)) {
+@container ((width < 740px) and (height > 444px)) or (width < 398px) or ((width < 480px) and (height > 334px)) or ((width < 870px) and (height > 790px)) {
   .ch-stage { padding: 8px 11px; gap: 6px; }
   .ch-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 44%) minmax(0, 1fr); gap: 13px; }
   .ch-head { gap: 8px; }
@@ -238,7 +238,7 @@
   .ch-grid { grid-template-columns: repeat(auto-fill, minmax(min(92px, 29%), 1fr)); }
   .ch-swatches { grid-template-columns: repeat(auto-fill, minmax(41px, 1fr)); gap: 3px; }
 }
-@container (height <= 444px) and (width >= 480px) {
+@container ((height <= 444px) and (width >= 480px)) or ((height <= 334px) and (width >= 398px)) {
   .ch-stage { padding: 4px 8px; gap: 3px; }
   .ch-head h1 { font-size: 24px; margin-right: auto; }
   .ch-head a { min-height: 31px; font-size: 16px; }
@@ -268,7 +268,7 @@
   .ch-time .ch-button, .ch-sky .ch-pause { width: 32px; min-height: 32px; }
   .ch-filter label svg { display: none; }
 }
-@container (width < 480px) and (height < 540px) {
+@container ((width < 398px) or ((width < 480px) and (height > 334px))) and (height < 540px) {
   .ch-stage { gap: 3px; padding: 2px 6px; }
   .ch-layout { grid-template-rows: minmax(0, 43%) minmax(0, 1fr); gap: 9px; }
   .ch-head a { min-height: 32px; }
@@ -280,7 +280,7 @@
   .ch-choice canvas { max-width: 66px; }
   .ch-filter label, .ch-filter select { min-height: 36px; }
 }
-@container (width >= 480px) and (width < 640px) and (height <= 444px) {
+@container ((width >= 480px) and (width < 640px) and (height <= 444px)) or ((height <= 334px) and (width >= 398px)) {
   .ch-tabs .ch-button { font-size: 12px; }
   .ch-filter label svg { display: none; }
   .ch-filter select { flex-basis: 38%; }
@@ -334,10 +334,10 @@
 .ch-slot .ch-choice[aria-pressed=true]::after { top: 8px; }
 .ch-slot .ch-remove { min-width: 38px; min-height: 38px; }
 .ch-choice:focus-visible, .ch-swatch:focus-visible { box-shadow: 0 0 0 4px var(--cyan) !important; outline: 2px solid var(--ink); outline-offset: 0; }
-@container ((width < 740px) and (height > 444px)) or (width < 480px) or ((width < 870px) and (height > 790px)) {
+@container ((width < 740px) and (height > 444px)) or (width < 398px) or ((width < 480px) and (height > 334px)) or ((width < 870px) and (height > 790px)) {
   .ch-sky .ch-locks { top: 6px; right: 47px; min-width: 36px; padding: 0 6px; font-size: 15px; border-radius: 9px; }
 }
-@container (height <= 444px) and (width >= 480px) {
+@container ((height <= 444px) and (width >= 480px)) or ((height <= 334px) and (width >= 398px)) {
   .ch-sky .ch-locks { top: 43px; right: 4px; padding: 2px; min-width: 32px; font-size: 14px; }
   .ch-sky .ch-locks:not(.active) span { display: none; }
 }

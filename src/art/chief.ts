@@ -34,11 +34,44 @@ const faces: Record<string, string> = {
 };
 const frog = 'M0 80C24 49 85 38 84 106C117 126 95 187 0 184C-95 187 -117 126 -84 106C-85 38 -24 49 0 80Z';
 
+/** Match the original flat paint on the puppet, before lighting and shadows.
+ * A bare coat or missing tail uses fur as its fallback. */
+export function chiefPalette(l: ChiefLook) {
+  const [fur, low, high] = coats[l.coat];
+  const leftEye = dyes[l.eyes];
+  const rightEye = !l.rightEye || l.rightEye === 'Match' ? leftEye : dyes[l.rightEye];
+  const tail = l.tail === 'None' ? fur
+    : l.tailDye && l.tailDye !== 'Natural' ? dyes[l.tailDye]
+    : l.tail === 'Puff' ? high : l.tail === 'Curled' ? low : fur;
+  let marking: string;
+  if (l.pattern === 'Plain') marking = fur;
+  else if (l.marking && l.marking !== 'Natural') marking = dyes[l.marking];
+  else switch (l.pattern) {
+    case 'Moon': case 'Bolts': case 'Blaze': case 'Comet': case 'Constellation': marking = cream; break;
+    case 'Heart': case 'Petals': marking = pink; break;
+    case 'Dapple': marking = low; break;
+    case 'Mask': marking = species.get(l.species)?.family === 'Owls' ? cream : shade(low, .37); break;
+    default: marking = shade(low, .37);
+  }
+  return { fur, marking, tail, leftEye, rightEye, fabric: l.outfit === 'Fluff' ? cream : dyes[l.dye] };
+}
+
 export function drawChief(c: CanvasRenderingContext2D, l: ChiefLook, x: number, y: number, size: number, time = 0, reaching = false) {
   c.save();
   c.translate(x, y); c.scale(size / 267, size / 267); c.translate(0, -128);
   c.lineJoin = 'round'; c.lineCap = 'round'; c.strokeStyle = ink;
-  const [fur, low, high] = coats[l.coat], accent = dyes[l.dye], iris = dyes[l.eyes];
+  const { fur, marking, tail: tailPaint, leftEye, rightEye } = chiefPalette(l);
+  // Double Take and the Cup sometimes reflect the entire sitter. Keep
+  // signature details on the viewer's chosen side while the pose turns.
+  const signature = l.pattern === 'Comet' || l.pattern === 'Swoop'
+    || l.pattern === 'Constellation' || l.pattern === 'Petals';
+  const custom = !!l.marking && l.marking !== 'Natural';
+  let reflected = false;
+  if (signature || leftEye !== rightEye || (custom && l.pattern === 'Split')) {
+    const m = c.getTransform();
+    reflected = m.a * m.d - m.b * m.c < 0;
+  }
+  const [, low, high] = coats[l.coat], accent = dyes[l.dye];
   const dark = shade(low, .37), seam = shade(accent, .47), silk = tint(accent, .52);
   const group = species.get(l.species)?.family;
   const bird = group === 'Sky' || group === 'Owls' || l.species === 'Griffin' || l.species === 'Hippogriff';
@@ -72,26 +105,38 @@ export function drawChief(c: CanvasRenderingContext2D, l: ChiefLook, x: number, 
     c.restore();
   }
 
-  // Back layer. Tail and wings have separate pivots from the floating head.
-  c.save();
-  pivot(-58, 204, .049 * Math.sin(time * 3.7));
-  if (l.tail === 'Puff') {
-    dot(-80, 201, 29, high, 27, 5); dot(-86, 195, 18, cream);
-  } else if (l.tail === 'Curled') {
-    const curl = 'M-45 222Q-111 223 -107 166C-105 112 -66 137 -88 158';
-    stroke(curl, 25); stroke(curl, 16, low); stroke('M-110 173C-109 112 -66 137 -88 158', 12, fur);
-  } else if (l.tail === 'Fin') {
-    shape('M-32 223Q-110 223 -97 171Q-123 155 -118 126Q-94 130 -85 155Q-76 129 -54 137Q-56 157 -79 171Q-88 195 -42 194Z', fur, 5);
-    stroke('M-110 139L-98 157M-89 174Q-90 199 -61 204', 5, high);
-  } else if (l.tail !== 'None') {
-    const tail = shape('M-32 232C-95 242 -122 202 -111 173L-119 181Q-126 144 -99 115Q-95 132 -85 141L-81 127Q-56 156 -61 179L-51 170Q-46 194 -32 232Z', fur, 5);
-    c.clip(tail);
-    shape('M-120 106L-59 100L-58 148L-77 161L-86 152L-98 164L-102 156L-128 175Z', cream);
-    if (l.tail === 'Ringed') stroke('M-118 174Q-87 154 -61 170M-115 213Q-90 182 -62 185M-92 235Q-81 208 -66 204', 12, dark);
-    if (l.tail === 'Plume') stroke('M-109 153Q-95 210 -57 224', 6, high);
-    shape('M-112 167Q-96 222 -20 209V245H-126Z', '#34183b40');
+  // A colored tail goes in front of the wings, so the lower feathers can’t
+  // conceal a chosen color. Keep the legacy layering on natural looks.
+  const dyed = !!l.tailDye && l.tailDye !== 'Natural';
+  function paintTail() {
+    const streak = dyed ? tint(tailPaint, .59) : high;
+    c.save();
+    if (dyed && l.wings !== 'None' && l.tail !== 'Puff') {
+      c.translate(0, 235);
+      c.scale(1, .74);
+      c.translate(0, -235);
+    }
+    pivot(-58, 204, .049 * Math.sin(time * 3.7));
+    if (l.tail === 'Puff') {
+      dot(-80, 201, 29, tailPaint, 27, 5); dot(-86, 195, dyed ? 13 : 18, dyed ? streak : cream);
+    } else if (l.tail === 'Curled') {
+      const curl = 'M-45 222Q-111 223 -107 166C-105 112 -66 137 -88 158';
+      stroke(curl, 25); stroke(curl, 16, tailPaint); stroke('M-110 173C-109 112 -66 137 -88 158', dyed ? 6 : 12, dyed ? streak : fur);
+    } else if (l.tail === 'Fin') {
+      shape('M-32 223Q-110 223 -97 171Q-123 155 -118 126Q-94 130 -85 155Q-76 129 -54 137Q-56 157 -79 171Q-88 195 -42 194Z', tailPaint, 5);
+      stroke('M-110 139L-98 157M-89 174Q-90 199 -61 204', 5, streak);
+    } else if (l.tail !== 'None') {
+      const tail = shape('M-32 232C-95 242 -122 202 -111 173L-119 181Q-126 144 -99 115Q-95 132 -85 141L-81 127Q-56 156 -61 179L-51 170Q-46 194 -32 232Z', tailPaint, 5);
+      c.clip(tail);
+      shape('M-120 106L-59 100L-58 148L-77 161L-86 152L-98 164L-102 156L-128 175Z', dyed ? streak : cream);
+      if (l.tail === 'Ringed') stroke('M-118 174Q-87 154 -61 170M-115 213Q-90 182 -62 185M-92 235Q-81 208 -66 204', dyed ? 9 : 12, dyed ? shade(tailPaint, .49) : dark);
+      if (l.tail === 'Plume') stroke('M-109 153Q-95 210 -57 224', 6, streak);
+      if (dyed) shape('M-109 205Q-83 230 -48 219V245H-110Z', '#34183b40');
+      else shape('M-112 167Q-96 222 -20 209V245H-126Z', '#34183b40');
+    }
+    c.restore();
   }
-  c.restore();
+  if (!dyed) paintTail();
   if (l.wings !== 'None') both(() => {
     pivot(64, 186, .035 * Math.sin(time * 3));
     if (l.wings === 'Feather') {
@@ -108,6 +153,8 @@ export function drawChief(c: CanvasRenderingContext2D, l: ChiefLook, x: number, 
       dot(99, 124, 7, accent, 14, 3, .28); dot(110, 109, 3, cream); dot(106, 142, 3, cream); dot(88, 181, 7, dark);
     }
   });
+
+  if (dyed) paintTail();
 
   // Shoulders and collar. The seams stay anchored while the chest breathes.
   c.save(); c.translate(0, 239); c.scale(1, 1 + .023 * breath); c.translate(0, -239);
@@ -249,38 +296,110 @@ export function drawChief(c: CanvasRenderingContext2D, l: ChiefLook, x: number, 
     ?? 'M0 50Q72 47 78 104L91 97L85 121L99 114L88 140L98 139Q88 159 64 165L72 168Q52 181 0 184Q-53 181 -72 168L-64 165Q-88 159 -98 139L-88 140L-99 114L-85 121L-91 97L-78 104Q-73 46 0 50Z';
   c.save(); c.clip(shape(face, fur));
   shape('M-91 115Q-73 39 23 42Q71 52 80 103Q53 79 36 80L42 86Q-20 57 -91 115', high);
-  if (l.pattern === 'Split') shape('M0 46H109V177H31Q4 139 13 103L4 110Z', dark);
-  if (l.pattern === 'Blaze') shape('M-33 50Q-3 79 -27 147H27Q5 88 32 54Z', cream);
+  // A narrow dark or ivory rim keeps a dyed mark readable even on a
+  // coat of the same hue. Always leave an unaltered patch of the chosen dye.
+  const edge = l.marking === 'Midnight' || l.marking === 'Cobalt' || l.marking === 'Violet' || marking === dark || marking === low
+    ? cream : ink;
+  const shine = edge === ink ? '#fff9ec' : tint(marking, .55);
+  function mark(d: string, natural: string, useDye = custom) {
+    if (useDye) shape(d, marking, 1.7, edge);
+    else shape(d, natural);
+  }
+  if (l.pattern === 'Split') {
+    if (custom && reflected) c.scale(-1, 1);
+    mark('M0 46H109V177H31Q4 139 13 103L4 110Z', dark);
+    if (custom && reflected) c.scale(-1, 1);
+  }
+  if (l.pattern === 'Blaze') mark('M-33 50Q-3 79 -27 147H27Q5 88 32 54Z', cream);
   both(() => {
-    if (l.pattern === 'Stripes') shape('M9 50L25 49L13 88L15 72L8 76ZM45 50L61 67L40 85L45 76L37 78ZM62 98L90 78V96ZM63 115L88 105V118Z', dark);
+    if (l.pattern === 'Stripes') mark('M9 50L25 49L13 88L15 72L8 76ZM45 50L61 67L40 85L45 76L37 78ZM62 98L90 78V96ZM63 115L88 105V118Z', dark);
     if (l.pattern === 'Spots') {
       for (const [a, b, r] of [[19, 73, 7], [46, 64, 6], [76, 89, 10], [64, 81, 4], [46, 92, 4], [75, 113, 7]]) {
-        dot(a, b, r, dark, r * .76); if (r > 6) dot(a + 1, b, r / 2, low);
+        if (custom) dot(a, b, r + 1.2, edge, r * .76 + 1.2);
+        dot(a, b, r, marking, r * .76);
+        if (r > 6) dot(a + 1, b, r / 2, custom ? shine : low);
       }
     }
     if (l.pattern === 'Panda') {
       shape('M15 105Q31 69 71 80L63 85L75 87Q55 97 54 123Z', cream);
-      shape('M9 119Q42 87 66 100L45 142L49 167L19 146Z', dark);
+      if (!custom) shape('M9 119Q42 87 66 100L45 142L49 167L19 146Z', dark);
     }
     if (l.pattern === 'Dapple') {
-      shape('M24 99Q67 22 89 82L78 111Q61 109 60 130L28 127Z', low);
+      mark('M24 99Q67 22 89 82L78 111Q61 109 60 130L28 127Z', low);
       dot(45, 83, 8, cream); dot(63, 91, 4, cream); dot(70, 104, 6, high);
     }
-    if (l.pattern === 'Bolts') shape('M28 85L81 67L63 90L88 84L68 119L73 97L53 104L61 84Z', cream);
+    if (l.pattern === 'Bolts') mark('M28 85L81 67L63 90L88 84L68 119L73 97L53 104L61 84Z', cream);
     if (l.pattern === 'Mask' || group === 'Owls')
-      shape('M-1 120Q18 77 50 90L90 80L75 120L80 118Q54 165 30 145L-1 142Z', group === 'Owls' ? cream : dark);
+      mark('M-1 120Q18 77 50 90L90 80L75 120L80 118Q54 165 30 145L-1 142Z', group === 'Owls' ? cream : dark, l.pattern === 'Mask' && custom);
     if (!smooth || aquatic) shape('M-1 142Q39 143 91 116L80 130L103 127V196H-1Z', cream);
+    if (custom) {
+      // Let broad eyes (owls, moths) and heavy fringes keep a little
+      // color below the lower lid, too.
+      if (l.pattern === 'Panda') {
+        mark('M9 119Q31 91 65 98Q58 110 60 128L62 135Q48 140 46 157Q25 149 17 134Z', dark);
+        stroke('M33 143L42 149', 1.8, shine);
+      } else if (l.pattern === 'Stripes') {
+        mark('M89 108L58 124L86 120ZM91 126L60 138L84 136Z', dark);
+      } else if (l.pattern === 'Freckles') {
+        for (const [a, d] of [[41,148],[51,151],[62,144],[65,154]]) {
+          dot(a, d, 4, edge); dot(a, d, 2.8, marking);
+        }
+      }
+    }
     if (aquatic) stroke('M68 116L73 125M75 111L80 120', 2.4, low);
     if (group === 'Scales' || l.species === 'Dragon') {
       shape('M37 83L49 73L60 78L49 87ZM60 92L66 84L73 88L68 95Z', low);
       stroke('M39 83L49 76L55 78', 2.5, cream);
     }
   });
-  if (l.pattern === 'Heart') shape('M0 86C-16 69 -34 87 0 111C34 87 16 69 0 86Z', pink, 2.5, cream);
+  if (l.pattern === 'Heart') shape('M0 86C-16 69 -34 87 0 111C34 87 16 69 0 86Z', marking, 2.5, custom ? edge : cream);
   if (l.pattern === 'Moon') {
-    dot(0, 89, 13, cream); dot(5, 84, 12, fur);
+    if (custom) dot(0, 89, 14.7, edge);
+    dot(0, 89, 13, marking); dot(5, 84, 12, fur);
     star(14, 94, 5);
   }
+  // These marks travel with the cheeks and brow, underneath the eyes, fringe
+  // and beak. Leave the lower center open for all of the mouth shapes.
+  if (signature && reflected) c.scale(-1, 1);
+  const markedStar = (px: number, py: number, r: number) => {
+    star(px, py, r + 3, edge); star(px, py, r, marking);
+  };
+  if (l.pattern === 'Comet') {
+    shape('M-9 85Q37 87 84 50Q59 83 3 95Q43 92 55 82Q34 104 -2 103Z', marking, 2, edge);
+    shape('M-3 77L2 89L17 90L6 100L9 114L-4 107L-17 114L-14 101L-25 91L-10 89Z', marking, 2.5, edge);
+    stroke('M-14 94L-8 93L-5 89', 2, shine);
+    markedStar(64, 104, 7); markedStar(76, 97, 4);
+    dot(52, 88, 3, marking);
+  } else if (l.pattern === 'Swoop') {
+    shape('M-95 68Q-36 86 -23 89Q4 101 10 126L-2 120L-5 129Q-37 91 -93 101Z', marking, 2.2, edge);
+    shape('M-94 98Q-66 95 -37 107Q-63 120 -25 149Q-87 154 -95 120L-71 129Q-75 114 -94 98Z', marking, 2.2, edge);
+    stroke('M-78 136Q-71 141 -55 145', 2.3, shine);
+    shape('M-66 156Q-46 161 -30 154Q-49 172 -66 156Z', marking, 1.7, edge);
+  } else if (l.pattern === 'Constellation') {
+    const orbit = 'M-71 106L-52 83L-22 75L0 99L23 84L46 86L68 101';
+    stroke(orbit, 4.7, edge); stroke(orbit, 2.5, marking);
+    markedStar(0, 98, 12);
+    for (const [a, b, r] of [[-71,106,4],[-52,83,6],[-22,75,4],[23,84,5],[46,86,3],[68,101,6]]) {
+      dot(a, b, r + 1.7, edge); dot(a, b, r, marking);
+    }
+    both(() => {
+      markedStar(63, 131, 8);
+      dot(49, 150, 4, edge); dot(49, 150, 2.5, marking);
+    });
+  } else if (l.pattern === 'Petals') {
+    // A five-petal blossom on one cheek, with petals caught in the fringe.
+    c.save(); c.translate(-61, 133);
+    for (let i = 0; i < 5; i++) {
+      c.rotate(2 * Math.PI / 5);
+      shape('M0 1Q-14 -10 -6 -17L0 -15L5 -18Q14 -12 0 1Z', marking, 1.9, edge);
+      stroke('M0 -4L-2 -10', 1.8, shine);
+    }
+    dot(0, 0, 4.7, gold, 4.7, 1.5); c.restore();
+    shape('M3 105C-19 91 -8 73 6 81Q17 91 3 105ZM11 104Q18 78 37 80Q39 97 11 104Z', marking, 2, edge);
+    shape('M48 150Q57 133 71 141Q66 154 48 150ZM59 129Q57 113 77 106Q78 122 59 129Z', marking, 2, edge);
+    dot(37, 147, 3.1, gold, 3.1, 1.4);
+  }
+  if (signature && reflected) c.scale(-1, 1);
   shape('M-101 124Q-58 183 32 169Q79 161 91 103L110 181L0 211L-110 172Z', '#61215225');
   c.restore(); stroke(face, 5);
 
@@ -367,7 +486,7 @@ export function drawChief(c: CanvasRenderingContext2D, l: ChiefLook, x: number, 
     const asleep = l.mood === 'Dream' || (time > 0 && (time + .5) % 4.1 < .12);
     dot(58, 142, 12, '#ff708c99', 6);
     stroke('M53 143L56 139M60 144L63 140', 2, '#f86578');
-    if (l.pattern === 'Freckles') { dot(47, 144, 2, dark); dot(57, 148, 2, dark); dot(65, 144, 2, dark); }
+    if (!custom && l.pattern === 'Freckles') { dot(47, 144, 2, dark); dot(57, 148, 2, dark); dot(65, 144, 2, dark); }
     if (smile || asleep) {
       const lid = smile ? 'M18 124Q34 100 53 122L61 115' : 'M16 120Q34 139 54 119L61 119';
       stroke(lid, 8, '#fff8ea80'); stroke(lid, 6);
@@ -380,6 +499,7 @@ export function drawChief(c: CanvasRenderingContext2D, l: ChiefLook, x: number, 
       if (l.mood === 'Amazed') { c.translate(12, 36); c.scale(.65, .67); }
       else if (l.mood === 'Blep') c.translate(4 * side, -2);
       dot(33, 119, 18, ink, 22);
+      const iris = (side < 0) !== reflected ? leftEye : rightEye;
       dot(33, 121, 15, iris, 18);
       dot(33, 115, 15, '#3c266696', 13);
       dot(33, 132, 10, tint(iris, .6), 5);

@@ -7,9 +7,12 @@ import { audio } from '../core/audio';
 import { glyph, type GlyphName } from '../ui/glyphs';
 import { wallet } from '../wallet/wallet';
 import { ctx2d } from '../art/ink';
-import { drawChief, drawChiefCard, scenes } from '../art/chief';
+import { drawChief, scenes } from '../art/chief';
+import { colorTray, sample, swatch } from './chief-colors';
+import { printShop } from './chief-print';
+import './chief-studio.css';
 import {
-  asSpecies, borrowLook, chiefName, choices, coats, defaultChief, dyes, lookGroups, MAX_LOOKS,
+  asSpecies, borrowLook, chiefName, choices, defaultChief, lookGroups, MAX_LOOKS,
   parts as lookParts, partTitles, readChief, readLocks, readLooks, saveChief, saveLocks, saveLooks,
   sessionOnly, shuffleChief, species, type ChiefLook, type LookGroup,
 } from '../game/chief';
@@ -19,16 +22,15 @@ const featured = ['Red panda', 'Fox', 'Axolotl', 'Wolf', 'Cat', 'Luna moth', 'Dr
 const all = [...featured, ...[...species.keys()].filter(n => !featured.includes(n)).sort()];
 const families = [...new Set([...species.values()].map(s => s.family))].sort();
 const tabs: [string, GlyphName][] = [
-  ['Species', 'kin'], ['Coat', 'star'], ['Traits', 'king'], ['Closet', 'ward'], ['Mood', 'fur'], ['Looks', 'book'],
+  ['Species', 'kin'], ['Colors', 'decor'], ['Traits', 'king'], ['Closet', 'ward'], ['Mood', 'fur'], ['Looks', 'book'],
 ];
 const sections: Record<string, [keyof typeof choices, string][]> = {
-  Coat: [['coat', 'Fur color'], ['pattern', 'Markings'], ['eyes', 'Eye color'], ['pupil', 'Pupils']],
   Traits: [['ears', 'Ears'], ['tail', 'Tail'], ['horns', 'Horns'], ['wings', 'Wings']],
   Closet: [['dye', 'Fabric color'], ['outfit', 'Outfit'], ['hat', 'Headwear']],
   Mood: [['mood', 'Expression'], ['pose', 'Pose'], ['scene', 'Backdrop']],
 };
 const fold = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f-]/g, '');
-const same = (a: ChiefLook, b: ChiefLook) => JSON.stringify(a) === JSON.stringify(b);
+const same = (a: ChiefLook, b: ChiefLook) => lookParts.every(key => a[key] === b[key]);
 const button = (label: string, icon: GlyphName, action: () => void, cls = '', compact = false) =>
   h('button', { class: 'ch-button ' + cls, type: 'button', title: label, 'aria-label': label, onclick: action },
     glyph(icon, 20), !compact && h('span', null, label));
@@ -47,6 +49,7 @@ function portrait(look: ChiefLook) {
 export function chief(_ctx: Ctx): Screen {
   let id = wallet.active?.playerId;
   let look = readChief(id), saved = readLooks(id), tab = 'Species';
+  let pinned = look;
   let locks = readLocks(id), group: LookGroup = 'Full look';
   const past: ChiefLook[] = [], future: ChiefLook[] = [];
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -70,11 +73,13 @@ export function chief(_ctx: Ctx): Screen {
   const lock = button('Randomizer locks', 'lock', openLocks, 'ch-locks');
   lock.setAttribute('aria-haspopup', 'dialog');
   const random = button('Randomize', 'dice', shuffle, 'ch-random');
+  const compare = button('Compare', 'mirror', openCompare, 'ch-compare');
+  compare.setAttribute('aria-haspopup','dialog');
   const preview = h('section', { class: 'ch-preview', 'aria-label': 'Current look' },
     h('div', { class: 'ch-sky' }, h('div', { class: 'ch-stars' }, ...[0, 1, 2, 3, 4].map(() => glyph('star', 24))),
-      canvas, h('div', { class: 'ch-time' }, undo, redo), lock, pause, note),
+      canvas, h('div', { class: 'ch-time' }, undo, redo), lock, pause, compare),
     h('div', { class: 'ch-caption' },
-      h('label', { class: 'ch-name' }, nickname, glyph('go', 18)), speciesName));
+      h('label', { class: 'ch-name' }, nickname, glyph('go', 18)), speciesName),note);
   const toolbar = h('div', { class: 'ch-toolbar' },
     random,
     button('Save look', 'fur', store, 'ch-save'),
@@ -85,18 +90,23 @@ export function chief(_ctx: Ctx): Screen {
       if (label === tab) return;
       tab = label; audio.click(); showSection();
     })));
+  const colors = colorTray(()=>look, edit, showSection, list, parts);
   const dialog = h('dialog', { class: 'ch-export', 'aria-label': 'Export chief' });
   const shell = h('div', { class: 'ch-stage' },
     h('header', { class: 'ch-head' },
       h('h1', null, 'MY ', h('em', null, 'CHIEF')), flag,
+      h('span',{class:'ch-keys'},'[ ] Tabs  ·  S Save  ·  C Compare  ·  E Export'),
       h('a', { href: '#/stickers' }, glyph('star', 18), 'Stickers'),
       h('a', { href: '#/nook' }, glyph('home', 18), 'Nook'),
       h('a', { href: '#/book' }, glyph('book', 18), 'Comics')),
     h('div', { class: 'ch-layout' },
       h('div', { class: 'ch-left' }, preview, toolbar),
-      h('section', { class: 'ch-right', 'aria-label': 'Customize your Chief' }, nav, list)));
+      h('section', { class: 'ch-right', 'aria-label': 'Customize your Chief' }, nav, colors.nav, list)));
   el.append(shell, live, dialog);
 
+  // The live portrait is the only animated canvas. Freeze it behind other
+  // rooms and sheets, including the ferry, as well as in background tabs.
+  const covered=()=>document.hidden || !!document.querySelector('dialog[open],.veil,.more-menu:not([hidden]),.howl:not([hidden])');
   function tick(now: number) {
     if (now - lastFrame >= 46) { picture(canvas, look, now / 1000); lastFrame = now; }
     frame = requestAnimationFrame(tick);
@@ -105,28 +115,38 @@ export function chief(_ctx: Ctx): Screen {
     cancelAnimationFrame(frame);
     const label = paused ? 'Play animation' : 'Pause animation';
     pause.title = label; pause.setAttribute('aria-label', label); pause.replaceChildren(glyph(paused ? 'play' : 'pause', 18));
+    if (covered()) return;
     picture(canvas, look);
-    if (!paused && !document.hidden && !dialog.open) frame = requestAnimationFrame(tick);
+    if (!paused) frame = requestAnimationFrame(tick);
   }
+  const overlays=new MutationObserver(play);
   const watchMotion = () => { paused = motion.matches; play(); };
   const size = new ResizeObserver(() => {
-    const pixels = Math.min(1180, Math.round(canvas.clientWidth * Math.min(devicePixelRatio || 1, 2)));
+    const side = Math.min(canvas.clientHeight, canvas.clientWidth);
+    const pixels = side && Math.min(1180, Math.max(300, Math.round(side * 2)));
     if (pixels && canvas.width !== pixels) { canvas.width = canvas.height = pixels; picture(canvas, look); }
   });
+  function storageFlag() {
+    const temporary=sessionOnly(id);
+    flag.textContent = temporary ? 'This session only' : id ? 'Saved on this device' : 'Guest · saved here';
+    flag.classList.toggle('temporary',temporary);
+  }
   function syncLocks() {
+    storageFlag();
     lock.querySelector('span')!.textContent = locks.size ? String(locks.size) : 'Locks';
     lock.classList.toggle('active', !!locks.size);
     lock.setAttribute('aria-label', 'Randomizer locks · ' + locks.size + ' locked');
     random.disabled = locks.size === lookParts.length;
   }
+  const samples=new WeakMap<HTMLCanvasElement,ChiefLook>();
   function sync() {
     nickname.value = look.name; speciesName.textContent = look.species;
-    flag.textContent = sessionOnly(id) ? 'This session only' : id ? 'Saved on this device' : 'Guest · saved here';
     undo.disabled = !past.length; redo.disabled = !future.length;
     syncLocks();
     const color = scenes[look.scene];
     color.forEach((value, i) => preview.style.setProperty('--sky' + i, value));
-    const label = [chiefName(look), look.coat, look.pattern, look.eyes + ' eyes', look.outfit, look.mood, look.pose].join(', ');
+    const eyes = look.rightEye==='Match' ? look.eyes+' eyes' : look.eyes+' left eye, '+look.rightEye+' right eye';
+    const label = [chiefName(look),look.coat,look.marking+' '+look.pattern,eyes,look.tailDye+' '+look.tail,look.outfit,look.mood,look.pose].join(', ');
     canvas.setAttribute('aria-label', label);
     live.textContent = label;
     picture(canvas, look);
@@ -134,11 +154,19 @@ export function chief(_ctx: Ctx): Screen {
       const part = btn.dataset.part as keyof ChiefLook, val = btn.value;
       btn.setAttribute('aria-pressed', String(look[part] === val));
       const pic = btn.querySelector('canvas');
-      if (pic && part !== 'species') picture(pic, { ...look, [part]: val });
+      if (pic && part !== 'species') {
+        const option = { ...look, [part]: val };
+        const last=samples.get(pic);
+        if (last && same(last,option)) continue;
+        samples.set(pic,option);
+        if (part==='pattern'||part==='pupil') sample(pic,option,part);
+        else picture(pic,option);
+      }
     }
     for (const heading of list.querySelectorAll<HTMLElement>('[data-reading]')) {
       heading.textContent = look[heading.dataset.reading as keyof ChiefLook];
     }
+    colors.sync(tab==='Colors');
     list.querySelectorAll('[data-slot]').forEach((slot, i) => {
       const adjusted = borrowLook(look, saved[i], group);
       slot.setAttribute('aria-label', group === 'Full look' ? 'Wear ' + chiefName(saved[i]) : 'Use ' + group.toLowerCase() + ' from ' + chiefName(saved[i]));
@@ -155,15 +183,42 @@ export function chief(_ctx: Ctx): Screen {
   }
   function navigate(e: KeyboardEvent) {
     if (dialog.open || document.querySelector('.veil, dialog[open]')) return;
+    if (e.key==='Escape' && list.contains(e.target as Node)) {
+      if (e.target instanceof HTMLInputElement && e.target.value) return;
+      e.preventDefault(); nav.querySelector<HTMLButtonElement>('[aria-pressed=true]')?.focus(); return;
+    }
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
       e.preventDefault();
       if (e.shiftKey) history(future, past); else history(past, future);
       return;
     }
-    if (e.altKey || e.metaKey || e.ctrlKey || !(e.target instanceof HTMLButtonElement)) return;
+    if (e.altKey || e.metaKey || e.ctrlKey || e.isComposing || e.defaultPrevented) return;
+    // These shortcuts belong to the focused studio. Keep 1–6 available
+    // for world travel, and never run an editor command while typing.
+    const key=e.key.toLowerCase();
+    if (key==='[' || key===']') {
+      e.preventDefault();
+      const index=tabs.findIndex(([name])=>name===tab);
+      const next=nav.querySelectorAll('button')[(index+(key==='['?-1:1)+tabs.length)%tabs.length];
+      next.focus(); next.click(); return;
+    }
+    if (!e.repeat && ['s','c','e'].includes(key)) {
+      e.preventDefault();
+      if (key==='s') store();
+      else if (key==='c') openCompare();
+      else openExport();
+      return;
+    }
+    if (!(e.target instanceof HTMLButtonElement)) return;
+    if (e.key==='ArrowDown' && e.target.parentElement===nav) {
+      const first=tab==='Colors'?colors.nav.querySelector<HTMLButtonElement>('[aria-pressed=true]'):
+        list.querySelector<HTMLElement>('input,select,button:not([tabindex="-1"])');
+      if(first) { e.preventDefault(); first.focus(); }
+      return;
+    }
     const grid = e.target.parentElement;
-    if (!grid?.matches('.ch-grid, .ch-swatches, .ch-tabs')) return;
+    if (!grid?.matches('.ch-grid, .ch-swatches, .ch-tabs, .ch-colors, .ch-sides')) return;
     const items = [...grid.querySelectorAll<HTMLButtonElement>(':scope > button')];
     const index = items.indexOf(e.target), col = getComputedStyle(grid).gridTemplateColumns.split(' ').length;
     const movement: Record<string, number> = {
@@ -173,11 +228,14 @@ export function chief(_ctx: Ctx): Screen {
     e.preventDefault();
     const next = items[Math.max(0, Math.min(items.length - 1, movement[e.key]))];
     next.focus(); next.scrollIntoView({ block: 'nearest' });
-    if (grid !== nav) tabStop(grid);
+    if (grid.matches('.ch-grid, .ch-swatches')) tabStop(grid);
   }
   el.addEventListener('keydown', navigate);
   undo.setAttribute('aria-keyshortcuts', 'Control+Z Meta+Z');
   redo.setAttribute('aria-keyshortcuts', 'Control+Shift+Z Meta+Shift+Z');
+  toolbar.querySelector('[title="Save look"]')!.setAttribute('aria-keyshortcuts','S');
+  toolbar.querySelector('[title=Export]')!.setAttribute('aria-keyshortcuts','E');
+  compare.setAttribute('aria-keyshortcuts','C');
   function shuffle() {
     edit(shuffleChief(look, locks));
   }
@@ -204,14 +262,18 @@ export function chief(_ctx: Ctx): Screen {
     grid, h('div', { class: 'ch-lock-row' }, all, clear, spin));
     spin.disabled = all.disabled = locks.size === lookParts.length;
     clear.disabled = !locks.size;
-    dialog.showModal(); play();
+    dialog.showModal(); dialog.scrollTop=0; play();
   }
   function apply(next: ChiefLook) {
+    note.hidden=true;
     look = next; saveChief(look, id); audio.pop(); sync();
   }
   function history(from: ChiefLook[], to: ChiefLook[]) {
     const next = from.pop(); if (!next) return;
+    const focus=document.activeElement;
     to.push(look); apply(next);
+    if (focus===undo && undo.disabled) redo.focus({preventScroll:true});
+    if (focus===redo && redo.disabled) undo.focus({preventScroll:true});
   }
   function edit(next: ChiefLook) {
     if (same(look, next)) return;
@@ -222,6 +284,14 @@ export function chief(_ctx: Ctx): Screen {
   // Only draw the next batch when requested. Species previews stay in their natural
   // colors, so the whole catalogue is usable even when the current look is highly styled.
   let query = '', family = '';
+  const speciesPreviews = new IntersectionObserver(entries=>{
+    for (const {target,isIntersecting} of entries) {
+      if (!isIntersecting || !target.isConnected) continue;
+      speciesPreviews.unobserve(target);
+      const name=(target as HTMLButtonElement).value;
+      picture(target.querySelector('canvas')!,{...asSpecies(defaultChief,name),hat:'None',pose:'Proud',outfit:'Fluff'});
+    }
+  },{root:list,rootMargin:'72px 0px'});
   function bestiary() {
     const search = h('input', { type: 'search', placeholder: 'Find a species', value: query,
       'aria-label': 'Find a species', autocomplete: 'off', maxLength: 50, oninput: () => { query = search.value; results(); } });
@@ -232,6 +302,7 @@ export function chief(_ctx: Ctx): Screen {
     const grid = h('div', { class: 'ch-grid ch-species' });
     const foot = h('div', { class: 'ch-more' });
     function results() {
+      speciesPreviews.disconnect();
       const find = fold(query.trim());
       const names = all.filter(n => (!family || species.get(n)?.family === family) && fold(n).includes(find));
       count.textContent = names.length + ' available';
@@ -239,10 +310,11 @@ export function chief(_ctx: Ctx): Screen {
       const next = () => {
         const start = grid.childElementCount;
         for (const n of names.slice(start, start + 16)) {
-          const self = asSpecies(defaultChief, n);
-          grid.append(h('button', { type: 'button', class: 'ch-choice', value: n, 'data-part': 'species',
+          const tile=h('button', { type: 'button', class: 'ch-choice', value: n, 'data-part': 'species',
             'aria-pressed': String(look.species === n), onclick: () => edit(asSpecies(look, n)) },
-            portrait({ ...self, hat: 'None', pose: 'Proud', outfit: 'Fluff' }), h('span', null, n)));
+            h('canvas',{width:176,height:176,'aria-hidden':'true'}), h('span', null, n));
+          grid.append(tile);
+          speciesPreviews.observe(tile);
         }
         if (start) grid.querySelectorAll('button')[start]?.focus();
         tabStop(grid);
@@ -260,19 +332,15 @@ export function chief(_ctx: Ctx): Screen {
     results();
   }
 
-  function parts(part: keyof typeof choices, title: string) {
-    const palette = part === 'coat' || part === 'dye' || part === 'eyes' || part === 'scene';
-    const values = choices[part];
+  function parts(part: keyof typeof choices, title: string, values:readonly string[]=choices[part]) {
+    const palette = ['coat','dye','eyes','rightEye','scene','marking','tailDye'].includes(part);
     const grid = h('div', { class: palette ? 'ch-swatches' : 'ch-grid', role: 'group', 'aria-label': title });
     for (const value of values) {
       const btn = h('button', { type: 'button', class: palette ? 'ch-swatch' : 'ch-choice',
         value, 'data-part': part, title: value, 'aria-label': title + ' · ' + value,
         onclick: () => edit({ ...look, [part]: value }) });
       if (palette) {
-        const paint = part === 'coat' ? coats[value as ChiefLook['coat']]
-          : part === 'scene' ? scenes[value as ChiefLook['scene']] : null;
-        const color = paint ? 'linear-gradient(140deg, ' + paint.join(', ') + ')' : dyes[value as ChiefLook['dye']];
-        btn.append(h('i', { style: { background: color } }, glyph('done', 18)));
+        btn.append(...swatch(part,value));
       } else {
         btn.append(h('canvas', { width: 164, height: 164, 'aria-hidden': 'true' }), h('span', null, value));
       }
@@ -285,7 +353,7 @@ export function chief(_ctx: Ctx): Screen {
     if (saved.some(s => same(s, look))) { say('Already in Looks'); return; }
     if (saved.length >= MAX_LOOKS) { tab = 'Looks'; showSection(); say('Remove a look to make room'); return; }
     saved.unshift(look);
-    const ok = saveLooks(saved, id);
+    const ok = saveLooks(saved, id); storageFlag();
     if (tab === 'Looks') showSection();
     say(ok ? 'Saved to Looks' : 'Look saved for this session'); audio.pop();
   }
@@ -309,7 +377,7 @@ export function chief(_ctx: Ctx): Screen {
           remove.classList.add('ch-confirm'); remove.textContent = 'Remove?'; remove.setAttribute('aria-label', 'Confirm removal'); return;
         }
         saved.splice(i, 1);
-        const ok = saveLooks(saved, id);
+        const ok = saveLooks(saved, id); storageFlag();
         showSection(); say(ok ? 'Look removed' : 'Removed for this session');
         (list.querySelectorAll<HTMLButtonElement>('[data-slot]')[Math.min(i, saved.length - 1)] || nav.querySelector<HTMLButtonElement>('[aria-pressed=true]'))?.focus();
       }, 'ch-remove', true);
@@ -321,49 +389,50 @@ export function chief(_ctx: Ctx): Screen {
     list.append(grid);
   }
   function showSection() {
+    note.hidden=true;
+    speciesPreviews.disconnect();
     nav.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.title === tab)));
     list.replaceChildren(); list.scrollTop = 0;
     if (tab === 'Species') bestiary();
+    else if (tab === 'Colors') colors.build();
     else if (tab === 'Looks') presets();
     else for (const [part, label] of sections[tab]) parts(part, label);
     sync();
   }
 
+  function openCompare() {
+    const portraitCard=(style:ChiefLook,title:string)=>{
+      const canvas=h('canvas',{width:700,height:700,role:'img','aria-label':chiefName(style)});
+      picture(canvas,style);
+      const [a,b,c]=scenes[style.scene];
+      return h('section',null,h('h3',null,title),
+        h('div',{style:{background:'radial-gradient('+a+', '+b+', '+c+')'}},canvas),
+        h('strong',null,chiefName(style)),
+        h('small',null,style.coat+' · '+style.pattern));
+    };
+    const wear=button('Wear pinned','undo',()=>{edit(pinned);dialog.close();},'ch-wear');
+    const pin=button('Pin current','mirror',()=>{pinned=look;dialog.close();say('Pinned for this visit');},'ch-pin ch-save');
+    const equal=same(look,pinned);
+    wear.disabled=pin.disabled=equal;
+    dialog.setAttribute('aria-label','Compare looks');
+    dialog.replaceChildren(h('div',{class:'ch-export-head'},h('h2',null,'Compare'),
+      button('Close','close',()=>dialog.close(),'',true)),
+      h('div',{class:'ch-pair'},portraitCard(pinned,'Pinned'),portraitCard(look,'Current')),
+      h('p',null,equal?'This look is pinned. Change something and come back to compare.':
+        'Pin a look to compare while you edit. It stays here until you leave My Chief.'),
+      h('div',{class:'ch-mode'},wear,pin));
+    dialog.showModal(); dialog.scrollTop=0; play();
+  }
+
   function openExport() {
-    dialog.setAttribute('aria-label', 'Export chief');
-    let transparent = false;
-    const art = h('canvas', { role: 'img', 'aria-label': chiefName(look) });
-    const card = button('Profile card', 'book', () => paint(false));
-    const cutout = button('Transparent', 'kin', () => paint(true));
-    const download = button('Download PNG', 'out', () => {
-      art.toBlob(blob => {
-        if (!blob) { status.textContent = 'Could not create the PNG.'; return; }
-        const url = URL.createObjectURL(blob);
-        const link = h('a', { href: url, download: 'furrency-' + look.name.toLowerCase() + (transparent ? '-avatar' : '-card') + '.png' });
-        link.click(); window.setTimeout(() => URL.revokeObjectURL(url), 60000);
-      }, 'image/png');
-    }, 'ch-save');
-    const status = h('small', { role: 'status' });
-    function paint(clear: boolean) {
-      transparent = clear;
-      card.setAttribute('aria-pressed', String(!clear)); cutout.setAttribute('aria-pressed', String(clear));
-      art.width = clear ? 1024 : 900; art.height = clear ? 1024 : 1080;
-      art.classList.toggle('transparent', clear);
-      if (clear) picture(art, look); else drawChiefCard(ctx2d(art), look);
-      status.textContent = art.width + ' × ' + art.height + ' px';
-    }
-    dialog.replaceChildren(h('div', { class: 'ch-export-head' }, h('h2', null, 'EXPORT'),
-      button('Close', 'close', () => dialog.close(), '', true)), h('div', { class: 'ch-mode' }, card, cutout), art, status, download,
-      h('a', { class: 'ch-stickers', href: '#/stickers', onclick: () => dialog.close() }, glyph('star', 16), 'Make stickers'));
-    dialog.showModal(); play(); paint(false);
-    void document.fonts.ready.then(() => { if (dialog.open && art.isConnected && !transparent) paint(false); });
+    printShop(dialog,look); play();
   }
 
   function switchChief() {
     if (wallet.active?.playerId === id) return;
     id = wallet.active?.playerId;
     look = readChief(id); saved = readLooks(id); locks = readLocks(id); group = 'Full look'; past.length = future.length = 0;
-    dialog.close(); note.hidden = true; showSection();
+    pinned=look; colors.reset(); dialog.close(); dialog.replaceChildren(); note.hidden = true; showSection();
   }
   const off = wallet.onChange(switchChief);
   dialog.addEventListener('close', play);
@@ -371,9 +440,16 @@ export function chief(_ctx: Ctx): Screen {
   motion.addEventListener('change', watchMotion);
   showSection();
   return {
-    el, title: 'MY CHIEF', enter() { size.observe(canvas); play(); },
+    el, title: 'MY CHIEF', enter() {
+      size.observe(canvas);
+      overlays.observe(document.body,{childList:true});
+      for (const drawer of document.querySelectorAll('.more-menu,.howl')) {
+        overlays.observe(drawer,{attributes:true,attributeFilter:['hidden']});
+      }
+      play();
+    },
     leave() {
-      off(); size.disconnect(); clearTimeout(timer); cancelAnimationFrame(frame);
+      off(); overlays.disconnect(); speciesPreviews.disconnect(); size.disconnect(); clearTimeout(timer); cancelAnimationFrame(frame);
       motion.removeEventListener('change', watchMotion); document.removeEventListener('visibilitychange', play);
       dialog.removeEventListener('close', play); dialog.close();
     },
