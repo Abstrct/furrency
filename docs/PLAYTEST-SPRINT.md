@@ -175,67 +175,152 @@ The village celebrates a player with their pals. Give two real people something 
 
 ### Getting back to the good part
 
-- [ ] 101 Test the title after a guest has only designed a Chief, collected a ribbon or played an errand. Find which progress the game overlooks.
-- [ ] 102 Recognize returning solo guests without making them decide about a Paw again.
-- [ ] 103 Offer a direct way to resume a half-lit village and show which friends remain.
-- [ ] 104 Give a new visitor a clear route into their own room after playing with a friend.
-- [ ] 105 Make the first playable choice and the purpose of a Paw clear at a glance.
-- [ ] 106 Let a returning guest deliberately switch to the live path without losing their place.
-- [ ] 107 Check title controls on narrow screens with sound, help and fullscreen available.
-- [ ] 108 Ensure any welcome back text belongs to the current profile after switching.
-- [ ] 109 Add an offline-friendly explanation of what can be played while the link is down.
-- [ ] 110 Make a failed or expired deep link lead to a useful place with one tap.
+- [x] 101 Test the title after a guest has only designed a Chief, collected a ribbon or played an errand. Find which progress the game overlooks.
+- [x] 102 Recognize returning solo guests without making them decide about a Paw again.
+- [x] 103 Offer a direct way to resume a half-lit village and show which friends remain.
+- [x] 104 Give a new visitor a clear route into their own room after playing with a friend.
+- [x] 105 Make the first playable choice and the purpose of a Paw clear at a glance.
+- [x] 106 Let a returning guest deliberately switch to the live path without losing their place.
+- [x] 107 Check title controls on narrow screens with sound, help and fullscreen available.
+- [x] 108 Ensure any welcome back text belongs to the current profile after switching.
+- [x] 109 Add an offline-friendly explanation of what can be played while the link is down.
+- [x] 110 Make a failed or expired deep link lead to a useful place with one tap.
 
 ### Two Chiefs, one photo
 
-- [ ] 111 Open a shared portrait from a valid visit with the host and the local Chief immediately recognizable.
-- [ ] 112 Compose a wide illustration with room for tall hats, horns, tails and wings.
-- [ ] 113 Give both Chiefs a way to high-paw or strike a pose together.
-- [ ] 114 Add an expressive reaction from the host to each shared pose.
-- [ ] 115 Include both favorite pals and make identical companions easy to tell apart.
-- [ ] 116 Let the photographer choose a backdrop from at least three distinct places in the game.
-- [ ] 117 Offer a short curated caption, including an option to omit all lettering.
-- [ ] 118 Swap sides to let the other Chief take the lead.
-- [ ] 119 Make a single playful surprise button choose a coherent new scene without changing either saved look.
-- [ ] 120 Save the photo at print-friendly resolution even on a small phone.
+- [x] 111 Open a shared portrait from a valid visit with the host and the local Chief immediately recognizable.
+- [x] 112 Compose a wide illustration with room for tall hats, horns, tails and wings.
+- [x] 113 Give both Chiefs a way to high-paw or strike a pose together.
+- [x] 114 Add an expressive reaction from the host to each shared pose.
+- [x] 115 Include both favorite pals and make identical companions easy to tell apart.
+- [x] 116 Let the photographer choose a backdrop from at least three distinct places in the game.
+- [x] 117 Offer a short curated caption, including an option to omit all lettering.
+- [x] 118 Swap sides to let the other Chief take the lead.
+- [x] 119 Make a single playful surprise button choose a coherent new scene without changing either saved look.
+- [x] 120 Save the photo at print-friendly resolution even on a small phone.
 
 ### A reply worth opening
 
-- [ ] 121 Make a friend’s original visit easy to return to after posing together.
-- [ ] 122 Create a pose invitation as a link that works with a fresh guest profile.
-- [ ] 123 Preview exactly what another player will receive before copying a link.
-- [ ] 124 Show which parts of the snapshot are shared and which stay on this device.
-- [ ] 125 Give each response a tiny piece of character dialogue.
-- [ ] 126 Let a reply carry the sender's curated pose choices without carrying a history of previous visitors.
-- [ ] 127 Make a pinned visit’s portrait session one tap away on the shelf.
-- [ ] 128 Show an empty shelf with a useful first action and a sample that cannot be mistaken for a real player.
-- [ ] 129 Keep older postcard and cave challenge links playable.
-- [ ] 130 Provide a useful manual copy path when clipboard access is unavailable.
+- [x] 121 Make a friend’s original visit easy to return to after posing together.
+- [x] 122 Create a pose invitation as a link that works with a fresh guest profile.
+- [x] 123 Preview exactly what another player will receive before copying a link.
+- [x] 124 Show which parts of the snapshot are shared and which stay on this device.
+- [x] 125 Give each response a tiny piece of character dialogue.
+- [x] 126 Let a reply carry the sender's curated pose choices without carrying a history of previous visitors.
+- [x] 127 Make a pinned visit’s portrait session one tap away on the shelf.
+- [x] 128 Show an empty shelf with a useful first action and a sample that cannot be mistaken for a real player.
+- [x] 129 Keep older postcard and cave challenge links playable.
+- [x] 130 Provide a useful manual copy path when clipboard access is unavailable.
 
 ### The first live outing
 
-- [ ] 131 Play the route from a new guest through practice, clan selection and the first Den with a disposable profile or synthetic responses.
-- [ ] 132 Identify moments when a player cannot tell whether their Paw or the world is still waiting.
-- [ ] 133 Make an interrupted clan join understandable on returning to the game.
-- [ ] 134 Explain the first useful Den action in the current Kin’s voice.
-- [ ] 135 Tell players when the next action depends on a beat, a queue or their own decision.
-- [ ] 136 Put an appropriate solo activity within reach during a long wait.
-- [ ] 137 Return to the same Den after the detour and read the current state again.
-- [ ] 138 Show a first-time raider how to inspect the cost of a choice before committing.
-- [ ] 139 Give a confirmed empty raid a different ending from an unfinished or failed raid.
-- [ ] 140 Make the next safe choice clear after a confirmed win or a retreat.
+- [x] 131 Play the route from a new guest through practice, clan selection and the first Den with a disposable profile or synthetic responses.
+- [x] 132 Identify moments when a player cannot tell whether their Paw or the world is still waiting.
+- [x] 133 Make an interrupted clan join understandable on returning to the game.
+- [x] 134 Explain the first useful Den action in the current Kin’s voice.
+- [x] 135 Tell players when the next action depends on a beat, a queue or their own decision.
+- [x] 136 Put an appropriate solo activity within reach during a long wait.
+- [x] 137 Return to the same Den after the detour and read the current state again.
+- [x] 138 Show a first-time raider how to inspect the cost of a choice before committing.
+- [x] 139 Give a confirmed empty raid a different ending from an unfinished or failed raid.
+- [x] 140 Make the next safe choice clear after a confirmed win or a retreat.
 
 ### Evidence for the next player
 
-- [ ] 141 Round-trip the visit and reply through two separate disposable browser profiles.
-- [ ] 142 Reject invalid, overlong or noncanonical photo options without applying partial state.
-- [ ] 143 Check exported pixels and dimensions with both matching and contrasting Chiefs.
-- [ ] 144 Test the photo booth in small portrait and landscape, including a rotation while editing.
-- [ ] 145 Complete the visit by keyboard with visible focus and reduced motion.
-- [ ] 146 Test the guest transition when saved storage is unavailable or fills up.
-- [ ] 147 Cold-start the shared visit offline and confirm it needs no remote assets.
-- [ ] 148 Measure opening the booth, repeated changes and the cost of saving a picture.
-- [ ] 149 Replay the public read-only and outage browser checks and all local tests.
-- [ ] 150 Review the strongest and weakest captures, fix the biggest remaining problem, package and refill.
+- [x] 141 Round-trip the visit and reply through two separate disposable browser profiles.
+- [x] 142 Reject invalid, overlong or noncanonical photo options without applying partial state.
+- [x] 143 Check exported pixels and dimensions with both matching and contrasting Chiefs.
+- [x] 144 Test the photo booth in small portrait and landscape, including a rotation while editing.
+- [x] 145 Complete the visit by keyboard with visible focus and reduced motion.
+- [x] 146 Test the guest transition when saved storage is unavailable or fills up.
+- [x] 147 Cold-start the shared visit offline and confirm it needs no remote assets.
+- [x] 148 Measure opening the booth, repeated changes and the cost of saving a picture.
+- [x] 149 Replay the public read-only and outage browser checks and all local tests.
+- [x] 150 Review the strongest and weakest captures, fix the biggest remaining problem, package and refill.
 
 ## Round three log
+
+- 7:14 PM Toronto. Returned after designing a Chief, collecting a single ribbon and lighting one village invitation. The title forgot several forms of solo progress. A guest now has a direct way back to their room, a separate live entrance and a lantern showing which friends are missing. Six isolated sessions exercised the first choices, help, sound, narrow layouts, offline visits, storage denial, quota errors, profile switching and a locked Paw. A transient warning covered the tabs or camera on the smallest layouts. The room label now reads “This tab only” until a write succeeds. Two pets survived retry. The separate storage check also recovered two tabs and kept synthetic Paw progress separate.
+- A disposable production fixture took a guest from practice through clan refusal, edit, a delayed join, reload, arrival mid-turn, first Call, Prowl and the return to Comics. It replaced transport and signing with local fixtures. The reusable qa/arrival.mjs check simulates the resumed ticket and traps real credentials and dispatch. At 320×568, 568×320, 390×844 and 1340×830, it showed the right next actor, recovered from a missed read and confirmed the empty slot before offering Roam. A failed read no longer triggers an automatic first Roam. A toast over the controls and a clipped landscape guide were fixed. Checked the Pulse preview, loot, zero-shard victory, retreat, defeat and unconfirmed results. The herald also checks for a matching receipt before celebrating. No live account creation, signing, orders or POSTs in these fixtures. Checkpoints ffee942 and 1549e36.
+- Double Take lets two Chiefs and two pals meet in Lantern Night, at a sky picnic or in the Moonberry café. All 144 photo settings passed validation. Compared pixels in 72 pairs of renders with opposite roles and a changed animation clock, including matching pals. Checked saved visits with a full 24-card shelf at four sizes. The reply carries only the sender's look and pal plus the photo choices. Two disposable profiles exchanged links, a fresh guest matched the preview, and the original shelf and room were unchanged. Also exercised broken and extended links, clipboard denial, old cave challenges, portrait to landscape rotation, keyboard navigation, focus restoration and reduced motion.
+- Reviewed the actual downloaded photos and three-frame strips. Chrome sometimes created a zero-byte placeholder. The test now waits for a complete PNG, decodes it and samples three sections against the original canvas. The 2400×1600 photo and 1296×2712 strip worked in the worker path. The photo also passed in two native fallback cases, with workers missing or refused. The comic reader passed six sizes and downloaded its offline PNG. The parade passed and exported its picture at four sizes.
+- Performance investigation on loopback Chrome. A pose change took up to 1,556 ms on short landscape in the first stress pass. Using the game’s canvas helper and drawing only on change brought that down to 28–36 ms in the final pass. More importantly, a rotated 390×844 phone with DPR 2 and 4× CPU slowdown spent 6,847 ms saving a photo. Copying the canvas on the main thread still took 6,898 ms. Sending a bitmap to a small, short-lived PNG worker took 125 ms and 63 ms in two end-to-end tests. Timing runs from click to PNG availability, excluding disk write. The fallback may be slower. The worker file is 292 bytes before compression. No physical handset measurements.
+- The final four-size production pass opened Double Take in 30 ms at 320×568 with reduced motion, 195 ms at 568×320, 197 ms on the throttled phone and 43 ms at 1440×900 with reduced motion. Throttled phone pose and swap inputs took 27–31 ms to the second animation frame. On desktop, PNG generation took 120 ms and the slowest input took 344 ms with another browser suite active. Two more desktop runs of 36 pose changes each reached a 34 ms median and 75 and 96 ms maxima. Forcing CPU rendering on the same device raised the medians to 67 and 49 ms, so we retained the adaptive setting. A native selector test originally typed “N” and could select either of two captions. It now uses distinct initials.
+- Checkpoint 9d137bd. Both TypeScript projects and all 28 test commands passed. Verified an offline photo export with the fallback deliberately disabled after cold launch from a copied link. The nested host installed 87 static assets, survived an interrupted upgrade and switched between two production editions without losing local data. Compared all 94 extracted files in Furrency-Double-Take.zip byte for byte with dist. Captures and actual downloaded PNGs are in round-three beside the archive. Main and earlier builds remain unchanged.
+
+- 7:48 PM Toronto. All 80 browser checks passed again under /furrency/ on the final source. The sweep covered 20 routes on desktop and phone with public testnet reads and a simulated outage. Retested the complete keyboard exchange on an otherwise idle 1440×900 desktop. First draw took 34 ms, six inputs took 21–27 ms each and the photo was ready in 62 ms. Long frames under concurrent load remain worth watching.
+
+## Round four · Moonberry Cup
+
+Practice answers “how do I raid?” Give someone who knows the basics a reason to play for an hour with a friend. Build a small, illustrated puzzle tournament where a perfect run makes you want to trade moves. Give the player time to think. Keep the live world out of the results, independent of whether a Paw exists. Keep using the same combat vocabulary and forecasts where they apply.
+
+### Six duels and a crown
+
+- [x] 151 Play the three existing practice raids again and identify what makes their solutions feel the same.
+- [ ] 152 Give the Cup a host with a personal stake and a prize you can recognize at a glance.
+- [ ] 153 Put a route into the Cup at the end of practice and another where a guest can discover it.
+- [ ] 154 Make the first duel teach a choice between two Kin with different reach.
+- [ ] 155 Give the second rival a guard whose interception changes the best opening.
+- [ ] 156 Make a costly counter the key to a third duel.
+- [ ] 157 Put a tempting distraction in a fight with a tight Pulse goal.
+- [ ] 158 Require a different choice of striker or target midway through a later duel.
+- [ ] 159 Combine the earlier lessons in a final with a distinctive rival and a satisfying reveal.
+- [ ] 160 Give every duel a legible objective and a short ending in its rival’s voice.
+
+### An arena you can read
+
+- [ ] 161 Draw an original tournament scene with a focal point and a place for the two packs.
+- [ ] 162 Keep the board, turn and most useful action in view on a small portrait phone.
+- [ ] 163 Fit a short landscape phone with comfortable targets and legible health.
+- [ ] 164 Let taps and a keyboard select both sides with a clear focus ring.
+- [ ] 165 Show reach or a specific reason a Kin cannot hit a target.
+- [ ] 166 Show which guard would take a hit before spending Pulse.
+- [ ] 167 Forecast a counter and resulting health before the player confirms.
+- [ ] 168 Show how much of the Pulse goal a move would consume.
+- [ ] 169 Give the hit and counter a sense of impact with a still alternative for reduced motion.
+- [ ] 170 Explain what just happened without relying on color, sound or a disappearing notice.
+
+### The next attempt
+
+- [ ] 171 Make an accidental tap reversible and allow a turn to be reconsidered after a loss.
+- [ ] 172 Restart the duel in one action without replaying introductions.
+- [ ] 173 Add a hint that teaches the current position without executing a move.
+- [ ] 174 Recognize a doomed line and offer a useful way back.
+- [ ] 175 Grade a run on a clear rule that can be understood before the first strike.
+- [ ] 176 Keep a real best run for each rival without combining incompatible victories.
+- [ ] 177 Make the bracket show what is finished and where to go next.
+- [ ] 178 Let a guest leave, reload and come back to a meaningful place.
+- [ ] 179 Celebrate winning the Cup with a personalized trophy in the Nook that uses no decor slot.
+- [ ] 180 Give players a reason to return to a win they could improve, without a timer or entry fee.
+
+### Challenge a friend
+
+- [ ] 181 Share a completed duel as a small link that contains only the puzzle and legal moves.
+- [ ] 182 Let the recipient see what to beat without revealing the solution.
+- [ ] 183 Replay the sender’s line one move at a time, including the last move.
+- [ ] 184 Let the viewer scrub back to the start and inspect a turning point.
+- [ ] 185 Keep watching a solution from awarding a prize.
+- [ ] 186 Let a visitor try the same duel from its original setup.
+- [ ] 187 Compare both results with fair handling of ties and explain the difference.
+- [ ] 188 Make it easy to return a challenge with the new run and no visitor history.
+- [ ] 189 Allow manual copying when clipboard access is denied.
+- [ ] 190 Recover from damaged, impossible and unsupported replays without applying a partial game.
+
+### Prove the victories
+
+- [ ] 191 Keep the puzzles deterministic during catalogue refresh, browser reload and offline play.
+- [ ] 192 Verify every top medal is reachable and guard against trivial repeated solutions.
+- [ ] 193 Verify guest progress, first Paw carryover, profile switching and interrupted storage.
+- [ ] 194 Run the tournament from scratch with an isolated guest and no live requests.
+- [ ] 195 Visit and return a challenge through two different browser profiles.
+- [ ] 196 Finish a keyboard run with reduced motion and a touch run with rotation.
+- [ ] 197 Confirm the Cup opens from a shared link after a cold offline restart.
+- [ ] 198 Measure first paint and response to a turn at desktop and throttled phone sizes.
+- [ ] 199 Check the full desktop and phone web sweep, type checks, unit tests and production build.
+- [ ] 200 Review the captures, improve the weakest moment, archive the build and plan the next fifty.
+
+## Round four log
+
+- 7:46 PM Toronto. Replayed all three original practice raids in a disposable 390×844 touch profile. The posted three-star routes took 13, 19 and 23 Pulse. A shorter third route costs 21. Hit Rhino once with Bear and finish Rhino directly with Lion. All three fights then end with the same two ranged strikes, one Lion strike and Howl. Repeatedly ordering the ally to hit the king gets two stars on every board for 15, 25 and 25 Pulse without considering a target. Keep these accessible lessons. Have the Cup reward choosing a different opening, watching the guard’s zone and deciding who can afford a counter.
+- Candidate matchups checked against the bundled combat forecasts. Root Lion plus Sky Storm Hare against a Star king covered by a Root Quill Hog can finish clean in 21 by targeting Hog first with Lion. Tide Lion plus Sky Shade Bat against a Tide king with Fang Walrus can protect Lion in 21, while a 19-Pulse route costs Lion 2 HP. Tide Lion plus Tide Otter against a Sky king covered by Walrus can finish in 15 with both allies alive. Attacking the king immediately costs the only ally who can reach it. Check these examples when implementing the actual rules and offer an undo when a win becomes impossible.
+- For repeatable replays, keep a snapshot of the bundled stats before any catalogue refresh. The existing live catalogue updates its input objects in place. Keep all live reads and orders on their usual path. Check reach and retaliation through the existing forecast and restrict fixtures to deterministic pairings. Verify every puzzle by enumerating its legal solutions.
