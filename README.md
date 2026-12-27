@@ -8,6 +8,8 @@ Furrency has its own art, names and rules of thumb. The public ledger decides wh
 
 ## Your first afternoon
 
+- **Explore** on the title or in the Nook opens the Cloud Ferry. Pick an island or use **All stops** to jump straight to an activity. Arrow keys sail around the islands. Look for a star to pick up a game in progress. Try tickling the snoring cloud.
+- **More → Explore** lets you check the map mid-game. Choose **Back** to stay where you were. A timed game waits for you to press Resume. The ferry remembers an island, never a visitor or challenge code.
 - **Play now → Play as guest** takes you into your Nook. Each of the 15 pals asks a different favor. Pick an illustrated gift or tap it in the room. Earn a friendship ribbon and find out what happened next in Comics. Your first game of Yarn Toss earns a story at any score. Open this month’s parcel for another.
 - **My Chief** lets you mix ears, tails, colors, masks and outfits. Lock favorite features before rolling the dice or borrow part of a saved look. Export a portrait or make a sticker sheet. Choose **Nook → Decor** to arrange your room, then tap the camera for a full-room or close-up PNG with an optional frame.
 - **Post** makes a link to a snapshot. Choose a greeting, attach a cave challenge if you like, then preview the invite. Visitors can play catch, pin the room or reply with a new link. Anyone with the link can see the room, the curated appearance and any attached moves. It carries no account identifier or authority.
@@ -90,6 +92,7 @@ SITE_URL=https://furrency.example pnpm build
 | Place | What |
 |---|---|
 | GATE | continue a guest visit, resume Lantern Night, join live or return to your Den |
+| CLOUD FERRY | explore seven islands, pick up a paused duel or jump to a game through All stops |
 | NOOK | meet pals, make a room, play catch and send postcards |
 | DOUBLE TAKE | pose with a visiting Chief, trade photo invitations and print a strip |
 | LANTERN NIGHT | help five friends, design a lantern and lead the parade |

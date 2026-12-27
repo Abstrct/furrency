@@ -30,6 +30,7 @@ const MAKERS: Record<string, () => Promise<(ctx: Ctx) => Screen>> = {
   book: () => import('./screens/book').then((m) => m.book),
   lantern: () => import('./screens/lantern').then((m) => m.lantern),
   nook: () => import('./screens/nook').then((m) => m.nook),
+  ferry: () => import('./screens/ferry').then((m) => m.ferry),
   visit: () => import('./screens/nook').then((m) => m.nook),
   pairs: () => import('./screens/pairs').then((m) => m.pairs),
   cup: () => import('./screens/cup').then((m) => m.cup),
@@ -50,11 +51,46 @@ const MAKERS: Record<string, () => Promise<(ctx: Ctx) => Screen>> = {
 
 const app = document.getElementById('app')!;
 const bootStep = document.getElementById('boot-step')!;
-const shell = mountShell(app, () => openPact());
+const shell = mountShell(app, () => openPact(), explore);
 let current: Screen | null = null;
 const alarms = startAlarms((p) => { location.hash = p; });
 watchAway();
 let routing = 0;
+let dismissMap: (() => void) | undefined;
+
+/** Open Explore over an activity without tearing it down. The dialog pauses
+ * timed games immediately, even on the first download of the islands. */
+async function explore() {
+  if (dismissMap || document.body.dataset.route === 'ferry') return;
+  const loading = h('button', { type:'button', class:'cbtn yellow', onclick:()=>close() }, 'Loading islands · Cancel');
+  const panel = h('dialog',{class:'ferry-overlay','aria-label':'Explore Furrency',
+    oncancel:(e:Event)=>{e.preventDefault();close();},
+    onkeydown:(e:KeyboardEvent)=>e.stopPropagation()},loading);
+  let map: Screen | undefined;
+  const close = () => {
+    if (dismissMap !== close) return;
+    dismissMap = undefined;
+    map?.leave();
+    panel.close(); panel.remove();
+  };
+  dismissMap = close;
+  document.body.append(panel); panel.showModal();
+  try {
+    const {ferry} = await import('./screens/ferry');
+    if (dismissMap !== close) return;
+    map = ferry(context('#/ferry'),close);
+    panel.replaceChildren(map.el);
+    map.enter?.();
+    map.el.focus({preventScroll:true});
+  } catch {
+    close();
+    toast('ISLANDS UNAVAILABLE · CHECK THE LINK', 'warn');
+  }
+}
+
+function context(route:string,param?:string):Ctx {
+  return {route,param,go:p=>{location.hash=p;},pact:openPact,howl:()=>shell.toggleHowl(true)};
+}
 
 function parse(): { name: string; param?: string; path: string } {
   const raw = (location.hash || '#/').replace(/^#\/?/, '');
@@ -85,6 +121,7 @@ function missingChapter(): Screen {
 }
 
 async function route() {
+  dismissMap?.();
   const my = ++routing;
   const r = parse();
   const make = await MAKERS[r.name]().catch((error) => {
@@ -104,8 +141,7 @@ async function route() {
   document.body.dataset.route = r.name || 'gate';
   // peeking at another chief's den is part of the hunt
   shell.setRoute(r.name === 'den' && r.param ? 'hunt' : r.name);
-  const ctx: Ctx = { route: r.path, param: r.param, go: (p) => { location.hash = p; }, pact: openPact, howl: () => shell.toggleHowl(true) };
-  current = make(ctx);
+  current = make(context(r.path,r.param));
   shell.slot.append(current.el);
   current.enter?.();
   // a new place takes the keyboard's focus, so Tab starts inside it
@@ -113,7 +149,7 @@ async function route() {
   // focus lands where the keys can work: a scrolling page takes focus itself, so Space, PageDown and the
   // arrows scroll it (GLYPHS, KIN); other places focus the slot
   if (!document.querySelector('.veil')) {
-    const scroller = shell.slot.querySelector<HTMLElement>('.scrolls');
+    const scroller = shell.slot.querySelector<HTMLElement>('.scrolls,.ferry');
     if (scroller) { scroller.tabIndex = -1; scroller.focus({ preventScroll: true }); } else shell.slot.focus({ preventScroll: true });
   }
   document.title = current.title ? `${current.title} · Furrency` : 'Furrency — Be the Alpha';

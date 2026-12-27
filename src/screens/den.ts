@@ -278,7 +278,7 @@ export function den(ctx: Ctx): Screen {
           h('a', { class: 'cbtn cyan', href: '#/nook', title: 'Decorate your Nook' }, glyph('home', 20), 'NOOK'),
           h('a', { class: 'cbtn paper den-drill', href: id === 1 ? '#/practice/den' : '#/rehearsal/den',
             'aria-label': id === 1 ? 'Practice a raid' : 'Practice Dig & Forge' },
-            glyph(id === 1 ? 'pounce' : icon, 20), id === 1 ? 'PRACTICE' : 'DIG & FORGE')));
+            glyph(id === 1 ? 'pounce' : icon, 20), id === 1 ? 'RAID PRACTICE' : 'DIG & FORGE')));
     });
   }
 

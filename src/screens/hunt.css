@@ -233,6 +233,16 @@
   .hunt-back { font-size: 16px; padding: 0 6px; gap: 1px; }
 }
 @container chart (max-height: 320px) { .hunt-note { display: none; } }
+/* On short maps, keep both ways out of an empty search above the roster. */
+@container chart (max-height: 245px) {
+  .hunt-signal { gap:6px; }
+  .hunt-signal > svg { width:40px; height:40px; }
+}
+@container chart (max-height: 245px) and (min-width:260px) {
+  .hunt-signal:has(button):has(.hunt-rehearse) { grid-template-columns:auto auto; justify-content:center; column-gap:18px; }
+  .hunt-signal > svg, .hunt-signal > strong { grid-column:1/-1; }
+  .hunt-signal:has(~ .hunt-village) { bottom:44px; }
+}
 @container chart (max-height: 170px) { .hunt-bar { top: 2px; } .hunt-signal > svg { display: none; } }
 @container chart (max-width:330px) {
   .hunt-bar { gap:4px; }
@@ -246,6 +256,9 @@
   .hunt-tools { position:absolute; top:calc(100cqh - 53px); right:0; }
   .hunt-signal { gap:6px; }
   .hunt-signal > svg { width:42px;height:42px; }
+}
+@container chart (max-width:165px) {
+  .hunt-signal .hunt-rehearse { font-size:16px; letter-spacing:.015em; }
 }
 @media (min-width:376px) and (max-width:1149px), (max-height:489px) {
   .hunt-actions { gap:6px; }

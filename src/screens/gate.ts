@@ -112,13 +112,15 @@ export function gate(ctx: Ctx): Screen {
         : wallet.unlocked ? 'Continue' : 'Play now';
       const play = svg('<svg viewBox="0 0 34 36" aria-hidden="true"><path fill="#fff9de" stroke="#160e29" stroke-linejoin="round" stroke-width="4" d="M5 4Q5 1 9 3L30 16Q33 18 30 20L9 33Q5 35 5 31Z"/></svg>');
       box.append(
-        h('button', { type: 'button', class: 'gate-play', onclick: () => {
+        h('button', { type: 'button', class: 'gate-play', 'aria-label': text === 'Continue' && returning ? 'Continue to my Nook' : text, onclick: () => {
           audio.click('pop');
           if (returning) ctx.go('#/nook');
           else if (sworn) ctx.go('#/den');
           else if (guest) openPact('play');
           else ctx.pact();
         } }, play, text),
+        h('a', { class:'gate-explore', href:'#/ferry', 'aria-label':'Explore the islands on the Cloud Ferry' },
+          glyph('roam', 30), 'Explore', glyph('go', 22)),
         h('div', { class: 'gate-links' },
           h('a', { href: '#/chief' }, glyph('shirt', 26, 'var(--cyan)'), sworn || returning ? 'My Chief' : 'Make a Chief'),
           guest ? h('button', { type: 'button', class:'gate-live', onclick: () => ctx.pact() }, glyph('paw',24,'#ff93bb'), 'Join live') : h('a', { href: '#/nook' }, glyph('nook', 26, '#ff93bb'), 'My Nook')));

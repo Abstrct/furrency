@@ -30,7 +30,7 @@ const PLACES: [string, string, GlyphName, string][] = [
 
 export interface Shell { slot: HTMLElement; setRoute(name: string): void; toggleHowl(open?: boolean): void }
 
-export function mountShell(app: HTMLElement, pact: () => void): Shell {
+export function mountShell(app: HTMLElement, pact: () => void, explore: () => void): Shell {
   const meters = h('div', { class: 'meters', role: 'group', 'aria-label': 'Meters', tabIndex: -1 });
   const liveEl = h('div', { class: 'live connecting', title: 'NET' }, h('i'), h('span', null, 'LIVE'), h('b', { class: 'beat' }, ''));
   const linkDots = h('div', { class: 'links', 'aria-label': 'Links' });
@@ -50,6 +50,9 @@ export function mountShell(app: HTMLElement, pact: () => void): Shell {
     rail.append(a);
   }
   const moreMenu = h('div', { class: 'panel dark more-menu', hidden: true, 'aria-label': 'More' },
+    h('button', { type:'button', class:'more-item more-ferry', 'aria-haspopup':'dialog',
+      onclick:()=>{ setMore(false); moreBtn.focus({preventScroll:true}); explore(); } },
+      glyph('roam',24,'var(--cyan)'),h('span',null,'EXPLORE',h('small',null,'CLOUD FERRY · ALL STOPS'))),
     h('a', { class: 'more-item', href: '#/chief' }, glyph('shirt', 24, '#ff91ca'), h('span', null, 'MY CHIEF', h('small', null, 'LOOKS & OUTFITS'))),
     h('a', { class: 'more-item', href: '#/book' }, glyph('book', 24, 'var(--yellow)'), h('span', null, 'COMICS', h('small', null, 'YOUR STORY'))),
     h('a', { class: 'more-item', href: '#/arcade' }, glyph('arcade', 24, 'var(--cyan)'), h('span', null, 'ARCADE', h('small', null, 'SOLO & CHALLENGES'))),
@@ -58,7 +61,15 @@ export function mountShell(app: HTMLElement, pact: () => void): Shell {
     h('a', { class: 'more-item', href: '#/' }, glyph('home', 22, '#FF2E88'), h('span', null, 'TITLE', h('small', null, 'BE THE ALPHA'))));
   moreMenu.append(offlineControl(), mobileSound.el);
   const moreBtn = h('button', { type: 'button', class: 'rail-more', 'aria-label': 'More', 'aria-expanded': 'false', onclick: (e: Event) => { e.stopPropagation(); setMore(!!moreMenu.hidden); } }, glyph('more', 30, 'currentColor', 4), 'MORE');
-  const setMore = (open: boolean) => { moreMenu.hidden = !open; moreBtn.setAttribute('aria-expanded', String(open)); if (open) { mobileSound.refresh(); (moreMenu.querySelector('a') as HTMLElement | null)?.focus(); } else sound.refresh(); };
+  const setMore = (open: boolean) => {
+    moreMenu.hidden = !open;
+    moreBtn.setAttribute('aria-expanded', String(open));
+    if (open) {
+      mobileSound.refresh();
+      moreMenu.scrollTop = 0;
+      moreMenu.querySelector<HTMLElement>(document.body.dataset.route==='ferry'?'a':'.more-ferry')?.focus({preventScroll:true});
+    } else sound.refresh();
+  };
   document.addEventListener('click', (e) => { if (!moreMenu.hidden && !moreMenu.contains(e.target as Node)) setMore(false); });
   moreMenu.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('a')) setMore(false); });
   rail.append(h('div', { class: 'rail-spacer' }), moreBtn);
@@ -85,7 +96,11 @@ export function mountShell(app: HTMLElement, pact: () => void): Shell {
     const p = empire.commander;
     meters.classList.toggle('guest', !p);
     if (!p) {
-      meters.append(h('a', { class: 'guest-help', href: '#/glyphs' }, glyph('book', 19, 'var(--cyan)'), 'HOW TO PLAY'));
+      meters.append(
+        h('button',{ type:'button', class:'guest-ferry','aria-haspopup':'dialog', onclick:explore },
+          glyph('roam',20),'EXPLORE'),
+        h('a', { class: 'guest-help', href: '#/glyphs', 'aria-label':'How to play' },
+          glyph('book', 19, 'var(--cyan)'), h('span',null,'HOW TO PLAY')));
       return;
     } else {
       const cap = p.capacity + p.connectionCapacity, load = p.load + p.structsLoad, spare = cap - load;

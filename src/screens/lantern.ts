@@ -167,7 +167,7 @@ export function lantern(ctx:Ctx):Screen {
       h('p',{class:'ln-quote'},line),
       h('p',{class:'ln-job'},job),
       primary,
-      h('div',{class:'ln-more'},extra,parade?action('Village','back',backToVillage):link('Practice','prowl','#/practice/lantern')),
+      h('div',{class:'ln-more'},extra,parade?action('Village','back',backToVillage):link('Raid practice','prowl','#/practice/lantern')),
       sessionFestival(player)?h('small',{class:'ln-alert'},'Progress is saved in this tab only.'):h('small',{class:'ln-note'},parade?'A Lantern Night keepsake · 1800 × 1200':amount?'Light all five lanterns to start the parade.':'Invite all five friends in any order. Take your time.'));
     live.textContent=headline+'. '+line+' '+job;
     paint();

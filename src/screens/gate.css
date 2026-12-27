@@ -72,7 +72,7 @@
 }
 .gate-brand p::after { transform: scaleX(-1); }
 .gate-menu { display: grid; width: 66%; gap: clamp(17px, 2.7vh, 32px); pointer-events: auto; transform: skewX(-7deg); }
-.gate-play, .gate-links :is(a,button) {
+.gate-play, .gate-explore, .gate-links :is(a,button) {
   justify-content: center; border: max(3px,.25vw) solid var(--base);
   border-radius: 14px; position: relative; overflow: hidden;
   transition: transform .14s, filter .14s; white-space: nowrap;
@@ -91,6 +91,20 @@
 .gate-play::after { background: linear-gradient(110deg,transparent 33%,#fff9 34% 37%,transparent 38% 39%,#fff6 40% 47%,transparent 48%); mask-image: none; transform: translateX(-100%); animation: sweep 6s 1.5s infinite; }
 @keyframes sweep { 25%,100% { transform: translateX(100%); } }
 .gate-play svg { width: .71em; filter: drop-shadow(0 2px #ec930e); }
+.gate-explore {
+  display:flex; align-items:center; gap:.32em;
+  height:clamp(47px, min(4.7vw,8.3vh),92px); color:#17112e; text-transform:uppercase;
+  background:radial-gradient(circle at 85% 155%,#4fd6ec 22%,transparent 22.5%),
+    radial-gradient(circle at 5% -70%,#a8fff5 26%,transparent 26.5%),linear-gradient(174deg,#85fff2,#34dfec);
+  box-shadow:inset 0 3px #d4fff4,inset 0 -4px #26a6ca,0 4px var(--base);
+  font:clamp(22px,min(2.25vw,4.5vh),50px)/1 var(--display); letter-spacing:.065em;
+  text-shadow:0 2px #b1fff2; padding:0 0 3px;
+}
+.gate-explore::before, .gate-explore::after { content:''; flex:1; height:0; opacity:.58; border-top:2px dashed #12637c; }
+.gate-explore::before { transform:rotate(-8deg); }
+.gate-explore::after { transform:rotate(8deg); }
+.gate-explore svg:first-child { width:1.12em; height:1.12em; transform:skewX(7deg); background:var(--paper); border-radius:50%; }
+.gate-explore svg:last-child { width:.78em; height:.78em; }
 .gate-links { container-type:inline-size; display: grid; gap: min(1vw, 20px); grid-template-columns: 1.23fr 1fr; }
 .gate-links :is(a,button) {
   height: clamp(49px, min(4.2vw, 7.5vh), 78px); gap: .4em;
@@ -115,9 +129,9 @@
 .gate-trail:active { transform:translateY(2px); }
 .gate-main:has(.gate-trail) { gap:clamp(14px,3vh,45px); }
 @media (hover: hover) {
-  .gate-play:hover, .gate-links :is(a,button):hover { transform: translateY(-3px) scale(1.03); filter: brightness(1.12); }
+  .gate-play:hover, .gate-explore:hover, .gate-links :is(a,button):hover { transform: translateY(-3px) scale(1.03); filter: brightness(1.12); }
 }
-.gate-play:active, .gate-links :is(a,button):active { transform: translateY(4px) scale(.98); }
+.gate-play:active, .gate-explore:active, .gate-links :is(a,button):active { transform: translateY(4px) scale(.98); }
 .lion-roar { background: none; border: none; position: absolute; right: 19%; top: 17%; width: 15%; height: 26%; }
 .lion-roar span { position: absolute; right: 60%; bottom: 15%; color: #fff5ad; font: clamp(32px,5vw,80px) var(--display); -webkit-text-stroke: .13em #160c2a; paint-order: stroke fill; text-shadow: 5px 6px 0 #dd285b; animation: roar .85s ease-out both; }
 @keyframes roar { 0% { transform: scale(.3); } 30% { transform: scale(1.3) rotate(-15deg); } 85% { opacity: 1; } 100% { transform: translateY(-50%) rotate(-10deg); opacity: 0; } }
@@ -160,6 +174,7 @@
   .gate-menu { width: min(80vw, 42vh); gap: 2vh; }
   .gate-brand p { font-size: min(7vw, 4vh); }
   .gate-play { height: clamp(52px,8.4vh,88px); font-size: clamp(31px, 4.8vh, 54px); }
+  .gate-explore { height:clamp(44px,6.4vh,70px); font-size:clamp(21px,3.1vh,34px); }
   .gate-links { gap: 10px; }
   .gate-links :is(a,button) { font-size: clamp(16px, 2.5vh, 24px); height: clamp(44px,6.4vh,65px); }
   .gate-info .gate-beat { display: none; }
@@ -191,13 +206,14 @@
   .gate-help, .gate-rush { padding: 0 9px; font-size: 17px; min-height: 39px; }
   .gate-news, .gate-info .gate-beat, .gate-rush::before { display: none; }
   .gate-main { top: 0; bottom: 0; transform: none; padding-top: 9vh; gap: 4.2vh; left: max(2.5%, env(safe-area-inset-left)); width: min(45vw, 83vh); }
-  .gate-menu { gap: 13px; width: 78%; }
+  .gate-menu { gap: 10px; width: 81%; }
   .gate-play { height: max(44px, 12vh); font-size: max(24px, 7vh); }
+  .gate-explore { height:max(40px,10vh); font-size:max(18px,5vh); }
   .gate-links :is(a,button) { height: max(41px, 9vh); font-size: max(14px, 4vh); }
 }
 
 @media (max-aspect-ratio: 11/10) and (min-aspect-ratio: 2/3) {
-  .gate-art img { width: min(154vw, 122vh); right: -2%; }
+  .gate-art img { width: max(108vw,min(154vw,108vh)); right: -2%; }
   .gate-main { bottom: calc(var(--foot) + 3vh); }
 }
 @media (max-width: 359px) { .gate-help, .gate-rush { font-size: 16px; padding: 0 4px; } }
@@ -228,7 +244,30 @@
   .gate-main:has(.gate-trail) .gate-menu { gap:9px; }
 }
 @media (max-height:630px) and (orientation:portrait) {
-  .gate-main:has(.gate-trail) { bottom:calc(var(--foot) + max(3.6vh, env(safe-area-inset-bottom) + 10px)); }
+  .gate-main, .gate-main:has(.gate-trail) { bottom:calc(var(--foot) + max(2.6vh, env(safe-area-inset-bottom) + 10px)); gap:13px; }
+  .gate-menu { gap:10px; }
+  .gate-main:has(.gate-trail) h1 { width:90%; margin:auto; }
+}
+@media (max-height:630px) and (min-aspect-ratio:5/6) and (orientation:portrait) {
+  .gate-art img { top:1%; }
+  .gate-main:has(.gate-trail) h1 { width:80%; }
+}
+@media (max-width:540px) and (orientation:landscape) {
+  .gate-foot { padding-left:0; gap:0; right:8px; }
+  .gate-help, .gate-rush { font-size:15px; gap:4px; padding-inline:6px; }
+  .gate-rush svg:last-child { display:none; }
+  .gate-main { width:max(230px,45vw); }
+  .gate-menu { width:min(95%,205px); }
+  .gate-links { gap:5px; }
+  .gate-links :is(a,button) { font-size:13px; }
+}
+@media (orientation:portrait) and (max-height:510px) {
+  .gate-main:has(.gate-trail) h1 { width:75%; }
+  .gate-art img { top:0; width:120vw; }
+}
+@media (orientation:landscape) and (max-height:310px) {
+  .gate-main:has(.gate-trail) .gate-brand h1 { width:62%; }
+  .gate-main:has(.gate-trail) { gap:7px; padding-top:10vh; }
 }
 
 .gate-guide {

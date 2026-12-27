@@ -25,6 +25,8 @@ import { closeButton, openPhoto } from './souvenir';
 import './nook.css';
 
 type Tab = 'home' | 'pals' | 'decor' | 'post';
+// Keep a place in Hang out for one trip. Never save an invite, replay or visitor URL.
+let bookmark: { owner?: string; top: number; link: string; keyboard: boolean } | undefined;
 const link = (url: string, icon: GlyphName, label: string, cls = '') =>
   h('a', { href: url, class: 'nk-btn ' + cls }, glyph(icon, 20), label);
 function button(icon: GlyphName, text: string, action: () => void, cls = '', label = text) {
@@ -36,6 +38,8 @@ const pick = (title: string, index: number, options: readonly string[], change: 
 
 export function nook(ctx: Ctx): Screen {
   const visitor = ctx.route === '#/visit';
+  const back = !visitor && !ctx.param && bookmark?.owner === wallet.active?.playerId ? bookmark : undefined;
+  bookmark = undefined;
   const code = ctx.param ?? '', card = visitor ? unpack(code) : null;
   if (visitor && !card) return {
     el: h('section', { class: 'screen nook-missing' }, glyph('letter', 72), h('h1', null, 'Lost in the mail'),
@@ -89,7 +93,8 @@ export function nook(ctx: Ctx): Screen {
   let round = 0, score = 0, last = '';
   const undo: Room[] = [];
   const redo: Room[] = [];
-  let favorOpen = false, hint = false;
+  let favorOpen = !visitor && ctx.param === 'favor', hint = false;
+  scene.playing = !visitor && ctx.param === 'catch';
   let findCard = '', removed = '';
   let pending = false;
   // Keep the prize outside the furniture list and all public postcards.
@@ -188,7 +193,12 @@ export function nook(ctx: Ctx): Screen {
     tabButtons.set(key, b); tabs.append(b);
   }
   if (card) tabs.append(link('#/nook', 'home', 'My Nook'));
+  else tabs.append(h('a', { class:'nk-btn nk-explore', href:'#/ferry', 'aria-label':'Explore the islands on the Cloud Ferry' },
+    glyph('roam',22), 'Explore'));
   function switchTab(key: Tab) {
+    if (!visitor && (location.hash === '#/nook/catch' || location.hash === '#/nook/favor')) {
+      history.replaceState(history.state, '', '#/nook');
+    }
     drag = undefined;
     favorOpen = hint = false;
     scene.editing = key === 'decor';
@@ -372,13 +382,14 @@ export function nook(ctx: Ctx): Screen {
   }
   function catchPanel() {
     const finished = round === 5;
+    const ready = !round && !scene.shot;
     const debut = finished && !visitor && home.pastimes === 1;
     panel.append(h('div', { class: 'nk-play' + (finished ? ' complete' : '') + (debut ? ' debut' : '') },
       h('h2', null, finished ? score >= 12 ? 'Pawfect!' : 'Good game!' : 'Yarn toss'),
       h('strong', null, score + ' / 15'),
-      h('p', { role: 'status' }, scene.paused ? 'Throw paused. Your yarn is right where you left it.' : scene.shot ? 'Tap when the yarn reaches the ring.' : last),
+      h('p', { role: 'status' }, ready ? 'Toss the yarn. Catch it in the ring!' : scene.paused ? 'Throw paused. Your yarn is right where you left it.' : scene.shot ? 'Tap when the yarn reaches the ring.' : last),
       h('div', { class: 'nk-tally' }, Array.from({ length: 5 }, (_, i) => h('i', { class: i < round ? 'past' : i === round && scene.shot ? 'now' : '' }))),
-      button(scene.paused ? 'play' : 'prowl', scene.paused ? 'Resume throw' : scene.shot ? 'Catch!' : finished ? 'Play again' : 'Toss again', play, 'gold nk-catch'),
+      button(ready || scene.paused ? 'play' : 'prowl', ready ? 'Toss yarn' : scene.paused ? 'Resume throw' : scene.shot ? 'Catch!' : finished ? 'Play again' : 'Toss again', play, 'gold nk-catch'),
       h('small', null, finished && !visitor ? 'Best ' + home.record + ' / 15 · ' + kinLine(room.companion, score > 6 ? 'win' : 'play', round) : finished ? kinLine(room.companion, score > 6 ? 'win' : 'play', round) : 'Tap the room or press Space'),
       debut ? link('#/book/toss', 'book', 'Your new comic', 'cyan') : null,
       finished && card ? link('#/pairs/'+code,'camera','Pose with '+card.look.name,'cyan') : null,
@@ -689,7 +700,20 @@ export function nook(ctx: Ctx): Screen {
     switchTab('home');
   });
   render();
-  return { el, title: card ? 'VISITING' : 'NOOK', leave() {
+  return { el, title: card ? 'VISITING' : 'NOOK', enter() {
+    if (!back) return;
+    panel.scrollTop = back.top;
+    const target = el.querySelector<HTMLAnchorElement>('a[href="'+back.link+'"]');
+    if (target) requestAnimationFrame(() => {
+      if (gone || back.owner !== player || document.activeElement !== panel) return;
+      if (panel.contains(target)) target.scrollIntoView({block:'nearest',behavior:'instant'});
+      if (back.keyboard) target.focus({preventScroll:true});
+    });
+  }, leave() {
+    if (!visitor && tab === 'home' && !scene.playing && !favorOpen &&
+        ['#/ferry','#/lantern','#/cup','#/arcade','#/chief','#/book'].includes(location.hash)) {
+      bookmark = { owner:player, top:panel.scrollTop, link:location.hash, keyboard:!!document.activeElement?.matches('a:focus-visible') };
+    }
     gone = true; desk.close(); off(); unwatch(); unwatchNight(); unwatchCup(); stopWatching(); stage.dispose();
     window.removeEventListener('storage',shelfChanged);
     document.removeEventListener('keydown', keys, true);

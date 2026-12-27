@@ -65,6 +65,22 @@ a { color: inherit; }
 button.meter:hover { border-color: var(--c); }
 .guest-help { display: flex; align-items: center; gap: 8px; text-decoration: none; font: 18px var(--boom); letter-spacing: .04em; }
 .guest-help:hover { color: var(--cyan); }
+.guest-ferry { display:inline-flex; flex:none; align-items:center; justify-content:center; gap:6px; border:none; padding:5px 10px; border-radius:9px; background:#292453; color:var(--cyan); font:18px/1 var(--boom); min-height:40px; }
+.guest-ferry:hover { background:#40366d; }
+body:is([data-route=nook],[data-route=ferry]) .guest-ferry, body[data-route=ferry] .more-ferry { display:none; }
+.more-menu .more-ferry { background:#34325f; border:1px solid #656a9a; text-align:left; }
+.ferry-overlay { background:var(--night); color:var(--paper); border:0; padding:0; width:100vw; height:100dvh; max-width:none; max-height:none; overflow:hidden; }
+.ferry-overlay::backdrop { background:var(--night); }
+.ferry-overlay > .cbtn { position:absolute; top:50%; left:50%; translate:-50% -50%; }
+@media (max-width:510px) {
+  body:not([data-route=nook],[data-route=ferry]) .guest-help span { display:none; }
+  body:not([data-route=nook],[data-route=ferry]) .top .guest-help { flex:none; width:34px; justify-content:center; }
+  .guest-ferry { font-size:15px; padding:3px 6px; gap:3px; background:transparent; }
+}
+@media (max-width:355px) {
+  body:not([data-route=nook],[data-route=ferry]) .top .logo img { max-width:25vw; }
+  .guest-ferry { font-size:14px; padding-inline:2px; }
+}
 .top-r { display: flex; align-items: center; gap: 12px; margin-left: auto; flex: none; }
 .live { display: flex; align-items: center; gap: 8px; font: 700 12px var(--ui); letter-spacing: .2em; color: var(--green); padding: 0 6px; }
 .live i { width: 12px; height: 12px; border-radius: 50%; background: currentColor; box-shadow: 0 0 12px currentColor; }
