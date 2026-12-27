@@ -236,6 +236,7 @@ export function den(ctx: Ctx): Screen {
     if (!read()) return;
     details?.close();
     details=friendCard({owner,id,type,read,welcome,touch:cue=>bond(id,type,cue),refresh:paint});
+    return details;
   }
   function meet(id:string) {
     const p=player(), kin=p?.structs.get(id);
@@ -310,7 +311,12 @@ export function den(ctx: Ctx): Screen {
       h('div', { class: 'den-quote', role: 'status', 'aria-atomic': 'true' },
         h('b', null, kinMood(type, cue)), h('span', null, line)),
       h('div', { class: 'den-social' },
-        button('pet', 'fur', 'PET'), asleep ? null : button('play', 'arcade', 'PLAY'),
+        button('pet', 'fur', 'PET'),
+        asleep && s && type===14 ? h('button',{type:'button',class:'den-drop','aria-haspopup':'dialog',
+          title:'Star Drop · Play without waking Dig Mole',onclick:()=>{
+            const owner=player()?.playerId;
+            if(owner)void openFriend(owner,s.id,type)?.playStarDrop();
+          }},glyph('star',17),'STAR DROP') : asleep ? null : button('play', 'arcade', 'PLAY'),
         s && type <= 15 ? h('a', { class: 'den-pal', href: '#/nook', title: 'Visit your Nook · Friendship on this device' },
           h('span', null, friend), h('small', null, 'NOOK', glyph('go', 13))) :
           h('span', { title: 'Friendship on this device' }, friend)),
@@ -628,9 +634,10 @@ export function den(ctx: Ctx): Screen {
       h('div', { class: 'row den-head', style: { flexWrap: 'nowrap', alignItems: 'flex-start', gap: '10px' } },
         h('button', { type: 'button', class: 'x', 'aria-label': 'Close', onclick: () => pick(null) }, glyph('close', 18, '#FFF8E7')),
         bond ? h('button',{class:'den-portrait kb-open',type:'button','aria-haspopup':'dialog',
-          'aria-label':'Friend card for '+(bond.nickname || L.name), title:'Nickname, pins and deeds',
+          'aria-label':'Friend card for '+(bond.nickname || L.name)+(s.typeId===14?' and Star Drop':''),
+          title:s.typeId===14?'Open Friend to play Star Drop':'Nickname, pins and deeds',
           onclick:()=>welcome?meet(s.id):openFriend(owner,s.id,s.typeId)},portrait,bond.pin?pinIcon(bond.pin):null,
-          h('span',null,glyph('fur',14),'FRIEND')) :
+          h('span',null,glyph(s.typeId===14?'star':'fur',14),'FRIEND')) :
           poet ? h('button',{type:'button',class:'den-portrait dc-rhyme','aria-haspopup':'dialog',
             'aria-label':'Write a poem with Iron Rhino, just for fun',onclick:()=>rhyme(s.id)},portrait,h('b',null,'RHYME')) :
             h('div',{class:'den-portrait'},portrait),
@@ -891,7 +898,14 @@ export function den(ctx: Ctx): Screen {
       const typeId = progress && Number(progress.msgs.find(x => x.typeUrl.endsWith('MsgStructBuildInitiate'))?.value.structTypeId);
       const active = m && txq.active.find(j => j.playerId === p.playerId &&
         j.msgs.some(x => x.typeUrl.endsWith('MsgStructActivate')));
-      const building = m ? [...p.structs.values()].find(s => s.type && !s.destroyed && !s.built) : undefined;
+      // A pending order already owns the ribbon. Once the slots appear,
+      // pack reads may change their order, but the highlighted Call shouldn't.
+      const buildingCalls = m && !progress ? [...p.structs.values()].filter(s => s.type && !s.destroyed && !s.built) : [];
+      const first = buildingCalls.length > 1 && !hasProwled(p);
+      const priority = (s:OwnedStruct) => s.typeId===1 ? 0 : s.id===sel ? 1 :
+        first && s.type?.category==='fleet' && s.type.canDefend ? 2 : 3;
+      const building = buildingCalls.sort((a,b) => priority(a)-priority(b) ||
+        a.blockStartBuild-b.blockStartBuild || a.id.length-b.id.length || a.id.localeCompare(b.id))[0];
       const arriving = m && joined && joined.until > Date.now() ? p.structs.get(joined.id) : undefined;
       const practice: [string, () => void] = ['PRACTICE', () => ctx.go('#/practice/den')];
       const type = typeId || building?.typeId;

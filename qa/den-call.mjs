@@ -18,6 +18,25 @@ async function setup({me, rival, paw, job, load, typeOf, txq, empire}) {
     king.online=stage==='ready';
     empire.emit();
   };
+  window.otherCalls=mode=>{
+    // The older Badger is first in the read. Two guards started together.
+    me.fleet.landSlots='3';
+    const rhino=me.structs.get('5-9');
+    rhino.blockStartBuild=65;
+    const badger={...rhino,id:'5-2',typeId:15,type:typeOf(15),locationId:me.planetId,blockStartBuild:51};
+    const boar={...rhino,id:'5-29',typeId:8,type:typeOf(8),slot:2};
+    me.structs.set(boar.id,boar);
+    me.structs.set(badger.id,badger);
+    me.structs=new Map([...me.structs].reverse());
+    king.built=king.online=mode!=='king' && mode!=='pending';
+    txq.jobs=[];
+    if (mode==='pending') {
+      const j=job('StructBuildInitiate','pending',{updatedAt:Date.now()-10000,label:'CALL · COMET FOX'});
+      j.msgs[0].value.structTypeId=3;
+      txq.jobs.push(j);
+    }
+    empire.emit(); txq.emitLocal();
+  };
   pow.save = pow.submit = () => { window.orders++; throw Error('Unexpected device action'); };
   pow.schedule = () => {};
   window.autoHowl=enabled=>{
@@ -232,6 +251,27 @@ try {
       // A selected Kin can arrive while Practice and Scout are under the
       // player's fingers. Neither position may become a live order button.
       await phase('waiting',9);
+      const ribbon=async (mode,name)=>{
+        await p.eval('otherCalls('+JSON.stringify(mode)+')');
+        const banner=await p.eval(q('.den-courier')+'?.textContent');
+        assert(banner?.includes(name),mode+' should show '+name+', saw '+await p.eval(q('.omens')+'.textContent'));
+      };
+      await ribbon('default','IRON RHINO'); await shot('parallel-calls');
+      await ribbon('reverse','IRON RHINO');
+      await tap('.den-pack [data-key="5-2"]');
+      await ribbon('selected','FORGE BADGER');
+      await ribbon('king','SUN LION');
+      // Returning a built king to the Call state also produces an urgent
+      // loss. Acknowledge it before checking the lower priority banner.
+      await tap('.den-card .x');
+      if (await p.eval('!!'+q('.den-news button'))) await tap('.den-news button');
+      await ribbon('pending','COMET FOX');
+      await tap('.den-pack [data-key="5-2"]');
+      await ribbon('selected','FORGE BADGER');
+      await tap('.den-pack [data-key="5-9"]');
+      await ribbon('selected','IRON RHINO');
+      await tap('.den-card .x');
+      await ribbon('default','IRON RHINO');
       await tap('.den-courier .dc-rhyme'); await ready('.dc-poem[open]'); await shot('poem');
       const poemFits=async()=>assert(await p.eval(`
         const sheet=${q('.dc-poem')};

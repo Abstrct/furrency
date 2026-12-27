@@ -75,6 +75,8 @@
 }
 .den-preview .den-social button { max-width: 136px; min-height: 44px; font-size: 21px; }
 .den-social svg, .den-home svg { color: var(--cyan); }
+.den-social button.den-drop { flex:1.45; color:var(--yellow); font-size:16px; }
+.den-social button.den-drop svg { color:inherit; }
 .den-social .den-pet svg, .den-social span svg { fill: #fc5982; color: #fc5982; }
 .den-social button:hover, .den-home a:hover { background: #343769; border-color: var(--paper); }
 .den-social button:active { transform: translateY(2px); }

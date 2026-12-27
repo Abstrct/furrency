@@ -47,6 +47,10 @@ export interface PlayerState {
   /** The planet our fleet sits at while away (a raid target), with its raid clock and shield. */
   target: PlanetFull | null;
   structs: Map<string, OwnedStruct>;
+  /** Combat needs to distinguish a post-event read from a late response
+   * to a request that was already running when the pack changed. */
+  readStartedAt?: number;
+  readSuperseded?: boolean;
   readAt: number;
   readHeight: number;
 }
@@ -188,6 +192,7 @@ class Empire {
     if (!acct && !this.watched.has(playerId)) return;
     this.reading.add(playerId);
     try {
+      const readStartedAt = Date.now();
       const pf: PlayerFull = await lcd.player(playerId);
       const P = pf.Player;
       const g = pf.gridAttributes || {};
@@ -229,7 +234,10 @@ class Empire {
         load: big(g.load), structsLoad: big(g.structsLoad), capacity: big(g.capacity), connectionCapacity: share,
         lastAction: num(g.lastAction),
         online: big(g.load) + big(g.structsLoad) <= big(g.capacity) + share,
-        planet, fleet, target, structs, readAt: Date.now(), readHeight: height,
+        // flush() removes the player before starting this read. If it is
+        // back in the set, a follow-up is already due, even in the same ms.
+        planet, fleet, target, structs, readStartedAt, readSuperseded: this.dirty.has(playerId),
+        readAt: Date.now(), readHeight: height,
       };
       // unwatched (or its soulstone forgotten) while the read was in flight: do not keep a stale warden
       if (!wallet.byPlayer(playerId) && !this.watched.has(playerId)) return;

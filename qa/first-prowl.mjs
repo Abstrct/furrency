@@ -49,10 +49,10 @@ async function trial({me,rival,paw,job,load,typeOf,txq,empire}) {
     who.fleet.locationId=to || who.planetId;
     who.target=to===rival.planetId?rival.planet:null;
   };
-  const report=(present=false,visiting=false,h=me.readHeight)=>{
+  const report=(present=false,visiting=false,h=me.readHeight,readStartedAt=Date.now())=>{
     away(me,visiting?rival.planetId:'');
     away(rival,present?'':'2-333');
-    for(const owner of [me,rival])Object.assign(owner,{readHeight:h,readAt:Date.now()});
+    for(const owner of [me,rival])Object.assign(owner,{readHeight:h,readStartedAt,readAt:Date.now(),readSuperseded:false});
     empire.emit();
   };
   const other={...me,name:'Peach',playerId:'1-44',planetId:'2-44',fleetId:'9-44',ore:0,
@@ -139,6 +139,53 @@ async function trial({me,rival,paw,job,load,typeOf,txq,empire}) {
     rival.structs.set(id,{...kin(id,8),health:1});
     rival.structs.get('5-22').defenders=[id];
     report(true,true,live.height);
+  };
+  window.addGuard=()=>{
+    rival.structs.set('5-78',{...kin('5-78',9),health:3});
+    report(true,true,live.height);
+  };
+  window.guardActive=async()=>{
+    const target=rival.structs.get('5-22');
+    target.defenders=['5-78'];rival.structs.get('5-78').protectedStructIndex=1;
+    report(true,true,live.height);
+    const {forecast}=await load('game/war');
+    const f=forecast(me.structs.get('5-37'),target,'primaryWeapon',rival);
+    return [f.backMax,f.lost];
+  };
+  window.earlierMove=(account=me.account)=>{
+    const wake=job('StructActivate','pending',{account,lane:'action',
+      playerId:account===me.account?me.playerId:other.playerId,
+      msgs:[{typeUrl:'/structs.structs.MsgStructActivate',value:{structId:'5-99'}}]});
+    txq.jobs.push(wake);txq.emitLocal();
+  };
+  window.finishWake=()=>{
+    me.lastAction=live.height;
+    Object.assign(txq.jobs.at(-1),{status:'success',height:live.height,updatedAt:Date.now()});
+    txq.emitLocal();
+  };
+  // Exercise the actual read loop too. A change during the first fetch
+  // forces one follow-up, even if both finish at the same block height.
+  window.crossedReads=async()=>{
+    const {lcd}=await load('chain/lcd'), player=lcd.player;
+    const id='1-777', seen=[];
+    let calls=0;
+    const off=empire.onChange(()=>{
+      const s=empire.players.get(id);
+      if(s)seen.push([s.readStartedAt<=s.readAt,s.readHeight===live.height,s.readSuperseded]);
+    });
+    try {
+      lcd.player=async who=>{
+        if(who!==id)throw Error('Unexpected player read');
+        if(++calls===1)empire.changed(id,live.height);
+        return {Player:{id,name:'Reader',primaryAddress:'qa-only'}};
+      };
+      empire.watched.set(id,1);empire.dirty.add(id);
+      await empire.flush();
+      return seen;
+    } finally {
+      off();lcd.player=player;
+      empire.players.delete(id);empire.watched.delete(id);empire.changedAt.delete(id);
+    }
   };
   Object.assign(window,{me,rival,leader,pow,txq,empire,out,start,swap,report,win,update,beat,counterRaid});
 }
@@ -497,9 +544,63 @@ try {
       await check('0/1 Pulse');await noMore(9);
       await p.eval('beat()');await noMore(10);
       assert(await p.eval('out.at(-1).msgs[0].typeUrl.endsWith("MsgStructDefenseSet")'));
+      const restart=async setup=>{
+        await tap(auto);
+        await p.eval('update("cancelled",{},true);openDuel();'+setup);
+        await confirm(auto,'auto');await tap(yes);
+      };
+
+      // An old, unguarded pack read can finish after EventStructDefender.
+      // Its completion time and height alone would permit a lethal hit.
+      await restart('addGuard()');
+      await p.eval('guardUpdate()');
+      await sleep(20);
+      await p.eval('report(true,true,live.height,Date.now()-1000);beat()');
+      await noMore(10);await check('Checking both packs');
+      await p.eval('report(true,true,live.height);rival.readSuperseded=true;beat()');
+      await noMore(10);await check('Checking both packs');
+      assert.deepEqual(await p.eval('guardActive()'),[3,1],'Old pairing should lose all 3 HP');
+      await p.eval('beat()');await noMore(11);
+      assert.deepEqual(await target(),['5-78'],'Pounced through a lethal intercept');
+
+      // A previous action can consume the entire reserve. Its receipt
+      // and the new pack must both arrive before committing a Pounce.
+      await restart('earlierMove()');
+      await p.eval('beat();beat()');await noMore(11);
+      await check('Another move first');await shot('busy');
+      await p.eval('finishWake();report(true,true,live.height,Date.now()-1000);beat()');
+      await noMore(11);await check('Checking both packs');
+      await p.eval('report(true,true,live.height);earlierMove(8);beat()');
+      await check('2/3 Pulse');await noMore(11);
+      await p.eval('beat()');await noMore(12);
+      assert.deepEqual(await target(),['5-22'],'An unrelated account blocked a ready hit');
+
+      // A skipped height waits for fresh packs. A suspended tab may
+      // never see a down event. Its first beat must not silently resume.
+      await restart('');
+      await p.eval('live.height+=2;beat()');
+      await check('Checking both packs');await noMore(12);
+      await p.eval('report(true,true,live.height);beat()');await noMore(13);
+      await restart('');
+      await p.eval('const clock=Date.now;Date.now=()=>clock()+50000;live.height+=32;beat()');
+      await noMore(13);await check('AUTO STOPPED · LINK LOST');
+      await confirm(auto,'auto');await tap(yes);
+      await p.eval('report(true,true,live.height,Date.now()-55000);beat()');
+      await noMore(13);await check('Checking both packs');
+      await p.eval('report(true,true,live.height);beat()');await noMore(14);
+      assert.deepEqual(await target(),['5-22']);
+      if(width===320) {
+        // A redraw may notice the silence before the resumed beat does.
+        await restart('');
+        await p.eval('const clock=Date.now;Date.now=()=>clock()+50000;empire.emit();beat()');
+        await check('AUTO STOPPED · LINK LOST');await noMore(14);
+        await confirm(auto,'auto');await tap(yes);await p.eval('beat()');
+        await noMore(14);await check('Checking both packs');
+        assert.deepEqual(await p.eval('crossedReads()'),[[true,true,true],[true,true,false]]);
+      }
       assert(!p.requests.some(r=>r.method==='POST'));
       assert.deepEqual(p.exceptions,[]);
-      console.log(width+'×'+height,mobile?'touch':'keyboard',width===390?'4× CPU':'1× CPU','Hunt '+huntMs+'ms, update '+ms+'ms, idle '+idle.join('/')+' canvas/read, 10 intercepted orders, solo king, Pulse, claims, guard → king, stale Auto and reconnect OK');
+      console.log(width+'×'+height,mobile?'touch':'keyboard',width===390?'4× CPU':'1× CPU','Hunt '+huntMs+'ms, update '+ms+'ms, idle '+idle.join('/')+' canvas/read, 14 intercepted orders, solo king, Pulse, claims, guard → king, crossed reads, action lane and reconnect OK');
     } catch(e) {
       await shot('error').catch(()=>{});
       console.error(width,e,await p.eval('location.hash+" "+document.body.innerText.slice(-600)').catch(()=>''),p.exceptions.slice(0,1));

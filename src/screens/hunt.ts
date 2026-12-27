@@ -138,6 +138,7 @@ export function hunt(ctx: Ctx): Screen {
   let partial = false;
   let lastIdleCheck = 0;
   let page = 0, freeze = false, order: HuntDen[] = [];
+  let filteredMatches = 0;
   let scouted: string | null = null;
   let rechecking = '';
   let returnFocus: HTMLElement | null = null;
@@ -263,10 +264,14 @@ export function hunt(ctx: Ctx): Screen {
     reset();
   }
   const narrowed = () => !!scope || !!search.value || filter !== 'all';
-  function widen() {
-    search.value = ''; filter = 'all';
-    seen.clear(); lead=undefined;
+  function showMatches() {
+    filter = 'all';
     switchClan(null);
+  }
+  function widen() {
+    search.value = '';
+    seen.clear(); lead=undefined;
+    showMatches();
   }
   function reset() {
     remember(null);
@@ -375,6 +380,13 @@ export function hunt(ctx: Ctx): Screen {
 
   function paintList(box: HTMLElement) {
     if (!order.length) {
+      if (filteredMatches) {
+        box.append(h('li', { class: 'hunt-empty' },
+          h('span', { role: 'status' }, filteredMatches === 1 ? '1 match hidden by filters.' : filteredMatches + ' matches hidden by filters.'),
+          h('button', { type: 'button', class: 'hunt-widen', onclick: showMatches },
+            filteredMatches === 1 ? 'SHOW MATCH' : 'SHOW MATCHES')));
+        return;
+      }
       const empty = search.value ? 'No dens match your search.' : filter === 'rich' ? 'No rivals with shards here.' :
         filter === 'nap' ? 'No idle rivals here.' : filter==='quiet' ? 'No idle shard holders here.' :
           scope ? 'No dens left in this clan.' : 'No dens in sight.';
@@ -620,7 +632,7 @@ export function hunt(ctx: Ctx): Screen {
     stable(signal, (box) => {
       box.hidden = !!chartRows.length;
       if (!box.hidden) box.append(glyph('hunt', 72), h('strong', null, !loaded || (partial && !failed) ? 'SCOUTING…' : failed && (partial || !dens.size) ? 'SCENT LOST' :
-        search.value && dens.size ? 'NO MATCHES' : filter === 'quiet' && dens.size ? 'NO IDLE LOOT' :
+        filteredMatches ? 'FILTERED OUT' : search.value && dens.size ? 'NO MATCHES' : filter === 'quiet' && dens.size ? 'NO IDLE LOOT' :
           filter === 'rich' && dens.size ? 'NO SHARD TRAILS' : 'NO DENS'),
         failed && !dens.size ? h('button', { type: 'button', class: 'cbtn small yellow', onclick: () => void load() }, 'RETRY') : '',
         !dens.size ? h('a', { class: 'hunt-rehearse', href: route.link('practice', null) }, glyph('pounce', 17), 'PRACTICE A RAID') : '');
@@ -631,9 +643,13 @@ export function hunt(ctx: Ctx): Screen {
     const now = Date.now();
     track(now);
     const q = search.value.trim().toUpperCase();
-    const rows = [...dens.values()].filter((d) => (!scope || d.clan === scope) &&
-      (!q || d.name.includes(q) || clanOf(d.clan).name.includes(q) || d.id === q || tag(d.id) === q) &&
-      filterDen(d,filter));
+    filteredMatches = 0;
+    const rows = [...dens.values()].filter((d) => {
+      if (q && !d.name.includes(q) && !clanOf(d.clan).name.includes(q) && d.id !== q && tag(d.id) !== q) return false;
+      if ((!scope || d.clan === scope) && filterDen(d,filter)) return true;
+      if (q) filteredMatches++;
+      return false;
+    });
     paintMap(rows);
     const blocked = paintScout(rows, now);
     // Network changes must not move a row under a pointer or keyboard focus.

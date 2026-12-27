@@ -19,7 +19,7 @@ async function attach({ me, rival, empire, load, typeOf }) {
   empire.players.delete(rival.playerId);
   const chiefs = [11,22,23,24,25,26,27,28,29].map(n => ({
     id:'1-'+n, planetId:n===28 ? me.planetId : n===29 ? '' : '2-'+n,
-    name:n===11 ? me.name : 'Finch '+n, guildId:'0-12',
+    name:n===11 ? me.name : 'Finch '+n, guildId:n===26?'0-5':'0-12',
     ore:n===26 ? 0 : n, lastAction:30, fleetId:'9-'+n,
   }));
   wallet.accounts.push({index:1,label:'Spare Paw',address:'fixture-only',playerId:'1-27'});
@@ -176,6 +176,33 @@ try {
       assert.deepEqual(await p.eval('Array.from(document.querySelectorAll(".prey"),e=>e.dataset.key).sort()'),['1-22','1-23','1-24','1-25']);
       assert.deepEqual(await p.eval('counts'),{watches:[],active:[],sweeps:1,checks:[]});
       await shot('guide');
+      // Search across the whole local map even if a first trip preselected SHARD.
+      const search='.hunt-search input';
+      const find=async text=>{
+        await tap(search);
+        await p.eval(q(search)+'.value=""');
+        await p.type(text);
+        await p.eval('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(true))))');
+      };
+      for(const text of ['#26','Finch 26']){
+        if(text==='Finch 26') await p.eval('const select='+q('.hunt-headline')+'; select.value="0-12"; select.dispatchEvent(new Event("change"))');
+        await find(text);
+        assert.match(await p.eval(q('.hunt-empty')+'.innerText'),/1 match hidden by filters/i);
+        assert.equal(await p.eval(q('.hunt-signal strong')+'.textContent'),'FILTERED OUT');
+        await shot('hidden-'+(text[0]==='#'?'shard':'clan'));
+        await tap('.hunt-empty .hunt-widen');
+        assert.equal(await p.eval(q(search)+'.value'),text);
+        assert.equal(await p.eval(pressed),'ALL');
+        assert.deepEqual(await p.eval('Array.from(document.querySelectorAll(".prey"),e=>e.dataset.key)'),['1-26']);
+      }
+      await find('#99999');
+      assert.match(await p.eval(q('.hunt-empty')+'.innerText'),/No dens match your search/i);
+      await tap('.hunt-empty .hunt-widen');
+      await wait(q(search)+'.value===""');
+      await tap('.hunt-filters button:nth-child(2)');
+      assert.equal(await p.eval(pressed),'SHARD');
+      if(await p.eval('!!'+q('.hunt-game.expanded'))) await tap('.hunt-expand');
+      assert.deepEqual(await p.eval('counts'),{watches:[],active:[],sweeps:1,checks:[]});
       await tap('.hunt-scout');
       await status('unknown');
       const first = await p.eval(chosen);

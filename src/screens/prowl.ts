@@ -47,6 +47,7 @@ function remaining(fc:Forecast) {
 type AutoPlan =
   | {kind:'stop';why:string}
   | {kind:'read'}
+  | {kind:'busy'}
   | {kind:'guard';a:OwnedStruct;t:OwnedStruct;cost:number}
   | {kind:'hit';a:OwnedStruct;t:OwnedStruct;cost:number;forecast:Forecast};
 
@@ -107,7 +108,7 @@ export function prowl(ctx: Ctx): Screen {
   let atk: string | null = null, mark: string | null = null, chose = false;
   let fightOn = false, fightNote = '', note = '', autoBusy = false, unheard: string | null = null;
   let armedSnapshot='',autoScope='';
-  let lastAutoBeat=0, autoPlan:AutoPlan|undefined;
+  let lastAutoBeat=0, lastAutoAt=0, autoPlan:AutoPlan|undefined;
   let autoRead:{height:number;started:number;asked:boolean}|undefined;
   const changes=new Map<string,{at:number;height:number}>();
   const witnessedFalls=new Set<string>();
@@ -507,16 +508,23 @@ export function prowl(ctx: Ctx): Screen {
       const ids=touchedIds(e.type,e.data);
       for(const side of [p,f]) {
         if(!ids.some(id=>id===side.playerId || id===side.fleetId || side.structs.has(id)))continue;
-        changes.set(side.playerId,{at:Date.now(),height:Math.max(tx.height,changes.get(side.playerId)?.height||0)});
+        changes.set(side.playerId,{at:tx.time || Date.now(),height:Math.max(tx.height,changes.get(side.playerId)?.height||0)});
       }
     }
   }
+  function requireFreshPacks(p:PlayerState,f:PlayerState) {
+    for(const side of [p,f])changes.set(side.playerId,{
+      at:Date.now(),height:Math.max(live.height,changes.get(side.playerId)?.height||0),
+    });
+  }
   function stalePack(side:PlayerState) {
     const change=changes.get(side.playerId);
+    const started=side.readStartedAt??side.readAt;
     // A routine full read happens at least every 30 beats. Leave headroom
     // for an in-flight read, but never automate indefinitely on old data.
-    if(!side.readAt || !side.readHeight || live.height-side.readHeight>36 || Date.now()-side.readAt>120_000 ||
-       (change && (side.readAt<=change.at || side.readHeight<change.height)) || side.lastAction>side.readHeight)return true;
+    if(!side.readAt || !side.readHeight || side.readSuperseded || live.height-side.readHeight>36 ||
+       Date.now()-started>120_000 || side.lastAction>side.readHeight ||
+       (change && (started<change.at || side.readAt<=change.at || side.readHeight<change.height)))return true;
     const fleet=side.fleet;
     if(!fleet || (fleet.owner && fleet.owner!==side.playerId) || (fleet.id && fleet.id!==side.fleetId))return true;
     // A dangling guard reference could hide an interception or counter.
@@ -528,12 +536,13 @@ export function prowl(ctx: Ctx): Screen {
       [...side.structs.values()].some(s=>alive(s) && s.type?.category==='fleet' &&
         (witnessedFalls.has(s.id) || (s.online && !(s.health>0))));
   }
+  const feedMissing=()=>live.state!=='live' || navigator.onLine===false || !live.height ||
+    !live.lastBlockAt || Date.now()-live.lastBlockAt>45_000;
   function autoUnavailable(p:PlayerState) {
     if(!wallet.unlocked || wallet.active?.playerId!==p.playerId)return 'PAW LOCKED';
     if(!leader.isLeader)return 'OTHER TAB ACTIVE';
     if(txq.paused)return 'QUEUE PAUSED';
-    if(live.state!=='live' || navigator.onLine===false || !live.height || !live.lastBlockAt ||
-      Date.now()-live.lastBlockAt>45_000)return 'LINK LOST';
+    if(feedMissing())return 'LINK LOST';
     return actionBlock(p);
   }
   function stopAuto(why:string) {
@@ -545,7 +554,20 @@ export function prowl(ctx: Ctx): Screen {
     return autoUnavailable(p);
   }
   function planAuto(p:PlayerState,f:PlayerState,list:Move[]):AutoPlan {
-    if(rechecking || stalePack(p) || stalePack(f)) {
+    // A Call or Wake spends this same Paw's Pulse. Don't queue a forecast
+    // behind it. Let the order settle and read the new pack before aiming.
+    let spent=false;
+    for(const j of txq.jobs) {
+      if(j.account!==p.account || j.lane!=='action')continue;
+      if(j.unknown)return {kind:'stop',why:'ORDER UNCONFIRMED'};
+      if(j.status==='queued'||j.status==='waiting'||j.status==='signing'||j.status==='pending') {
+        autoRead=undefined;
+        return {kind:'busy'};
+      }
+      if(j.status==='success' && j.playerId===p.playerId &&
+         ((j.height||0)>p.readHeight || j.updatedAt>(p.readStartedAt??p.readAt)))spent=true;
+    }
+    if(spent || rechecking || stalePack(p) || stalePack(f)) {
       autoRead??={height:live.height,started:Date.now(),asked:false};
       return live.height-autoRead.height>=8 || Date.now()-autoRead.started>=20_000 ?
         {kind:'stop',why:'CHECK REPORT'}:{kind:'read'};
@@ -586,21 +608,27 @@ export function prowl(ctx: Ctx): Screen {
       'Auto stays on under the map. It stops if you lose connection, leave Prowl or tap Stop Auto. Queued moves stay in line.',
     ],'Start Auto',(p,f)=>{
       if(!inFight() || wardOpen() || autoUnavailable(p))return;
-      autoScope=scope(p,f);lastAutoBeat=live.height;autoRead=undefined;
+      autoScope=scope(p,f);lastAutoBeat=live.height;lastAutoAt=live.lastBlockAt;autoRead=undefined;
       fightOn=true;armed=null;chose=false;fightNote='';paint();
     });
   }
 
   function fightTick(height:number) {
     if(!fightOn || autoBusy || left || ending || height!==live.height || height<=lastAutoBeat)return;
-    lastAutoBeat=height;
     const p=me(),f=foe();
     const reason=stopReason(p,f);
     if(!p || !f || reason){stopAuto(reason || 'CHECK PACK');return;}
+    // The feed updates lastBlockAt before dispatch. A suspended phone can
+    // miss the disconnect callback entirely, so keep our own prior beat.
+    const now=Date.now(),silent=now-lastAutoAt>45_000;
+    if(silent || height>lastAutoBeat+1)requireFreshPacks(p,f);
+    if(silent){stopAuto('LINK LOST');return;}
+    lastAutoBeat=height;lastAutoAt=now;
     if(wardOpen()){stopAuto('');return;}
     if(waiting(p))return;
     const plan=planAuto(p,f,onRoute(allMoves()));
     if(plan.kind==='stop'){stopAuto(plan.why);return;}
+    if(plan.kind==='busy')return;
     if(plan.kind==='read'){
       if(autoRead && !autoRead.asked && !rechecking && height>autoRead.height+1) {
         autoRead.asked=true;void recheck();
@@ -762,6 +790,7 @@ export function prowl(ctx: Ctx): Screen {
     if (p && targetPid && !defending() && (!ending || ending.kind === 'won') && innerWidth >= 850 && innerHeight > 570) warbar.append(...steps.map(([w, g], i) => h('span', { class: 'chip', style: { '--c': i < at ? 'var(--green)' : i === at ? tone : 'rgba(255,248,231,.5)', color: i < at ? 'var(--green)' : i === at ? tone : 'rgba(255,248,231,.5)', background: 'var(--ink)' } }, glyph(i < at ? 'done' : g, 14, 'currentColor'), w)));
     const strike = pendingStrike();
     if(fightOn && autoPlan?.kind==='read')line='CHECKING PACKS';
+    if(fightOn && autoPlan?.kind==='busy')line='PACK BUSY';
     if(fightOn && autoPlan?.kind==='guard')line='GUARD YOUR KING';
     if (!ending && strike && inFight() && ['queued', 'waiting'].includes(strike.status)) line = 'POUNCE QUEUED';
     const stamp = f && !inFight() && !ending ? age(f) : '';
@@ -822,6 +851,7 @@ export function prowl(ctx: Ctx): Screen {
   }
 
   function autoPanel(strike:HTMLElement,p:PlayerState) {
+    const busy=autoPlan?.kind==='busy';
     const step=autoPlan && (autoPlan.kind==='hit'||autoPlan.kind==='guard')?autoPlan:null;
     const pulse=empire.charge(p),short=step && pulse<step.cost;
     const pair=step && h('div',{class:'raid-order-pair'},
@@ -837,11 +867,11 @@ export function prowl(ctx: Ctx): Screen {
       h('strong',null,glyph('play',21),'Auto fight on'),
       pair,
       step && h('span',{class:'raid-forecast'+(fc?.backMax?' trade':'')},forecastText),
-      h('b',{role:'status'},step?glyph('pulse',18):glyph('redo',18),!step?'Checking both packs':
+      h('b',{role:'status'},step?glyph('pulse',18):glyph('redo',18),busy?'Another move first':!step?'Checking both packs':
         short?pulse+'/'+step.cost+' Pulse · '+pulseGap(step.cost,pulse):
         pulse.toLocaleString()+' Pulse · '+(step.kind==='guard'?'Guard':'Hit')+' costs '+step.cost),
       short && h('progress',{value:String(pulse),max:String(step.cost),'aria-label':'Pulse for Auto'}),
-      h('span',null,(step?'Auto checks again next beat.':'Orders wait for fresh reports.')+' Howl handles claims separately.'),
+      h('span',null,(busy?'Auto checks Pulse after your move.':step?'Auto checks again next beat.':'Orders wait for fresh reports.')+' Howl handles claims separately.'),
       h('button',{type:'button',class:'cbtn yellow raid-auto','aria-pressed':'true',onclick:toggleAuto},
         glyph('stop',19),'STOP AUTO')));
   }
@@ -1061,10 +1091,10 @@ export function prowl(ctx: Ctx): Screen {
     watchingDen=!ending && defending() && !ourKin(p).some(s=>s.online && s.health>0);
     if(!wardOpen())keepFighting=false;
     if(p && f && inFight()) {
-      if(live.state!=='live' || navigator.onLine===false)missedFeed=true;
+      if(feedMissing())missedFeed=true;
       else if(missedFeed) {
         missedFeed=false;
-        for(const side of [p,f])changes.set(side.playerId,{at:Date.now(),height:live.height});
+        requireFreshPacks(p,f);
       }
     }
     if(fightOn) {
@@ -1095,7 +1125,7 @@ export function prowl(ctx: Ctx): Screen {
     if(tactics.open && (resting || !f || expected()!==tacticalSnapshot || p && waiting(p)))tactics.close();
     autoPlan=fightOn && p && f && !waiting(p)?planAuto(p,f,onRoute(list)):undefined;
     if(autoPlan?.kind==='stop')stopAuto(autoPlan.why);
-    if (resting || autoPlan?.kind==='read') { atk = mark = null; chose = false; }
+    if (resting || autoPlan?.kind==='read' || autoPlan?.kind==='busy') { atk = mark = null; chose = false; }
     else if(autoPlan && autoPlan.kind!=='stop'){atk=autoPlan.a.id;mark=autoPlan.kind==='hit'?autoPlan.t.id:null;chose=false;}
     else settle(list);
     const a = p?.structs.get(atk || ''), t = f?.structs.get(mark || '');

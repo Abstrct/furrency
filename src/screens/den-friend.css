@@ -72,6 +72,11 @@
 .kb-tabs { display:grid; grid-template-columns:1fr 1fr; gap:4px; border-bottom:3px solid var(--cyan); }
 .kb-tabs button { border:none; border-radius:9px 9px 0 0; color:#c9c7ff; }
 .kb-tabs [aria-pressed="true"] { background:var(--cyan); color:var(--ink); }
+.kb-tabs:has(.kb-game) { grid-template-columns:.72fr 1fr 1.24fr; }
+.kb-tabs .kb-game { color:var(--ink); background:var(--yellow); }
+@media (max-width:700px) {
+  .kb-tabs:has(.kb-game) button { font-size:16px; gap:2px; }
+}
 .kb-body { margin-top:12px; }
 .kb-wardrobe { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:6px; }
 .kb-choice {
