@@ -27,6 +27,11 @@ export const STRUCT_TYPES: StructType[] = (raw as { types: unknown[] }).types as
 const BY_ID: Record<number, StructType> = Object.fromEntries(STRUCT_TYPES.map((t) => [t.id, t]));
 export const typeOf = (id: number | string) => BY_ID[Number(id)];
 
+// Solo puzzles must still replay when the live bestiary changes. Snapshot here,
+// before a refresh can run, even when the puzzle screen loads much later.
+const BUNDLED: Record<number, StructType> = Object.fromEntries(STRUCT_TYPES.map(t => [t.id, { ...t }]));
+export const bundledType = (id: number): StructType => ({ ...BUNDLED[id] });
+
 /** The bundled numbers are a snapshot; the chain's are the rules. Once a session, every known type's
  * numbers are brought in line with the chain's (in place, so every holder sees them). Names (`type`)
  * stay the realm's own. Resolves with what changed; a read that fails leaves the snapshot standing. */

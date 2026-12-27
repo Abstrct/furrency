@@ -1,6 +1,6 @@
 /** Fictional single-player puzzles. The only game logic used here is the
  * read-only bestiary and battle forecast. Every turn returns a fresh board. */
-import { typeOf, type Ambit } from '../data/catalogue';
+import { AMBITS, AMBIT_FLAG, bundledType, type Ambit } from '../data/catalogue';
 import type { OwnedStruct, PlayerState } from './empire';
 import { forecast, reach } from './war';
 
@@ -27,9 +27,10 @@ export interface Rehearsal {
   claimed: boolean;
 }
 
-function fighter(id: string, typeId: number, ambit: Ambit): OwnedStruct {
-  // Pin this rehearsal's stats if the catalogue refreshes while it's open.
-  const type = { ...typeOf(typeId) };
+export function fighter(id: string, typeId: number, ambit?: Ambit): OwnedStruct {
+  const type = bundledType(typeId);
+  ambit ??= AMBITS.find(zone => AMBIT_FLAG[zone] === type.possibleAmbit);
+  if (!ambit || !(AMBIT_FLAG[ambit] & type.possibleAmbit)) throw new RangeError('Invalid practice zone');
   return {
     id, typeId, type, ambit, health: type.maxHealth, defenders: [],
     status: 0, locationType: 'practice', locationId: 'practice', slot: 0, built: true, online: true,
