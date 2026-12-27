@@ -343,69 +343,151 @@ The Cup taught us to spend Pulse. Come home and put a real pack to work. A Chief
 ### Come home to a working Den
 
 - [x] 201 Replay a new Den, a growing pack and a returning Chief with an unfinished daily run at phone and desktop sizes.
-- [ ] 202 Give the daily overview a direct, legible entrance in an owned Den.
-- [ ] 203 Make the first useful action obvious before the player has called a Mole.
-- [ ] 204 Put the most urgent safe decision ahead of general advice when several things need attention.
-- [ ] 205 Give an idle Chief a welcoming way to see what the pack accomplished.
-- [ ] 206 Let Mole and Badger explain their jobs in their own voices.
-- [ ] 207 Give today’s report a distinctive illustration of the two working together.
-- [ ] 208 Keep the owner’s errands and private information off other players’ islands.
-- [ ] 209 Show the right Chief, holdings and tasks immediately after a profile change.
-- [ ] 210 Preserve the selected Kin and the place in the pack when returning from the report.
+- [x] 202 Give the daily overview a direct, legible entrance in an owned Den.
+- [x] 203 Make the first useful action obvious before the player has called a Mole.
+- [x] 204 Put the most urgent safe decision ahead of general advice when several things need attention.
+- [x] 205 Give an idle Chief a welcoming way to see what the pack accomplished.
+- [x] 206 Let Mole and Badger explain their jobs in their own voices.
+- [x] 207 Give today’s report a distinctive illustration of the two working together.
+- [x] 208 Keep the owner’s errands and private information off other players’ islands.
+- [x] 209 Show the right Chief, holdings and tasks immediately after a profile change.
+- [x] 210 Preserve the selected Kin and the place in the pack when returning from the report.
 
 ### From soil to Alpha
 
-- [ ] 211 Distinguish shards underground, exposed shards in the Den and Alpha available to use.
-- [ ] 212 Follow an active dig through each step of its current run.
-- [ ] 213 Follow a forge through each step and explain when the shard is still at risk.
-- [ ] 214 Reflect the actual required number of steps in a received work window.
-- [ ] 215 Separate a credited step from a confirmed payout.
-- [ ] 216 Keep a paid run visibly complete through the rest of its day.
-- [ ] 217 Make a missed day or a restarted run understandable without inventing a penalty.
-- [ ] 218 Show when the next daily window opens in the player’s own time alongside the shared day.
-- [ ] 219 Handle rollover in a backgrounded phone tab without offering yesterday’s move.
-- [ ] 220 Give disconnected or missing data a visible, read-only recovery path.
+- [x] 211 Distinguish shards underground, exposed shards in the Den and Alpha available to use.
+- [x] 212 Follow an active dig through each step of its current run.
+- [x] 213 Follow a forge through each step and explain when the shard is still at risk.
+- [x] 214 Reflect the actual required number of steps in a received work window.
+- [x] 215 Separate a credited step from a confirmed payout.
+- [x] 216 Keep a paid run visibly complete through the rest of its day.
+- [x] 217 Make a missed day or a restarted run understandable without inventing a penalty.
+- [x] 218 Show when the next daily window opens in the player’s own time alongside the shared day.
+- [x] 219 Handle rollover in a backgrounded phone tab without offering yesterday’s move.
+- [x] 220 Give disconnected or missing data a visible, read-only recovery path.
 
 ### Stay or step away
 
-- [ ] 221 Identify the difference between waiting for a beat, a submitted move and a Howl running on this device.
-- [ ] 222 Explain what stops if this browser closes before a task lands.
-- [ ] 223 Distinguish a paused Howl from one waiting for a submission window.
-- [ ] 224 Tell a Chief when a completed task still needs their decision.
-- [ ] 225 Link directly to the relevant existing Howl control without changing its state.
-- [ ] 226 Surface why a sleeping Mole or Badger cannot wake and make the next safe destination reachable.
-- [ ] 227 Give a Chief short on Glow a useful explanation of current demand and the shortfall.
-- [ ] 228 Explain when a pack away from home leaves its shards vulnerable.
-- [ ] 229 Never prompt a duplicate Call, Wake or claim when an earlier one is queued or unconfirmed.
-- [ ] 230 Keep destructive or costly decisions behind their existing explicit reviews.
+- [x] 221 Identify the difference between waiting for a beat, a submitted move and a Howl running on this device.
+- [x] 222 Explain what stops if this browser closes before a task lands.
+- [x] 223 Distinguish a paused Howl from one waiting for a submission window.
+- [x] 224 Tell a Chief when a completed task still needs their decision.
+- [x] 225 Link directly to the relevant existing Howl control without changing its state.
+- [x] 226 Surface why a sleeping Mole or Badger cannot wake and make the next safe destination reachable.
+- [x] 227 Give a Chief short on Glow a useful explanation of current demand and the shortfall.
+- [x] 228 Explain when a pack away from home leaves its shards vulnerable.
+- [x] 229 Never prompt a duplicate Call, Wake or claim when an earlier one is queued or unconfirmed.
+- [x] 230 Keep destructive or costly decisions behind their existing explicit reviews.
 
 ### Learn a whole run in one sitting
 
-- [ ] 231 Let a guest explore the daily cycle without waiting for midnight or creating a Paw.
-- [ ] 232 Show a clearly labeled, fictional sample Den with a short, playable rehearsal.
-- [ ] 233 Let players choose which Kin to wake and learn why order matters.
-- [ ] 234 Show how a clean series of digs produces the first exposed shard.
-- [ ] 235 Let a player weigh a tempting outing against protecting the shard.
-- [ ] 236 Make the consequences of a risky choice comprehensible and reversible.
-- [ ] 237 Follow the forge through a complete worked example with a satisfying finale.
-- [ ] 238 Let a returning visitor skip explanations and try another choice.
-- [ ] 239 Connect the lesson to the live Den or a return to solo play, with no automatic orders.
-- [ ] 240 Guarantee that sample achievements and resources never enter the real ledger, saved raid history or daily status.
+- [x] 231 Let a guest explore the daily cycle without waiting for midnight or creating a Paw.
+- [x] 232 Show a clearly labeled, fictional sample Den with a short, playable rehearsal.
+- [x] 233 Let players choose which Kin to wake and learn why order matters.
+- [x] 234 Show how a clean series of digs produces the first exposed shard.
+- [x] 235 Let a player weigh a tempting outing against protecting the shard.
+- [x] 236 Make the consequences of a risky choice comprehensible and reversible.
+- [x] 237 Follow the forge through a complete worked example with a satisfying finale.
+- [x] 238 Let a returning visitor skip explanations and try another choice.
+- [x] 239 Connect the lesson to the live Den or a return to solo play, with no automatic orders.
+- [x] 240 Guarantee that sample achievements and resources never enter the real ledger, saved raid history or daily status.
 
 ### Trust the report
 
-- [ ] 241 Exercise missing, late, stale, contradictory and out-of-order reads with deterministic unit tests.
-- [ ] 242 Check at least two time zones and both sides of a day boundary.
-- [ ] 243 Test owner, spectator, locked Paw and two different Chiefs in disposable profiles.
-- [ ] 244 Confirm opening, reviewing and leaving each path submits no move and changes no Howl preference.
-- [ ] 245 Run through the report and lesson by keyboard, with reduced motion and with touch.
-- [ ] 246 Check a 320px portrait, a short landscape, a rotation mid-lesson and a desktop.
-- [ ] 247 Confirm the lesson works after a cold offline launch and live progress stays clearly unknown.
-- [ ] 248 Measure opening the daily view, responding to a choice and idling without a state change.
-- [ ] 249 Replay the complete local test suite and public read-only and outage browser sweep.
-- [ ] 250 Review the least clear moment with fresh eyes, retest, archive and plan the next fifty.
+- [x] 241 Exercise missing, late, stale, contradictory and out-of-order reads with deterministic unit tests.
+- [x] 242 Check at least two time zones and both sides of a day boundary.
+- [x] 243 Test owner, spectator, locked Paw and two different Chiefs in disposable profiles.
+- [x] 244 Confirm opening, reviewing and leaving each path submits no move and changes no Howl preference.
+- [x] 245 Run through the report and lesson by keyboard, with reduced motion and with touch.
+- [x] 246 Check a 320px portrait, a short landscape, a rotation mid-lesson and a desktop.
+- [x] 247 Confirm the lesson works after a cold offline launch and live progress stays clearly unknown.
+- [x] 248 Measure opening the daily view, responding to a choice and idling without a state change.
+- [x] 249 Replay the complete local test suite and public read-only and outage browser sweep.
+- [x] 250 Review the least clear moment with fresh eyes, retest, archive and plan the next fifty.
 
 ## Round five log
 
 - 8:12 PM Toronto. Played a new Den, a growing pack and an unfinished day on return at 320×568 and 1340×830, using isolated synthetic Chiefs and no orders. The alert read “Dig 3/3” and “Forge 5/6” while the Daily panel read 2/3 and 4/6. One shows the upcoming step, the other the completed count. “Left 6” and “Shard 2” need to say which are underground and which are exposed. These are the first fixes for this round.
 - On desktop the report vanishes behind a selected Kin. At 320 with seven Kin the Daily tile scrolls completely off the tray. A paid final dig and one ordinary day both say “Done today” after a brief toast. Give a verified payout its own receipt in the Den. Only report a payout with evidence for the specific Chief and worker. Baseline captures are in round-five.
+- 8:14 PM Toronto. Replayed the baseline and separated the completed count from “Next · step”. The Den alerts now show the same 2/3 and 4/6 as the report. Daily stays pinned outside the roster on phone, in landscape and on desktop. The report closes over the same Kin and scroll position. It clears when the Chief changes. A spectator sees public holdings and no personal errands.
+- 8:19 PM. The Daily cover shows Mole and Badger at dawn. Morning Shift uses the same workshop for a nine-day story. Found a spoon, tried to forge dirt, chased the pie comet, lost the shard, rewound that outing and kept Sun Lion at home. Played through both payouts, including all six forges, then tried the shortcuts. All 152 histories passed. A guest can start from How to Play → Dig, the Mole or Badger in Den preview, or the owner report. The sample never reads or changes live progress.
+- 8:23 PM. Checkpoint 251fd7a. Fixed a lost receipt on late confirmation. Only a successful matching order, valid final credit, explicit payout and matching day can show a payment in Daily. An undated receipt can still go into Comics. Tested different required lengths, ambiguous data, wrong Kin and Chief, retries, missing windows, a late receipt, rollover, an observed reset, New York daylight saving and Kathmandu. The queue timing and signing rules are unchanged.
+- 8:26 PM. The first pass hid both decisions below the fold at 568×320 and buried an exposed shard on small phones. Moved actions beside names on short screens and put the exposed shard first on phones. Kept targets stable through incoming updates. Changed the rounded 4h to 3h 45m for a 20:15 UTC reading. After both payouts with no exposed shards, Mole now talks about polishing that lucky spoon.
+- 8:28 PM. Production lesson passed in isolated Chrome profiles at 320×568, 568×320, 390×844 at twice the pixel density and 4× CPU slowdown, and 1440×900 keyboard. Verified mid-game rotation, guide focus, reduced motion, shortcuts, both paths, no storage changes, zero redraws over half a second idle and no POSTs. The throttled phone took 25–40 ms from choice to second frame. At desktop this was 4–30 ms. The previous synthetic guest-to-clan, Den and raid outcome tests passed at four sizes.
+- 8:30 PM. Checkpoint 15b3207. The Daily browser script used dev fixtures with two synthetic Chiefs, a locked Paw and a spectator. Confirmed low Glow, queue, unconfirmed and stale reads, rollover while away, both receipts, Howl with auto claim off, a paused Howl and a submission window. Cancelled the auto claim review. No order or preference changes. First openings through the second frame after sizing the art took 64, 66, 126 and 58 ms on the same phone profiles and a 1340×830 keyboard desktop. No report DOM mutations over 2.2 seconds idle per size. Phone results are emulated in Chrome. Physical devices and Safari remain unverified.
+- Both TypeScript projects, all 33 test commands and the production build passed. Cold offline play used 98 assets, including the new rehearsal and first choice. Tested two local editions, interruption, update, data bypass, removal and multiple tabs. The 105 files in Furrency-Morning-Shift.zip matched the final build after extraction. Captures and logs are in round-five. No publish or live orders.
+- 8:32 PM. All 88 checks passed across 22 places, on phone and desktop with public read-only data and simulated outage. The final copy and short-screen spacing adjustments were verified separately on the four Daily profiles.
+
+## Round six · Cloud Ferry
+
+Make a new guest feel they have arrived in a whole world. Put Comet Fox in charge of a small sky ferry that shows where to play, where to make things and where to meet the live pack. Keep the current quick routes, invite links and saves. Make the map worth visiting in its own right, including a tiny discovery for people who explore carefully. Use the baseline to choose the best entrances.
+
+### Find a place to play
+
+- [x] 251 Try to find the Nook, Lantern Night, Moonberry Cup, practice and Arcade from a fresh and returning guest on phone and desktop. Count actions and note dead ends.
+- [ ] 252 Offer an obvious way to see the whole world from a new or returning solo visit.
+- [ ] 253 Make the map reachable from an active game without a trip through the title or setup.
+- [ ] 254 Preserve an immediate return to a player's current room or live Den.
+- [ ] 255 Give someone looking for one activity a direct way there that skips introductions.
+- [ ] 256 Clearly separate solo activities, private links and the live world.
+- [ ] 257 Tell someone without a Paw what they can do right now.
+- [ ] 258 Leave the current title’s quick play, returning player choice and accessibility paths intact.
+- [ ] 259 Let a player leave the map and pick up where they were without losing their place.
+- [ ] 260 Make all paths to a place use that place’s recognizable name and picture.
+
+### Give the world a face
+
+- [ ] 261 Draw a bespoke connected archipelago with depth, sky, travel routes and a little ferry.
+- [ ] 262 Give the home island a recognizable Nook and familiar pal.
+- [ ] 263 Give the creative district a wardrobe or studio and signs of a photo shoot.
+- [ ] 264 Draw the village glowing with lanterns and show an invitation on its way.
+- [ ] 265 Make the pastry arena look unmistakably like the Moonberry Cup.
+- [ ] 266 Let the Arcade spill some of its games onto its own island.
+- [ ] 267 Put the training grounds and the live frontier in recognizably different places.
+- [ ] 268 Give Comet Fox a personality and a short line about each stop.
+- [ ] 269 Arrange a phone composition with intentional touch targets and a separate desktop panorama.
+- [ ] 270 Give the ferry a satisfying response to picking a stop, with a calm reduced-motion version.
+
+### More than a menu
+
+- [ ] 271 Hide a small illustrated discovery in the scenery. Hint at it with something Fox says.
+- [ ] 272 Let players find it by keyboard, touch or mouse without relying on a color difference.
+- [ ] 273 Give it a replayable payoff that doesn't delay anybody's journey.
+- [ ] 274 Give beginners a short suggested first trip whose stops they can try in any order.
+- [ ] 275 Point a returning guest to an unfinished errand, practice fight or Cup match when one exists.
+- [ ] 276 Reflect a completed lantern or trophy with a visible change to the destination.
+- [ ] 277 Use the player’s own chosen look or pal where it helps the journey feel personal.
+- [ ] 278 Preserve the map's selected stop on return, including a browser Back trip.
+- [ ] 279 Offer a readable directory alongside the illustrated path.
+- [ ] 280 Keep every stop available with saves unavailable, no countdown and no order required.
+
+### Follow the paths all the way
+
+- [ ] 281 Reach the wardrobe, stickers and two-person photo studio without knowing where Post lives.
+- [ ] 282 Find comics, catch and a pal’s favor without first learning every Nook control.
+- [ ] 283 Enter Lantern Night and go back to an incomplete invitation.
+- [ ] 284 Enter the Cup and resume a partially played duel without rewriting it.
+- [ ] 285 Reach each of the five Arcade games directly and return to a friendly place.
+- [ ] 286 Offer both raid practice and a full Dig & Forge rehearsal to guests.
+- [ ] 287 Bring an owner home to the Den and make the Daily report easy to find.
+- [ ] 288 Find the bestiary, the searchable guide and a place to practice a matchup.
+- [ ] 289 Keep visitor, challenge, replay and camera links out of saved map state.
+- [ ] 290 Guarantee a Chief can explore without exposing anything private or issuing any live action.
+
+### Travel light
+
+- [ ] 291 Load world art only when needed. Check the title, the Nook and a visitor link.
+- [ ] 292 Stop drawing idle scenery, stop work in hidden tabs and dispose listeners on departure.
+- [ ] 293 Verify selected island, buttons and any ongoing discovery survive a rotation.
+- [ ] 294 Test long names, blocked or corrupt storage, no progress, partial progress and completed keepsakes.
+- [ ] 295 Switch between two synthetic Chiefs and a guest. Check that the map reflects the right profile.
+- [ ] 296 Finish all map paths by keyboard with reduced motion, then with 320px portrait and short landscape touch.
+- [ ] 297 Launch the world cold offline, visit a solo destination and return with the connection still down.
+- [ ] 298 Measure opening, response, idle work and steps to a chosen activity on desktop and a throttled phone.
+- [ ] 299 Run the full project checks, public read-only and outage browser sweeps and a production build.
+- [ ] 300 Play a fresh guest journey again, compare with the baseline, fix the weakest transfer and archive evidence.
+
+## Round six log
+
+- 8:31 PM Toronto. Tested new and returning guests at 320×568 touch and 1280×780 keyboard. The first Nook opened in two taps, and Continue kept the heart. Only part of Lantern Night appeared on the phone. Moonberry Cup needed three taps and a well-aimed swipe from the title. Returning from the Cup reset that list. Arcade took four short swipes or two taps via More, which omitted both campaigns. Practice Dig & Forge needed ten Tabs through How to Play on desktop. Den and Lantern Night both labeled raid training “Practice”.
+- Keep the fast paths. Put an Explore entrance where guests can see it in the Nook and on the title. Follow Lantern Night’s working arrow navigation and return behavior. Returning from Shard Rush left the same tower and pal selected. Evidence and the route notes are in round-six.
