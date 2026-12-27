@@ -425,69 +425,146 @@ Make a new guest feel they have arrived in a whole world. Put Comet Fox in charg
 ### Find a place to play
 
 - [x] 251 Try to find the Nook, Lantern Night, Moonberry Cup, practice and Arcade from a fresh and returning guest on phone and desktop. Count actions and note dead ends.
-- [ ] 252 Offer an obvious way to see the whole world from a new or returning solo visit.
-- [ ] 253 Make the map reachable from an active game without a trip through the title or setup.
-- [ ] 254 Preserve an immediate return to a player's current room or live Den.
-- [ ] 255 Give someone looking for one activity a direct way there that skips introductions.
-- [ ] 256 Clearly separate solo activities, private links and the live world.
-- [ ] 257 Tell someone without a Paw what they can do right now.
-- [ ] 258 Leave the current title’s quick play, returning player choice and accessibility paths intact.
-- [ ] 259 Let a player leave the map and pick up where they were without losing their place.
-- [ ] 260 Make all paths to a place use that place’s recognizable name and picture.
+- [x] 252 Offer an obvious way to see the whole world from a new or returning solo visit.
+- [x] 253 Make the map reachable from an active game without a trip through the title or setup.
+- [x] 254 Preserve an immediate return to a player's current room or live Den.
+- [x] 255 Give someone looking for one activity a direct way there that skips introductions.
+- [x] 256 Clearly separate solo activities, private links and the live world.
+- [x] 257 Tell someone without a Paw what they can do right now.
+- [x] 258 Leave the current title’s quick play, returning player choice and accessibility paths intact.
+- [x] 259 Let a player leave the map and pick up where they were without losing their place.
+- [x] 260 Make all paths to a place use that place’s recognizable name and picture.
 
 ### Give the world a face
 
-- [ ] 261 Draw a bespoke connected archipelago with depth, sky, travel routes and a little ferry.
-- [ ] 262 Give the home island a recognizable Nook and familiar pal.
-- [ ] 263 Give the creative district a wardrobe or studio and signs of a photo shoot.
-- [ ] 264 Draw the village glowing with lanterns and show an invitation on its way.
-- [ ] 265 Make the pastry arena look unmistakably like the Moonberry Cup.
-- [ ] 266 Let the Arcade spill some of its games onto its own island.
-- [ ] 267 Put the training grounds and the live frontier in recognizably different places.
-- [ ] 268 Give Comet Fox a personality and a short line about each stop.
-- [ ] 269 Arrange a phone composition with intentional touch targets and a separate desktop panorama.
-- [ ] 270 Give the ferry a satisfying response to picking a stop, with a calm reduced-motion version.
+- [x] 261 Draw a bespoke connected archipelago with depth, sky, travel routes and a little ferry.
+- [x] 262 Give the home island a recognizable Nook and familiar pal.
+- [x] 263 Give the creative district a wardrobe or studio and signs of a photo shoot.
+- [x] 264 Draw the village glowing with lanterns and show an invitation on its way.
+- [x] 265 Make the pastry arena look unmistakably like the Moonberry Cup.
+- [x] 266 Let the Arcade spill some of its games onto its own island.
+- [x] 267 Put the training grounds and the live frontier in recognizably different places.
+- [x] 268 Give Comet Fox a personality and a short line about each stop.
+- [x] 269 Arrange a phone composition with intentional touch targets and a separate desktop panorama.
+- [x] 270 Give the ferry a satisfying response to picking a stop, with a calm reduced-motion version.
 
 ### More than a menu
 
-- [ ] 271 Hide a small illustrated discovery in the scenery. Hint at it with something Fox says.
-- [ ] 272 Let players find it by keyboard, touch or mouse without relying on a color difference.
-- [ ] 273 Give it a replayable payoff that doesn't delay anybody's journey.
-- [ ] 274 Give beginners a short suggested first trip whose stops they can try in any order.
-- [ ] 275 Point a returning guest to an unfinished errand, practice fight or Cup match when one exists.
-- [ ] 276 Reflect a completed lantern or trophy with a visible change to the destination.
-- [ ] 277 Use the player’s own chosen look or pal where it helps the journey feel personal.
-- [ ] 278 Preserve the map's selected stop on return, including a browser Back trip.
-- [ ] 279 Offer a readable directory alongside the illustrated path.
-- [ ] 280 Keep every stop available with saves unavailable, no countdown and no order required.
+- [x] 271 Hide a small illustrated discovery in the scenery. Hint at it with something Fox says.
+- [x] 272 Let players find it by keyboard, touch or mouse without relying on a color difference.
+- [x] 273 Give it a replayable payoff that doesn't delay anybody's journey.
+- [x] 274 Give beginners a short suggested first trip whose stops they can try in any order.
+- [x] 275 Point a returning guest to an unfinished errand, practice fight or Cup match when one exists.
+- [x] 276 Reflect a completed lantern or trophy with a visible change to the destination.
+- [x] 277 Use the player’s own chosen look or pal where it helps the journey feel personal.
+- [x] 278 Preserve the map's selected stop on return, including a browser Back trip.
+- [x] 279 Offer a readable directory alongside the illustrated path.
+- [x] 280 Keep every stop available with saves unavailable, no countdown and no order required.
 
 ### Follow the paths all the way
 
-- [ ] 281 Reach the wardrobe, stickers and two-person photo studio without knowing where Post lives.
-- [ ] 282 Find comics, catch and a pal’s favor without first learning every Nook control.
-- [ ] 283 Enter Lantern Night and go back to an incomplete invitation.
-- [ ] 284 Enter the Cup and resume a partially played duel without rewriting it.
-- [ ] 285 Reach each of the five Arcade games directly and return to a friendly place.
-- [ ] 286 Offer both raid practice and a full Dig & Forge rehearsal to guests.
-- [ ] 287 Bring an owner home to the Den and make the Daily report easy to find.
-- [ ] 288 Find the bestiary, the searchable guide and a place to practice a matchup.
-- [ ] 289 Keep visitor, challenge, replay and camera links out of saved map state.
-- [ ] 290 Guarantee a Chief can explore without exposing anything private or issuing any live action.
+- [x] 281 Reach the wardrobe, stickers and two-person photo studio without knowing where Post lives.
+- [x] 282 Find comics, catch and a pal’s favor without first learning every Nook control.
+- [x] 283 Enter Lantern Night and go back to an incomplete invitation.
+- [x] 284 Enter the Cup and resume a partially played duel without rewriting it.
+- [x] 285 Reach each of the five Arcade games directly and return to a friendly place.
+- [x] 286 Offer both raid practice and a full Dig & Forge rehearsal to guests.
+- [x] 287 Bring an owner home to the Den and make the Daily report easy to find.
+- [x] 288 Find the bestiary, the searchable guide and a place to practice a matchup.
+- [x] 289 Keep visitor, challenge, replay and camera links out of saved map state.
+- [x] 290 Guarantee a Chief can explore without exposing anything private or issuing any live action.
 
 ### Travel light
 
-- [ ] 291 Load world art only when needed. Check the title, the Nook and a visitor link.
-- [ ] 292 Stop drawing idle scenery, stop work in hidden tabs and dispose listeners on departure.
-- [ ] 293 Verify selected island, buttons and any ongoing discovery survive a rotation.
-- [ ] 294 Test long names, blocked or corrupt storage, no progress, partial progress and completed keepsakes.
-- [ ] 295 Switch between two synthetic Chiefs and a guest. Check that the map reflects the right profile.
-- [ ] 296 Finish all map paths by keyboard with reduced motion, then with 320px portrait and short landscape touch.
-- [ ] 297 Launch the world cold offline, visit a solo destination and return with the connection still down.
-- [ ] 298 Measure opening, response, idle work and steps to a chosen activity on desktop and a throttled phone.
-- [ ] 299 Run the full project checks, public read-only and outage browser sweeps and a production build.
-- [ ] 300 Play a fresh guest journey again, compare with the baseline, fix the weakest transfer and archive evidence.
+- [x] 291 Load world art only when needed. Check the title, the Nook and a visitor link.
+- [x] 292 Stop drawing idle scenery, stop work in hidden tabs and dispose listeners on departure.
+- [x] 293 Verify selected island, buttons and any ongoing discovery survive a rotation.
+- [x] 294 Test long names, blocked or corrupt storage, no progress, partial progress and completed keepsakes.
+- [x] 295 Switch between two synthetic Chiefs and a guest. Check that the map reflects the right profile.
+- [x] 296 Finish all map paths by keyboard with reduced motion, then with 320px portrait and short landscape touch.
+- [x] 297 Launch the world cold offline, visit a solo destination and return with the connection still down.
+- [x] 298 Measure opening, response, idle work and steps to a chosen activity on desktop and a throttled phone.
+- [x] 299 Run the full project checks, public read-only and outage browser sweeps and a production build.
+- [x] 300 Play a fresh guest journey again, compare with the baseline, fix the weakest transfer and archive evidence.
 
 ## Round six log
 
 - 8:31 PM Toronto. Tested new and returning guests at 320×568 touch and 1280×780 keyboard. The first Nook opened in two taps, and Continue kept the heart. Only part of Lantern Night appeared on the phone. Moonberry Cup needed three taps and a well-aimed swipe from the title. Returning from the Cup reset that list. Arcade took four short swipes or two taps via More, which omitted both campaigns. Practice Dig & Forge needed ten Tabs through How to Play on desktop. Den and Lantern Night both labeled raid training “Practice”.
 - Keep the fast paths. Put an Explore entrance where guests can see it in the Nook and on the title. Follow Lantern Night’s working arrow navigation and return behavior. Returning from Shard Rush left the same tower and pal selected. Evidence and the route notes are in round-six.
+- 8:44 PM. First illustrated flight reached all seven islands in portrait and landscape. The first desktop capture showed softened outlines. Snapped the paintings to even sizes on whole pixels and moved the ferry away from the pal and Cup label. Tickle the snoring cloud to meet a whale. It spouts a heart and stars. Comet Fox has three reactions. Reduced motion keeps the picture and skips the flight and bounce.
+- 8:47 PM. Replayed a fresh guest’s trip through Practice → Raid practice → first attack → Den → Dig & Forge → Hunt → More → Explore. Found an unrelated dead end in an outage. The smallest Hunt chart clipped Practice a raid under the list. Compacted the empty chart and put both ways out beside each other. Tested a real touch on Retry against an intercepted read and then into raid practice. Verified saved roster and delayed shard arrivals too.
+- 8:49 PM. The longer label on Practice shifted the islands under the next tap, and 480×320 lost the ticket behind the nav. Changed the wording, preserved a stable map height and made a narrow landscape layout. Repeated all seven selections at 32 sizes from 320×480 and 512×291 to 1920×1080 with no cut-off actions, hidden targets or change in height.
+- 8:50 PM. Cold production openings from the title to the second frame took 49 ms at 320×568, 179 ms at 568×320, 257 ms at 390×844 with double pixel density and 4× CPU slowdown, and 46 ms at 1280×780. The first and last profiles used reduced motion. Selection took 23–30 ms on the throttled phone and 15–31 ms on desktop. No canvas fills or ongoing animations on the settled map over 950 ms per size. The ferry JavaScript is 16.75 kB compressed and styles 3.21 kB. No ferry module loaded just to visit the title, Nook or someone’s room.
+- 8:51 PM. Checked all 30 destinations and browser Back by keyboard at 1280×780 and with touch at 320×568 and 568×320. The throttled phone repeated four trips and the rotation test. Both Explore buttons left the first dig in progress. Checked that Shard Rush remained paused until Resume. A fresh guest can open the Cup in three taps with no scrolling. Dig & Forge is visible under Practice on desktop, or through Dig & more on phone. Catch waits for a throw. Returning to the Nook brings back the previous scroll position. Repeated the title, guest, synthetic arrival, raid summary and five-invitation journeys across four sizes.
+- 8:52 PM. Checkpoint 4b8de3c. Typecheck, all 34 test suites, production build and all 92 public-read and outage checks passed. The smoke sweep used a nested path and started before final compact spacing and Hunt recovery adjustments. Rechecked both on the final build. Validated a guest and two synthetic Chiefs including profile changes, a paused match, every invitation subset, completed prizes, malformed and blocked storage. No wallet or game orders. The offline trial cached 101 files, opened the ferry cold, went to the Cup and back, updated across two editions and removed the cache. Verified all 108 build files against the extracted local archive. Devices are emulated in Chrome. Physical phones and Safari remain open checks.
+
+## Round seven · True Colors
+
+The world has places to go. Let people recognize themselves when they get there. Give a Chief signature markings, a pair of eyes that can be different colors, and an artist’s character sheet worth saving. Keep existing looks, printed art and old visits usable. Keep the curated set of art choices and the boundary between a look and a live identity.
+
+### Start in the mirror
+
+- [ ] 301 Make a favorite character at 320×568 and with a desktop keyboard. Save it, switch species and return. Record the hard parts, frame costs and any lost choices.
+- [ ] 302 Save representative old-look, postcard, photo invite and challenge fixtures before changing any format.
+- [ ] 303 Put expressive choices where a new guest looking for color will discover them.
+- [ ] 304 Show both a useful portrait size and the next choice without a blind scroll.
+- [ ] 305 Make a preview of a tiny marking or pupil readable before committing.
+- [ ] 306 Tell the player which side they’re changing, using the same orientation as the mirror.
+- [ ] 307 Give a player a way to try two looks against one another without filling a saved slot.
+- [ ] 308 Preserve Undo and Redo across changes to more than one color.
+- [ ] 309 Make returning to a species’ original colors reversible.
+- [ ] 310 Keep the saved-here or temporary notice honest after a failed write.
+
+### Looks with personality
+
+- [ ] 311 Give the two eyes independent color choices.
+- [ ] 312 Make matching the eyes again a single deliberate action.
+- [ ] 313 Let a player choose a marking color independently of their base coat.
+- [ ] 314 Offer at least one more separately colored feature with a clear silhouette.
+- [ ] 315 Add several illustrated markings with different shapes, including an asymmetric one.
+- [ ] 316 Check that custom patterns follow the face without painting over the eyes or mouth.
+- [ ] 317 Keep a pale-on-pale or dark-on-dark combination legible or show why the change is subtle.
+- [ ] 318 Test the new choices with wings, hats, horns, tall ears, no ears and no tail.
+- [ ] 319 Make color names available without relying on hue or hover.
+- [ ] 320 Let a player keep their favorite details during a random roll.
+
+### A character sheet to keep
+
+- [ ] 321 Design a printable, illustrated character sheet for the current Chief.
+- [ ] 322 Feature a large hero pose with a clear view of the face.
+- [ ] 323 Include several expressions or gestures that are actually drawn in different poses.
+- [ ] 324 Give the sheet a legible coat, markings, eyes and outfit palette sampled from the renderer.
+- [ ] 325 Show the chosen nickname and species with room for the longest combinations.
+- [ ] 326 Give a Chief a choice of print treatments or backdrops.
+- [ ] 327 Make the sheet preview large enough to appreciate and easy to return from.
+- [ ] 328 Offer an actual high-resolution PNG without a sign-up or third-party service.
+- [ ] 329 Check the file dimensions, sampled colors and content using the downloaded file.
+- [ ] 330 Make it clear how to keep the picture if a save is blocked.
+
+### Bring the look along
+
+- [ ] 331 Safely read previously saved Chiefs, locks and full wardrobes.
+- [ ] 332 Retain the old appearance when every new setting is at its default.
+- [ ] 333 Check that saving, wearing and borrowing preserve the intended parts only.
+- [ ] 334 Preserve the look through a reload, two profiles and a guest-to-first-Paw rehearsal.
+- [ ] 335 Check today’s and older postcard, pin and Double Take links, including one with an attached game.
+- [ ] 336 Reject malformed, oversized and unknown appearance inputs. No supplied text, paint instructions or remote assets.
+- [ ] 337 Show a customized Chief in the room, stickers and at least one story or celebration.
+- [ ] 338 Pose a custom Chief with a second player with different markings. Check both in the photo export.
+- [ ] 339 Keep a visitor read-only and a recipient’s own wardrobe intact.
+- [ ] 340 Keep appearance information and print options out of live orders and account recovery.
+
+### Ship it beautifully
+
+- [ ] 341 Check the minimum, most ornate and most contrasting looks across every family.
+- [ ] 342 Exercise the editor and print preview at 320 portrait and 568 landscape with touch.
+- [ ] 343 Try tablet sizes and rotate a phone during editing and in the print preview.
+- [ ] 344 Complete creation, saving, comparison and printing by keyboard with reduced motion.
+- [ ] 345 Measure opening, changing colors and exporting on desktop and a throttled phone.
+- [ ] 346 Reduce redundant painting or unnecessary downloads and verify hidden or closed editors stay quiet.
+- [ ] 347 Open a new look offline and make a print while disconnected.
+- [ ] 348 Run the full project checks, production build and the desktop and phone public-read and outage sweeps.
+- [ ] 349 Replay the opening challenge, compare it to the baseline and fix the weakest moment.
+- [ ] 350 Archive the verified build and representative artwork, update the record and plan the next fifty.
+
+## Round seven log
