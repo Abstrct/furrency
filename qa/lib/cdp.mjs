@@ -2,7 +2,7 @@
  * Launches headless Chrome with software WebGL, attaches to pages, evaluates, screenshots, drives
  * input, and collects every console message and uncaught exception the page produces. */
 import { spawn } from 'node:child_process';
-import { mkdirSync, rmSync, existsSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, existsSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -21,9 +21,10 @@ export function findChrome() {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-export async function launchChrome({ port = 9222 + Math.floor(Math.random() * 500), headed = false, width = 1280, height = 800, extraArgs = [], gpu = false } = {}) {
-  const profile = join(tmpdir(), `furrency-qa-${process.pid}-${port}`);
-  rmSync(profile, { recursive: true, force: true }); mkdirSync(profile, { recursive: true });
+export async function launchChrome({ port = 0, headed = false, width = 1280, height = 800, extraArgs = [], gpu = false } = {}) {
+  // Parallel test runs must never connect to or close a different worker's
+  // Chrome. Let Chrome claim a free port and identify its own socket.
+  const profile = mkdtempSync(join(tmpdir(), 'furrency-qa-'));
   const args = [
     headed ? '' : '--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check',
     // software GL by default (the same pixels on every machine); gpu: true uses the real one, for timing
@@ -42,7 +43,16 @@ export async function launchChrome({ port = 9222 + Math.floor(Math.random() * 50
   proc.stderr.on('data', (d) => { stderr += d; if (stderr.length > 20000) stderr = stderr.slice(-10000); });
   let version = null;
   for (let i = 0; i < 100; i++) {
-    try { version = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json(); break; } catch { await sleep(100); }
+    try {
+      const [active,path] = port ? [String(port)] :
+        readFileSync(join(profile,'DevToolsActivePort'),'utf8').trim().split(/\r?\n/);
+      if (!/^\d+$/.test(active) || (!port && !path)) throw Error('Starting Chrome');
+      const info = await (await fetch(`http://127.0.0.1:${active}/json/version`)).json();
+      if (path ? new URL(info.webSocketDebuggerUrl).pathname !== path : !stderr.includes(info.webSocketDebuggerUrl))
+        throw Error('Waiting for this profile');
+      version = info;
+      break;
+    } catch { await sleep(100); }
   }
   if (!version) { proc.kill(); throw new Error('Chrome did not answer on its debugging port. ' + stderr.slice(-500)); }
   const browser = await Browser.connect(version.webSocketDebuggerUrl);
