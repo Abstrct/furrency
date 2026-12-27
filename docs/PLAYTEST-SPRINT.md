@@ -95,67 +95,147 @@ The first pass gave a new player a lot of places to visit. Now tell one connecte
 
 ### A place everyone remembers
 
-- [ ] 51 Build a playable Lantern Night route accessible from the Nook and the Arcade.
-- [ ] 52 Illustrate a floating village with a bakery, flower cart, post office, mine and parade square.
-- [ ] 53 Make the Chief and current pal recognizable on the village map.
-- [ ] 54 Let the player move between lanterns by tap, arrow keys or a labeled itinerary.
-- [ ] 55 Give Ferret a strong opening gag that explains the missing invitations in a few seconds.
-- [ ] 56 Present the first playable choice immediately and let impatient players skip dialogue.
-- [ ] 57 Let the player pick the next stop without a forced order or a daily lock.
-- [ ] 58 Light a lantern in the actual scene after each completed errand.
-- [ ] 59 Change the village sky and windows as dusk turns to night.
-- [ ] 60 Keep the art legible at 320 pixels wide, in short landscape and with motion reduced.
+- [x] 51 Build a playable Lantern Night route accessible from the Nook and the Arcade.
+- [x] 52 Illustrate a floating village with a bakery, flower cart, post office, mine and parade square.
+- [x] 53 Make the Chief and current pal recognizable on the village map.
+- [x] 54 Let the player move between lanterns by tap, arrow keys or a labeled itinerary.
+- [x] 55 Give Ferret a strong opening gag that explains the missing invitations in a few seconds.
+- [x] 56 Present the first playable choice immediately and let impatient players skip dialogue.
+- [x] 57 Let the player pick the next stop without a forced order or a daily lock.
+- [x] 58 Light a lantern in the actual scene after each completed errand.
+- [x] 59 Change the village sky and windows as dusk turns to night.
+- [x] 60 Keep the art legible at 320 pixels wide, in short landscape and with motion reduced.
 
 ### Five invitations
 
-- [ ] 61 Catch the missing letter at the first stop on Ferret’s mail route.
-- [ ] 62 Deliver food for the parade by stacking a small snack in Lunch.
-- [ ] 63 Help Mole uncover a lost paper lantern without needing a perfect cave score.
-- [ ] 64 Take Boar’s invitation to the shop by finishing one bouquet.
-- [ ] 65 Recover the sparkling seal by catching a handful of gems with Comet Fox.
-- [ ] 66 Show the errand and its progress unobtrusively inside each participating game.
-- [ ] 67 Offer an obvious path back to the village after each success.
-- [ ] 68 Let a player stay in the current game to finish a great run.
-- [ ] 69 Give each invited friend a new line and a memorable entrance.
-- [ ] 70 Let a player who finds a timed game difficult finish the errand through a quiet alternative.
+- [x] 61 Catch the missing letter at the first stop on Ferret’s mail route.
+- [x] 62 Deliver food for the parade by stacking a small snack in Lunch.
+- [x] 63 Help Mole uncover a lost paper lantern without needing a perfect cave score.
+- [x] 64 Take Boar’s invitation to the shop by finishing one bouquet.
+- [x] 65 Recover the sparkling seal by catching a handful of gems with Comet Fox.
+- [x] 66 Show the errand and its progress unobtrusively inside each participating game.
+- [x] 67 Offer an obvious path back to the village after each success.
+- [x] 68 Let a player stay in the current game to finish a great run.
+- [x] 69 Give each invited friend a new line and a memorable entrance.
+- [x] 70 Let a player who finds a timed game difficult finish the errand through a quiet alternative.
 
 ### Make the parade yours
 
-- [ ] 71 Pick a lantern shape with a silhouette that works at thumbnail size.
-- [ ] 72 Choose a color and a hand-drawn emblem.
-- [ ] 73 Preview the design glowing over the village.
-- [ ] 74 Give the favorite pal a role in the closing scene.
-- [ ] 75 Bring five guests to the square in a staged procession.
-- [ ] 76 Reveal what Ferret really did with the missing invitations.
-- [ ] 77 Offer a still celebration with the complete story for reduced motion.
-- [ ] 78 Save a commemorative picture of the Chief, pal and lantern.
-- [ ] 79 Let the player revisit their finished festival or replay the scenes.
-- [ ] 80 Make the finished lantern appear naturally in the player's own room without consuming a decor slot.
+- [x] 71 Pick a lantern shape with a silhouette that works at thumbnail size.
+- [x] 72 Choose a color and a hand-drawn emblem.
+- [x] 73 Preview the design glowing over the village.
+- [x] 74 Give the favorite pal a role in the closing scene.
+- [x] 75 Bring five guests to the square in a staged procession.
+- [x] 76 Reveal what Ferret really did with the missing invitations.
+- [x] 77 Offer a still celebration with the complete story for reduced motion.
+- [x] 78 Save a commemorative picture of the Chief, pal and lantern.
+- [x] 79 Let the player revisit their finished festival or replay the scenes.
+- [x] 80 Make the finished lantern appear naturally in the player's own room without consuming a decor slot.
 
 ### From village to live pack
 
-- [ ] 81 Add a voluntary practice detour hosted by the parade marshals.
-- [ ] 82 Remember earned stars between visits to the three rehearsals.
-- [ ] 83 Make the next missing star’s condition easy to find.
-- [ ] 84 Give a losing rehearsal a concrete recovery move that is legal for that encounter.
-- [ ] 85 Tell a new scout which of their Kin can actually reach the rival king.
-- [ ] 86 Surface the effect of sending the king away from home in the scout report.
-- [ ] 87 Keep the route back to a selected rival after comparing Kin.
-- [ ] 88 Explain a waiting live action in the language of the current place.
-- [ ] 89 Keep stale or offline scouting observations visually distinct from current ones.
-- [ ] 90 Return a new player to the village from a live place without any implied live action.
+- [x] 81 Add a voluntary practice detour hosted by the parade marshals.
+- [x] 82 Remember earned stars between visits to the three rehearsals.
+- [x] 83 Make the next missing star’s condition easy to find.
+- [x] 84 Give a losing rehearsal a concrete recovery move that is legal for that encounter.
+- [x] 85 Tell a new scout which of their Kin can actually reach the rival king.
+- [x] 86 Surface the effect of sending the king away from home in the scout report.
+- [x] 87 Keep the route back to a selected rival after comparing Kin.
+- [x] 88 Explain a waiting live action in the language of the current place.
+- [x] 89 Keep stale or offline scouting observations visually distinct from current ones.
+- [x] 90 Return a new player to the village from a live place without any implied live action.
 
 ### Protect the whole adventure
 
-- [ ] 91 Scope the story to the active guest or Paw and carry it through the first confirmed handoff.
-- [ ] 92 Merge simultaneous progress and recover safely from interrupted saves.
-- [ ] 93 Keep solo play independent from orders, account identifiers and server rewards.
-- [ ] 94 Verify that a visitor’s postcard cannot award or reset the host’s story.
-- [ ] 95 Cold-start the village and each errand offline after opt-in installation.
-- [ ] 96 Test a complete festival on a fresh desktop and touch profile, including a reload.
-- [ ] 97 Replay a partial festival after a viewport change and an interrupted mini-game.
-- [ ] 98 Check screen-reader labels, focus return, keyboard-only play and reduced motion.
-- [ ] 99 Measure frame rate, first interaction, asset bytes and any new browser warnings.
-- [ ] 100 Review final captures, run the combined suite, package a separate build and refill the list.
+- [x] 91 Scope the story to the active guest or Paw and carry it through the first confirmed handoff.
+- [x] 92 Merge simultaneous progress and recover safely from interrupted saves.
+- [x] 93 Keep solo play independent from orders, account identifiers and server rewards.
+- [x] 94 Verify that a visitor’s postcard cannot award or reset the host’s story.
+- [x] 95 Cold-start the village and each errand offline after opt-in installation.
+- [x] 96 Test a complete festival on a fresh desktop and touch profile, including a reload.
+- [x] 97 Replay a partial festival after a viewport change and an interrupted mini-game.
+- [x] 98 Check screen-reader labels, focus return, keyboard-only play and reduced motion.
+- [x] 99 Measure frame rate, first interaction, asset bytes and any new browser warnings.
+- [x] 100 Review final captures, run the combined suite, package a separate build and refill the list.
 
 ## Round two log
+
+- 7:00 PM Toronto. The first village playthrough exposed a wrapping counter, a clipped design preview, a lost focus target after closing a clue and two copies of the parade leader. The map now fits the narrow phone. A pal who leads the parade brings Owl as a guest. The souvenir puts the five guests on a curved balcony and leaves space for the title.
+- 7:04 PM. The first installation test was still on the Post tab after checking the visit preview. Returning to Hang out before selecting Lantern Night fixed the test. Cold offline launch then passed on a nested site with all five village games, a hand delivery, a first invitation still lit after leaving, and all five independent Arcade games.
+- 7:07 PM. Fresh production guests at 320×568, 568×320, 390×844 and 1340×830 completed all five errands. The test controls randomness for repeatable routes and uses the running game clocks and collision checks. Keyboard activation and emulated touch both worked. Tested playing beyond each goal, switching from a solo game, rotating on pause, a partial reload and leaving early. The shorter landscape menus keep the main button reachable.
+- Practice guests at four sizes passed two and three star victories, loss, recovery, return and reload. Synthetic reports at five sizes covered who could reach the king, the risk at home, preserving a rival, old data, waiting for Pulse, travel and a way back. Checked profile changes, quota failures and eight reachable recovery decisions. The tests issued no live orders. The new storage and scouting checkpoints are b7192d9 and 1475a7a.
+- 7:08 PM. All 76 browser checks passed across 19 places, desktop and phone, public testnet reads and simulated outage. A separate two-build test on a nested host verified offline opt-in, a broken upgrade, retry, 78 cached static files, coexistence of two editions and removal. No account credentials were used.
+- 7:10 PM. An instrumented first click spent 196 ms opening the system audio device. With sound off the handler took 2 ms. Checkpoint 353903a lets the first menu choice paint before opening audio. Cold device startup still takes about 200 ms on this Mac. The title menu rendered in two animation frames before it began. Repeated trials opened the choice panel with effects on and off.
+- Final local Chrome probe using qa/lantern-session.mjs. Desktop 1440×900 at DPR 1 reached the first map draw in 157 ms. Five island selections took 25–30 ms from click to the second animation frame. At 390×844, DPR 2 and 4× CPU slowdown the first draw was 453 ms and selections took 27–78 ms. The scene delivered 24 fps during the 4.7-second parade on both, with the browser clock around 60 fps. Measured 303,655 encoded resource bytes on the loopback host. The map script plus styles cost about 11.5 kB gzipped. The offline feed reported an expected reconnect warning. No new application errors. Phone testing used desktop emulation. Physical phones remain untested.
+- 7:12 PM. Checkpoint 354ae39 includes the village, errands, final art, instructions and playtests. Both TypeScript projects, 26 test commands and a production build passed. A final offline upgrade run also passed against the archived version. Two final sessions with pets and synthetic postcards verified that an interrupted dig and an arrival URL cannot claim an invitation, the lamp opens the village, visitors cannot transfer progress and no furniture changes. The quiet route passed at 320×568, 568×320, 390×844 and 1440×900. Reviewed the narrow portrait again after shortening the reveal so both replay controls fit. Verified the actual 1800×1200 photo download, keyboard focus, hints, reduced motion and a hard reload. Compared all 85 extracted files in Furrency-Lantern-Night.zip with dist. Preserved the release and first-round archives.
+
+## Round three · A picture together
+
+The village celebrates a player with their pals. Give two real people something delightful to do together across an ordinary link. Make the first minute clearer for someone who just arrived, including someone who only wants to play live. Keep every shared picture optional, curated and easy to understand. A visitor brings a snapshot. Nothing ever signs, sends a message or changes another player's account.
+
+### Getting back to the good part
+
+- [ ] 101 Test the title after a guest has only designed a Chief, collected a ribbon or played an errand. Find which progress the game overlooks.
+- [ ] 102 Recognize returning solo guests without making them decide about a Paw again.
+- [ ] 103 Offer a direct way to resume a half-lit village and show which friends remain.
+- [ ] 104 Give a new visitor a clear route into their own room after playing with a friend.
+- [ ] 105 Make the first playable choice and the purpose of a Paw clear at a glance.
+- [ ] 106 Let a returning guest deliberately switch to the live path without losing their place.
+- [ ] 107 Check title controls on narrow screens with sound, help and fullscreen available.
+- [ ] 108 Ensure any welcome back text belongs to the current profile after switching.
+- [ ] 109 Add an offline-friendly explanation of what can be played while the link is down.
+- [ ] 110 Make a failed or expired deep link lead to a useful place with one tap.
+
+### Two Chiefs, one photo
+
+- [ ] 111 Open a shared portrait from a valid visit with the host and the local Chief immediately recognizable.
+- [ ] 112 Compose a wide illustration with room for tall hats, horns, tails and wings.
+- [ ] 113 Give both Chiefs a way to high-paw or strike a pose together.
+- [ ] 114 Add an expressive reaction from the host to each shared pose.
+- [ ] 115 Include both favorite pals and make identical companions easy to tell apart.
+- [ ] 116 Let the photographer choose a backdrop from at least three distinct places in the game.
+- [ ] 117 Offer a short curated caption, including an option to omit all lettering.
+- [ ] 118 Swap sides to let the other Chief take the lead.
+- [ ] 119 Make a single playful surprise button choose a coherent new scene without changing either saved look.
+- [ ] 120 Save the photo at print-friendly resolution even on a small phone.
+
+### A reply worth opening
+
+- [ ] 121 Make a friend’s original visit easy to return to after posing together.
+- [ ] 122 Create a pose invitation as a link that works with a fresh guest profile.
+- [ ] 123 Preview exactly what another player will receive before copying a link.
+- [ ] 124 Show which parts of the snapshot are shared and which stay on this device.
+- [ ] 125 Give each response a tiny piece of character dialogue.
+- [ ] 126 Let a reply carry the sender's curated pose choices without carrying a history of previous visitors.
+- [ ] 127 Make a pinned visit’s portrait session one tap away on the shelf.
+- [ ] 128 Show an empty shelf with a useful first action and a sample that cannot be mistaken for a real player.
+- [ ] 129 Keep older postcard and cave challenge links playable.
+- [ ] 130 Provide a useful manual copy path when clipboard access is unavailable.
+
+### The first live outing
+
+- [ ] 131 Play the route from a new guest through practice, clan selection and the first Den with a disposable profile or synthetic responses.
+- [ ] 132 Identify moments when a player cannot tell whether their Paw or the world is still waiting.
+- [ ] 133 Make an interrupted clan join understandable on returning to the game.
+- [ ] 134 Explain the first useful Den action in the current Kin’s voice.
+- [ ] 135 Tell players when the next action depends on a beat, a queue or their own decision.
+- [ ] 136 Put an appropriate solo activity within reach during a long wait.
+- [ ] 137 Return to the same Den after the detour and read the current state again.
+- [ ] 138 Show a first-time raider how to inspect the cost of a choice before committing.
+- [ ] 139 Give a confirmed empty raid a different ending from an unfinished or failed raid.
+- [ ] 140 Make the next safe choice clear after a confirmed win or a retreat.
+
+### Evidence for the next player
+
+- [ ] 141 Round-trip the visit and reply through two separate disposable browser profiles.
+- [ ] 142 Reject invalid, overlong or noncanonical photo options without applying partial state.
+- [ ] 143 Check exported pixels and dimensions with both matching and contrasting Chiefs.
+- [ ] 144 Test the photo booth in small portrait and landscape, including a rotation while editing.
+- [ ] 145 Complete the visit by keyboard with visible focus and reduced motion.
+- [ ] 146 Test the guest transition when saved storage is unavailable or fills up.
+- [ ] 147 Cold-start the shared visit offline and confirm it needs no remote assets.
+- [ ] 148 Measure opening the booth, repeated changes and the cost of saving a picture.
+- [ ] 149 Replay the public read-only and outage browser checks and all local tests.
+- [ ] 150 Review the strongest and weakest captures, fix the biggest remaining problem, package and refill.
+
+## Round three log
