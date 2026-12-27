@@ -663,67 +663,147 @@ Make the first real raid easier to read from the moment Sun Lion points to Hunt 
 
 ### Find a promising trail
 
-- [ ] 401 Walk a new Chief through the Den guide, Hunt, Plan Raid and the journey back on a phone and a desktop. Record the confusing moments before changing anything.
-- [ ] 402 Follow the guide’s Scout Now to the shard search it describes without changing ordinary Hunt bookmarks.
-- [ ] 403 Recognize a trip already in progress and make a clear route back to it from home.
-- [ ] 404 Help a first-time scout distinguish an unknown report from a guarded, open or crowded Den.
-- [ ] 405 Let repeated Scout presses discover different suitable opponents before repeating the same two.
-- [ ] 406 Explain how to widen the search if a filter runs out. Keep the player in charge of relaxing it.
-- [ ] 407 Preserve the current opponent and filter through preview, back navigation and a roster refresh.
-- [ ] 408 Exclude the player and ineligible opponents. Never silently change an armed target.
-- [ ] 409 Make the age and source of a report understandable before the player commits.
-- [ ] 410 Check that a little direction does not turn into a burst of extra reads or an automatic order.
+- [x] 401 Walk a new Chief through the Den guide, Hunt, Plan Raid and the journey back on a phone and a desktop. Record the confusing moments before changing anything.
+- [x] 402 Follow the guide’s Scout Now to the shard search it describes without changing ordinary Hunt bookmarks.
+- [x] 403 Recognize a trip already in progress and make a clear route back to it from home.
+- [x] 404 Help a first-time scout distinguish an unknown report from a guarded, open or crowded Den.
+- [x] 405 Let repeated Scout presses discover different suitable opponents before repeating the same two.
+- [x] 406 Explain how to widen the search if a filter runs out. Keep the player in charge of relaxing it.
+- [x] 407 Preserve the current opponent and filter through preview, back navigation and a roster refresh.
+- [x] 408 Exclude the player and ineligible opponents. Never silently change an armed target.
+- [x] 409 Make the age and source of a report understandable before the player commits.
+- [x] 410 Check that a little direction does not turn into a burst of extra reads or an automatic order.
 
 ### Read the sky
 
-- [ ] 411 Give an open Den a clear lead that explains how to take a shard without a fight.
-- [ ] 412 Keep optional rival totems and combat forecasts from obscuring that route.
-- [ ] 413 Give a defended Den a clear lead about its king, any interception and the immediate risk.
-- [ ] 414 Tell a Chief exactly what to do when their own king is missing, napping or unable to reach the guard.
-- [ ] 415 Identify what the player risks leaving exposed at home, including a zero-shard Den.
-- [ ] 416 Explain Pulse costs, an actual shortage and the uncertainty of the next opportunity to strike.
-- [ ] 417 Let someone check Howl and claim preferences before sending, without changing settings.
-- [ ] 418 Keep a route to practice and a way back to the right report without a real order.
-- [ ] 419 Show the difference between a preview and a live choice with words, positioning and art.
-- [ ] 420 Check a rival leaving, a new defender arriving and a stale snapshot while the player is reading.
+- [x] 411 Give an open Den a clear lead that explains how to take a shard without a fight.
+- [x] 412 Keep optional rival totems and combat forecasts from obscuring that route.
+- [x] 413 Give a defended Den a clear lead about its king, any interception and the immediate risk.
+- [x] 414 Tell a Chief exactly what to do when their own king is missing, napping or unable to reach the guard.
+- [x] 415 Identify what the player risks leaving exposed at home, including a zero-shard Den.
+- [x] 416 Explain Pulse costs, an actual shortage and the uncertainty of the next opportunity to strike.
+- [x] 417 Let someone check Howl and claim preferences before sending, without changing settings.
+- [x] 418 Keep a route to practice and a way back to the right report without a real order.
+- [x] 419 Show the difference between a preview and a live choice with words, positioning and art.
+- [x] 420 Check a rival leaving, a new defender arriving and a stale snapshot while the player is reading.
 
 ### The player calls the shots
 
-- [ ] 421 Review every Send, Pounce, Guard, Auto and Home control that can act on this trip.
-- [ ] 422 Make the cost and consequences of Guard clear before sending a defender.
-- [ ] 423 Explain what Auto can order, including risk to other Kin, and let the player stop it easily.
-- [ ] 424 Keep Auto off until the player opts in. Stop on a Chief or opponent switch and on departure.
-- [ ] 425 Cancel an armed attack or confirmation if its attacker, opponent or destination changes.
-- [ ] 426 Give the two Home controls in Den the same retreat safeguards as Prowl.
-- [ ] 427 Explain a retreat and let the player stay with the raid without spending anything.
-- [ ] 428 Block a conflicting move during a submitted claim and recheck conditions after each prompt.
-- [ ] 429 Guard against fast double taps, delayed callbacks and changing profiles during an order.
-- [ ] 430 Keep existing forecast, signing, queue and settlement rules intact. Confirm that browsing remains read-only.
+- [x] 421 Review every Send, Pounce, Guard, Auto and Home control that can act on this trip.
+- [x] 422 Make the cost and consequences of Guard clear before sending a defender.
+- [x] 423 Explain what Auto can order, including risk to other Kin, and let the player stop it easily.
+- [x] 424 Keep Auto off until the player opts in. Stop on a Chief or opponent switch and on departure.
+- [x] 425 Cancel an armed attack or confirmation if its attacker, opponent or destination changes.
+- [x] 426 Give the two Home controls in Den the same retreat safeguards as Prowl.
+- [x] 427 Explain a retreat and let the player stay with the raid without spending anything.
+- [x] 428 Block a conflicting move during a submitted claim and recheck conditions after each prompt.
+- [x] 429 Guard against fast double taps, delayed callbacks and changing profiles during an order.
+- [x] 430 Keep existing forecast, signing, queue and settlement rules intact. Confirm that browsing remains read-only.
 
 ### A wait that makes sense
 
-- [ ] 431 Distinguish waiting for the Paw, the current tab, a receipt, an update and a confirmed failure.
-- [ ] 432 Keep an order whose outcome is unknown visible until it is resolved.
-- [ ] 433 Prevent a second trip or hit from slipping through after a delayed or lost reply.
-- [ ] 434 Give a read-only way to check the report again. Explain when retrying a move is possible.
-- [ ] 435 Show what is holding up a snatch when the device has paused work or another tab is leading.
-- [ ] 436 Make an empty victory, a shard reward, a retreat and a loss four unambiguous endings.
-- [ ] 437 Keep the fight’s own history available through the return trip and leave earlier raids separate.
-- [ ] 438 Never credit an unrelated player’s receipt, a stale raid or a projection as a new win.
-- [ ] 439 Help a returning Chief follow an earned shard into Daily and see when it is exposed.
-- [ ] 440 Make the end of the adventure feel worth remembering even without loot.
+- [x] 431 Distinguish waiting for the Paw, the current tab, a receipt, an update and a confirmed failure.
+- [x] 432 Keep an order whose outcome is unknown visible until it is resolved.
+- [x] 433 Prevent a second trip or hit from slipping through after a delayed or lost reply.
+- [x] 434 Give a read-only way to check the report again. Explain when retrying a move is possible.
+- [x] 435 Show what is holding up a snatch when the device has paused work or another tab is leading.
+- [x] 436 Make an empty victory, a shard reward, a retreat and a loss four unambiguous endings.
+- [x] 437 Keep the fight’s own history available through the return trip and leave earlier raids separate.
+- [x] 438 Never credit an unrelated player’s receipt, a stale raid or a projection as a new win.
+- [x] 439 Help a returning Chief follow an earned shard into Daily and see when it is exposed.
+- [x] 440 Make the end of the adventure feel worth remembering even without loot.
 
 ### Back to the Den
 
-- [ ] 441 Test a guest and two independent Chiefs, including a change while an action is pending.
-- [ ] 442 Journey through a clear sky, a defended Den, a wait, a retreat and a successful return with intercepted orders.
-- [ ] 443 Exercise missed confirmations, late receipts, timeouts, duplicates, blocked work and locked controls.
-- [ ] 444 Play the route at 320×568 and in short landscape. Rotate a phone while reading the report.
-- [ ] 445 Finish a keyboard-only desktop pass, including the safer option on every confirmation.
-- [ ] 446 Check narrow labels, long rival names, focus, reduced motion and obscured controls on a tablet.
-- [ ] 447 Measure response under slowdown, idle behavior and cleanup when leaving the report.
-- [ ] 448 Repeat the affected Den, Hunt, tactics, practice, Daily, comic and offline checks.
-- [ ] 449 Run project checks, production build, nested public-read and outage sweeps. Resolve regressions.
-- [ ] 450 Repeat the first journey, archive the verified game and shots, update evidence and plan the next fifty.
+- [x] 441 Test a guest and two independent Chiefs, including a change while an action is pending.
+- [x] 442 Journey through a clear sky, a defended Den, a wait, a retreat and a successful return with intercepted orders.
+- [x] 443 Exercise missed confirmations, late receipts, timeouts, duplicates, blocked work and locked controls.
+- [x] 444 Play the route at 320×568 and in short landscape. Rotate a phone while reading the report.
+- [x] 445 Finish a keyboard-only desktop pass, including the safer option on every confirmation.
+- [x] 446 Check narrow labels, long rival names, focus, reduced motion and obscured controls on a tablet.
+- [x] 447 Measure response under slowdown, idle behavior and cleanup when leaving the report.
+- [x] 448 Repeat the affected Den, Hunt, tactics, practice, Daily, comic and offline checks.
+- [x] 449 Run project checks, production build, nested public-read and outage sweeps. Resolve regressions.
+- [x] 450 Repeat the first journey, archive the verified game and shots, update evidence and plan the next fifty.
 
 ## Round nine log
+
+- 9:34 PM Toronto. Walked the guide and a sample raid from Juniper’s Den by touch at 320×568 and on a 1340×830 desktop. Scout Now arrived on All despite the Shard advice. The first plan pointed Sun Lion at a Dig Mole in an open Den, even though no attack was needed. Guard could issue a live order during a preview. Both Home buttons could end the raid without a question. Saved comparison pictures before changing the route.
+- 9:42 PM. Scout Now opens Shard, respects the visible filter and cycles through eligible Dens. A report distinguishes a stale map, incomplete read, returning king, crowded sky and open target. Widening the search takes a choice. Replayed four rivals, a depleted list, a vanished Den, a refreshed roster, the village, practice and two Paws. The report and the Shard filter survived a trip through the preview and back. Each Scout watched one rival and a manual retry refreshed the chosen report. No queue activity.
+- 9:46 PM. Illustrated the crossing between two floating islands. An open sky shows the hoard and explains the snatch. A defended sky shows the pair, interception, forecast and Pulse gap. A Chief can check Howl or compare Tactics before risking their king. Send, Guard and Auto open a live review. Both Home buttons and Retreat use the same safety check. The safer option receives focus. Switching Chief, target, king or destination withdraws a conflicting choice. Auto stops when leaving. Its guard and Pounce choices still pass through the ordinary queue.
+- 9:50 PM. Kept unknown outcomes in view and blocked another move until the result and reports caught up. A recovered claim, attack or return now retains its successful receipt for the journal. Confirmed a late success never triggered a resend. The four illustrated endings distinguish a retreat, a loss, an empty chest and a shard win. Checked 24 endings across six sizes, including late and pruned claims, shuffled blows, unrelated events, duplicate notices, lost connection, changing profiles and a return to Daily. The log shows only this trip’s recorded attacks. If an outbound receipt or all the attacks have already been pruned, the log says it has no local record.
+- 9:54 PM. Found an offscreen burst starting from the hidden canvas, tiny instructions at a turn, a cut-off decision at 568×320, a floating refusal over a newer result and the Hunt icon selected in Daily. Moved the feedback to its own panel, fit the decision to landscape, kept the arena asleep until opened and fixed the navigation highlight. Removed the global one-tap retry for choices needing a fresh battle review. An isolated test initially left a queue timer running against fake rows. Stopped the timer’s work for the fixture as well as intercepting new orders. No external requests or signing were possible.
+- 9:57 PM. On the built game, Practice to the first selectable rival took 159, 173, 256, 159 and 170 ms at 320×568, 568×320, 390×844, 768×1024 and 1340×830. The 390 phone used 4× CPU slowdown. The second page and shard counts stayed deliberately unavailable until after selection. A slow local development server reached 2.76 seconds on the small phone. The production figures measure front-end time on this host with a synthetic first page. They exclude public map latency.
+- 9:59 PM. Ran the entire guide again on all five sizes. Tried a refused guard, switched accounts with a dialog open, changed the rival between Auto beats, locked the Paw, paused work, lost the reply, blocked duplicate taps, cancelled a waiting hit and confirmed a four-shard return. Keyboard only on desktop. Touch on both short orientations, the rotating phone and a tablet with a long name. Each run reached Daily with five intercepted orders, including a guard chosen by Auto. Den’s own four-size pass also completed exactly one deliberate intercepted retreat per profile. Other checks covered guest arrival, Hunt, raid practice, Dig and Forge, Comics, PNG download, and offline relaunch.
+- 10:01 PM. Two nested production sweeps passed all 96 public-read and outage checks each. The final cleanup releases a listener and its failure notice at settlement. Repeated the five journeys after that change and verified no listener growth. A changed report took 23, 30, 36, 18 and 18 ms through two frames in ascending test order. No additional preview or arena drawing or report reads occurred in a 420 ms idle sample. Typechecks, all 38 suites and the build passed. Cold offline tested 108 cached files, two builds, two tabs, a failed update, recovery and removal. Compared all 115 extracted files with the build and saved 39 pictures and logs in round-nine. Local checkpoint 6da0bce. All interactive runs used isolated Chromium profiles and controlled reports. No real orders were sent. Hardware phones, other engines and real receipt latency remain unverified.
+
+## Round ten · Star Curling
+
+Give two Chiefs something to accomplish together. A little comet has knocked the stars out of a winter sky. Slide it across the ice, bank it off the rails and light up a constellation. Aim and shoot yourself, pass the device after a shot or hand the next throw to a friend through a compact link. A partner gets to build on your actual play. The local rink has no stake in live resources.
+
+### The first throw
+
+- [ ] 451 Try a visit, Yarn Toss and an existing challenge on a narrow phone and desktop. Identify what currently feels shared and what a friend can actually change.
+- [ ] 452 Put the new rink where a fresh guest and a returning Chief can find it.
+- [ ] 453 Show the Chief and a furry skating partner in the scene with their own looks intact.
+- [ ] 454 Tell the joke and show a reachable first star before asking anyone to read instructions.
+- [ ] 455 Make the first action obvious without autoplay or a mandatory tutorial.
+- [ ] 456 Aim with a thumb or pointer and show a useful path before a throw.
+- [ ] 457 Offer large aim and power controls that work without a drag or a steady hand.
+- [ ] 458 Provide keyboard aiming, power, launch and a safe way to undo.
+- [ ] 459 Let the player try a shot at their own pace, including a reduced motion option.
+- [ ] 460 Keep the next action within easy reach in portrait, landscape and wide desktop layouts.
+
+### Make the ice fun
+
+- [ ] 461 Build a consistent rink in game units, independent of the phone shape or frame rate.
+- [ ] 462 Give the comet a believable push, glide, ricochet and stop.
+- [ ] 463 Prevent tunneling, corner escapes, jitter and perpetual motion even on a slow device.
+- [ ] 464 Make the aiming preview use the same physical rules as a shot.
+- [ ] 465 Let players discover a skillful bank or chain that a straight throw cannot match.
+- [ ] 466 Design at least six distinct hand-built constellations with varied approaches.
+- [ ] 467 Give each rink its own visual identity and a reason to try again.
+- [ ] 468 Reward a clear team goal. Make a narrow miss understandable and a perfect run memorable.
+- [ ] 469 Let a player undo their own mistake or restart a round without losing a previous best.
+- [ ] 470 Verify winnable routes with a deterministic replay and a second independent check on every rink.
+
+### A friend can change the story
+
+- [ ] 471 Give the two skaters different turns and show who has the next throw.
+- [ ] 472 Make pass-and-play clear, with an equally complete solo game.
+- [ ] 473 Let a friend continue a partly played rink from an invitation.
+- [ ] 474 Preview the exact contents of an invitation before copying anything.
+- [ ] 475 Share curated appearances and legal throws only. Keep account and room details out.
+- [ ] 476 Restore the starting layout and replay the turns to calculate the score.
+- [ ] 477 Prevent editing a partner’s earlier throws while continuing the invitation.
+- [ ] 478 Let a second device finish and send back a completed highlight.
+- [ ] 479 Give malformed, out-of-range, incomplete and future links a kind way out.
+- [ ] 480 Test a full round trip between isolated players. Do not publish or send anything.
+
+### Make it feel like home
+
+- [ ] 481 Draw original rink scenery with reflections, rails, stars and visible depth.
+- [ ] 482 Animate the two skaters’ reactions, a trailing comet and the constellation lighting up.
+- [ ] 483 Use symbols, readable text and position as well as color to describe the game.
+- [ ] 484 Make hit, near miss and bank feel different with the existing sound controls respected.
+- [ ] 485 Give every partner a little personality. Celebrate a joint achievement.
+- [ ] 486 Offer a replay or a shareable illustrated souvenir of a finished round.
+- [ ] 487 Remember personal progress across visits without crediting a spectator.
+- [ ] 488 Preserve a guest’s progress upon the first Paw and keep different players separate.
+- [ ] 489 Handle offline play, damaged saves and unavailable storage without losing the game in hand.
+- [ ] 490 Let someone resume the rink from Explore and return from a detour without exposing a private invite.
+
+### Play it for real
+
+- [ ] 491 Play a full solo round on a 320×568 phone with one thumb.
+- [ ] 492 Complete a pass-and-play round in short landscape with no sideways scrolling.
+- [ ] 493 Play by keyboard on desktop from entry to a clear and a replay.
+- [ ] 494 Rotate a high-density phone during aim and during a shot. Open a menu during flight.
+- [ ] 495 Check a tablet, a long name, unusual ears or wings and reduced motion.
+- [ ] 496 Measure first use, time to react, speed on a slower CPU, idle drawing and cleanup.
+- [ ] 497 Stress simultaneous presses, pause and resume, stuck inputs, bad saves and switching profile.
+- [ ] 498 Check visits, existing Arcade games, Explore, old challenge links and an offline upgrade.
+- [ ] 499 Run types, unit suites, production build and nested public-read and outage checks.
+- [ ] 500 Repeat, repair anything frustrating, archive the verified build, update the evidence and plan the next fifty.
+
+## Round ten log
