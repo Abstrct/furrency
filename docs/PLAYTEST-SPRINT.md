@@ -904,67 +904,75 @@ The last pass verifies the game a player would actually open. Treat these as che
 
 ### Take the game out of the box
 
-- [ ] 551 Confirm the sprint branch, base commit and clean tracked worktree.
-- [ ] 552 Recheck both TypeScript projects against the committed tree.
-- [ ] 553 Rerun the complete unit suite and verify the two new suites are included.
-- [ ] 554 Build in a separate directory and compare it against the playable release without disrupting the preview.
-- [ ] 555 Check the archive for unexpected files and compare every extracted file with the build.
-- [ ] 556 Verify the static host serves the entry point and matching modules under real HTTP.
-- [ ] 557 Recheck offline digests, icon paths and scope from the unpacked build.
-- [ ] 558 Confirm that assets revalidate appropriately and a missing script returns a real error.
-- [ ] 559 Record the final ZIP size, file count and checksum.
-- [ ] 560 Verify the local preview URL serves the current release.
+- [x] 551 Confirm the sprint branch, base commit and clean tracked worktree.
+- [x] 552 Recheck both TypeScript projects against the committed tree.
+- [x] 553 Rerun the complete unit suite and verify the two new suites are included.
+- [x] 554 Build in a separate directory and compare it against the playable release without disrupting the preview.
+- [x] 555 Check the archive for unexpected files and compare every extracted file with the build.
+- [x] 556 Verify the static host serves the entry point and matching modules under real HTTP.
+- [x] 557 Recheck offline digests, icon paths and scope from the unpacked build.
+- [x] 558 Confirm that assets revalidate appropriately and a missing script returns a real error.
+- [x] 559 Record the final ZIP size, file count and checksum.
+- [x] 560 Verify the local preview URL serves the current release.
 
 ### Exercise fresh and returning players
 
-- [ ] 561 Sweep all 26 routes on desktop under the root path with anonymous public reads.
-- [ ] 562 Do the same in a fresh phone profile.
-- [ ] 563 Repeat with the public node unavailable on desktop.
-- [ ] 564 Repeat the outage case on a phone. Watch for a false live indicator.
-- [ ] 565 Confirm the final project subpath sweep from the last round ran the same game code.
-- [ ] 566 Verify title choices, first guest, return and continuing a saved game.
-- [ ] 567 Follow every ferry destination from the shortest supported phone and return.
-- [ ] 568 Follow every ferry destination by keyboard at desktop size.
-- [ ] 569 Confirm a detour pauses a timed game, and see how the player can resume it.
-- [ ] 570 Check the owner and visitor versions of the Nook after the return ticket change.
+- [x] 561 Sweep all 26 routes on desktop under the root path with anonymous public reads.
+- [x] 562 Do the same in a fresh phone profile.
+- [x] 563 Repeat with the public node unavailable on desktop.
+- [x] 564 Repeat the outage case on a phone. Watch for a false live indicator.
+- [x] 565 Confirm the final project subpath sweep from the last round ran the same game code.
+- [x] 566 Verify title choices, first guest, return and continuing a saved game.
+- [x] 567 Follow every ferry destination from the shortest supported phone and return.
+- [x] 568 Follow every ferry destination by keyboard at desktop size.
+- [x] 569 Confirm a detour pauses a timed game, and see how the player can resume it.
+- [x] 570 Check the owner and visitor versions of the Nook after the return ticket change.
 
 ### Give each adventure a turn
 
-- [ ] 571 Deliver a real first gift and revisit its ribbon from the newest release.
-- [ ] 572 Finish the five errands and show a saved lantern in its parade.
-- [ ] 573 Make a picture with a second Chief and decode an exported keepsake.
-- [ ] 574 Win all six bakery duels on one profile and check the championship result.
-- [ ] 575 Reverse a decision in the nine-day Dig & Forge rehearsal.
-- [ ] 576 Verify a split-eye look and a saved portrait or character sheet.
-- [ ] 577 Take a tailored outfit through the theatre and inspect the cast album.
-- [ ] 578 Exchange a Star Curling invitation between two isolated Chiefs.
-- [ ] 579 Verify a rotating, throttled rink from the release files and record the aim and flight timings.
-- [ ] 580 Inspect a six-stamp Passport from normal play and verify that real progress survives a reload.
+- [x] 571 Deliver a real first gift and revisit its ribbon from the newest release.
+- [x] 572 Finish the five errands and show a saved lantern in its parade.
+- [x] 573 Make a picture with a second Chief and decode an exported keepsake.
+- [x] 574 Win all six bakery duels on one profile and check the championship result.
+- [x] 575 Reverse a decision in the nine-day Dig & Forge rehearsal.
+- [x] 576 Verify a split-eye look and a saved portrait or character sheet.
+- [x] 577 Take a tailored outfit through the theatre and inspect the cast album.
+- [x] 578 Exchange a Star Curling invitation between two isolated Chiefs.
+- [x] 579 Verify a rotating, throttled rink from the release files and record the aim and flight timings.
+- [x] 580 Inspect a six-stamp Passport from normal play and verify that real progress survives a reload.
 
 ### Trust the right report
 
-- [ ] 581 Verify a delayed clan reply cannot affect a replacement Paw.
-- [ ] 582 Confirm a normal synthetic retry uses one signature and preserves guest progress.
-- [ ] 583 Check the first arrival, wait and handoff with intercepted actions on phone and desktop.
-- [ ] 584 Verify the new Auto explanation and its safe default in the smallest Prowl review.
-- [ ] 585 Confirm a changed opponent stops Auto and old controls cannot cancel a newer move.
-- [ ] 586 Check the pause, unknown-receipt and retry paths against the recorded order counts.
-- [ ] 587 Check four possible endings and the scope of an individual Chief’s log.
-- [ ] 588 Verify the payout display follows the correct Chief, day and Kin.
-- [ ] 589 Confirm the public read sweep shows the game’s own vocabulary.
-- [ ] 590 Record which checks used live public data and which used synthetic fixtures.
+- [x] 581 Verify a delayed clan reply cannot affect a replacement Paw.
+- [x] 582 Confirm a normal synthetic retry uses one signature and preserves guest progress.
+- [x] 583 Check the first arrival, wait and handoff with intercepted actions on phone and desktop.
+- [x] 584 Verify the new Auto explanation and its safe default in the smallest Prowl review.
+- [x] 585 Confirm a changed opponent stops Auto and old controls cannot cancel a newer move.
+- [x] 586 Check the pause, unknown-receipt and retry paths against the recorded order counts.
+- [x] 587 Check four possible endings and the scope of an individual Chief’s log.
+- [x] 588 Verify the payout display follows the correct Chief, day and Kin.
+- [x] 589 Confirm the public read sweep shows the game’s own vocabulary.
+- [x] 590 Record which checks used live public data and which used synthetic fixtures.
 
 ### Leave a playable release
 
-- [ ] 591 Verify forward migration from the previous archive and that saved stamps appear while offline.
-- [ ] 592 Check recovery after a broken download, waiting updates with two tabs and removal.
-- [ ] 593 Review first-action timings in default and slowed settings. Record the distinction between playback request and audibility.
-- [ ] 594 Check the cold CPU Canvas and native graphics evidence and report any unresolved performance risk.
-- [ ] 595 Check the highlights gallery’s desktop and phone views, image references and sample captions.
-- [ ] 596 Put the final game, highlights, logs and repeatable QA commands within easy reach.
-- [ ] 597 Preserve the earlier archives alongside the final game.
-- [ ] 598 Verify no temporary profiles, local account data or editor settings entered the branch or game archive.
-- [ ] 599 Save the evidence on the local branch and run the full diff and status checks.
-- [ ] 600 Record remaining physical-device and network limitations for handoff.
+- [x] 591 Verify forward migration from the previous archive and that saved stamps appear while offline.
+- [x] 592 Check recovery after a broken download, waiting updates with two tabs and removal.
+- [x] 593 Review first-action timings in default and slowed settings. Record the distinction between playback request and audibility.
+- [x] 594 Check the cold CPU Canvas and native graphics evidence and report any unresolved performance risk.
+- [x] 595 Check the highlights gallery’s desktop and phone views, image references and sample captions.
+- [x] 596 Put the final game, highlights, logs and repeatable QA commands within easy reach.
+- [x] 597 Preserve the earlier archives alongside the final game.
+- [x] 598 Verify no temporary profiles, local account data or editor settings entered the branch or game archive.
+- [x] 599 Save the evidence on the local branch and run the full diff and status checks.
+- [x] 600 Record remaining physical-device and network limitations for handoff.
 
 ## Final verification log
+- 11:02–11:08 PM. Checked the local branch against 98b8037. Replayed the title as a new guest, returning Chief and visitor. Followed all 33 destinations and Back at 320×568, 568×320 and 1280×780. Checked four more trips on a rotating 390×844 phone. A map detour kept the Dig & Forge decision and paused Shard Rush. Played five hand deliveries and the lantern parade, exchanged Double Take photos, won six duels on the smallest phone, rewound the rehearsal and checked four 1920×2400 character sheets. Finished six shows and printed the album. Two Chiefs passed the comet back and forth. Nine bad invitations left the original saves intact.
+- 11:03–11:10 PM. The first arrival used a fictional clan. Five Prowl profiles each intercepted exactly five orders, including the delayed receipt and cancellation exercises. Rechecked the explanation of Auto on a short review. Used the recorded four endings at six sizes and two-Chief Daily checks to trace the log and payout to the correct Chief, day and Kin. The signup suite stopped a late reply to a different Paw and retried a matching Paw with one signature. Only anonymous public reads reached the live test world. No live signup, raid or payout was attempted in this sprint.
+- 11:08–11:12 PM. Firefox reported a resize loop at the rink. At cd84dc6 the rink waits for the next frame to redraw at the new size. Checked 60 viewport states, five playable sizes, pass and play, invites and highlights. Another cold start in WebKit stopped before the map appeared. At 6ed9b46 a rejected canvas pattern leaves the solid shadow in place. Forced that error at four sizes and repeated the map tour without an uncaught error. Other canvas exceptions still surface.
+- 11:12–11:15 PM. Verified the final game in Firefox at 1360×820 and 320×568. Earned all six stamps, inspected both print previews and reloaded. No console errors or layout warnings. In macOS WebKit at 390×844, 1340×830, 568×320 and 320×568, chose each stamp, offered daisies, decoded a 2400×1600 PNG and reloaded with the ribbon. The offscreen panel suspended normal animation. A separate run with simulated foreground visibility and manually stepped frames finished two throws, won three medals and restored both stamps at all four sizes. These WebKit checks cover behavior only.
+- 11:12–11:15 PM. Both TypeScript projects and all 42 suites passed on the committed game, including Passport and signup. The final Furrency.zip is 4,234,606 bytes. SHA-256 `b938857dee38adecfcc99cca5b639ea4df83073988ccc73d333fe95bc0dd33b9`. All 126 files matched the extracted game, running preview and independent build using the same offline edition. Verified 119 offline digests, icons, scope, MIME types, revalidation, missing scripts and compression. Served 5,168,471 bytes as 4,201,071 compressed bytes. Played from the extraction at five sizes. On a 390×844 double-density viewport at 4× CPU slowdown, the largest sampled aim-to-draw time was 6.1 ms and the 95th percentile frame interval was 17.6 ms.
+- 11:15 PM. Both CPU Canvas and native graphics passed offline upgrades from the 112-file edition to 119 game files. Native graphics used the final ZIP. The ribbon, lantern and rink stamps appeared while disconnected. Checked a broken download, repair, two open tabs, activation and removal. The graphics emulator still sometimes stalls. The nine muted effect calls took at most 1.6 ms of setup normally and 9.4 ms at 4× CPU slowdown in the earlier runs. Audio request timing cannot tell us when a player hears a cue. Physical phones, audible output and explicit music startup still need device testing.
+- 11:16 PM. Root and project-path sweeps each passed 104 cases after the Firefox fix. The final game at 6ed9b46 then passed all 104 project-path cases in four groups. Each group covered 26 routes. Desktop and phone showed public data when the node was available, dropped the live sign during an outage and kept the game’s own vocabulary. The tests blocked 19 third-party clan files. The phone checks used browser viewports and emulated input.
+- 11:17 PM. Checked the gallery and all 13 images against the packaged copy. Saved the final ZIP, earlier builds, gallery, checksums, commands, logs, Firefox and WebKit captures together. START-HERE.md links to the game and the evidence in final-checks. The local preview serves the exact build at http://127.0.0.1:5298/. No browser profiles, local account data or editor files entered the branch or ZIP. The only untracked directory remains .idea/. The 600 checked items include engineering work and tests across eleven rounds plus this closing set of 50 checks. Main stays at 98b8037.
