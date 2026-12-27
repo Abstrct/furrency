@@ -583,67 +583,147 @@ Make getting dressed into a game. At the village theatre every costume trunk has
 
 ### Opening night
 
-- [ ] 351 Take a new guest from the title to a customized portrait and look for a reason to play with that character. Test phone and desktop. Record what is fun and where the path ends.
-- [ ] 352 Give a player a visible, appealing way to play from My Chief.
-- [ ] 353 Get a new or returning guest into the theatre straight from Explore.
-- [ ] 354 Make the first request and the first playable choice visible together.
-- [ ] 355 Give the player’s own signature colors, species, nickname and features a starring role.
-- [ ] 356 Explain the difference between a costume and a saved outfit without interrupting the first choice.
-- [ ] 357 Make the first laugh or cast reaction happen before a tutorial could finish.
-- [ ] 358 Let a hesitant player see a sample or a useful hint while retaining control.
-- [ ] 359 Keep choices untimed and let a player change their mind for free.
-- [ ] 360 Give the theatre a clear exit and a reason to return.
+- [x] 351 Take a new guest from the title to a customized portrait and look for a reason to play with that character. Test phone and desktop. Record what is fun and where the path ends.
+- [x] 352 Give a player a visible, appealing way to play from My Chief.
+- [x] 353 Get a new or returning guest into the theatre straight from Explore.
+- [x] 354 Make the first request and the first playable choice visible together.
+- [x] 355 Give the player’s own signature colors, species, nickname and features a starring role.
+- [x] 356 Explain the difference between a costume and a saved outfit without interrupting the first choice.
+- [x] 357 Make the first laugh or cast reaction happen before a tutorial could finish.
+- [x] 358 Let a hesitant player see a sample or a useful hint while retaining control.
+- [x] 359 Keep choices untimed and let a player change their mind for free.
+- [x] 360 Give the theatre a clear exit and a reason to return.
 
 ### A puzzle in the dressing room
 
-- [ ] 361 Write at least six distinct shows with a shared comic story and a finale.
-- [ ] 362 Give three recognizable cast members per show different wishes and voices.
-- [ ] 363 Make the first show teach one rule by playing.
-- [ ] 364 Introduce a combination that helps two cast members at once.
-- [ ] 365 Make at least one role require an unexpected tradeoff between pieces.
-- [ ] 366 Give an advanced player a reason to try for a better result after the curtain call.
-- [ ] 367 Keep more than one excellent answer possible. Check the choices exhaustively.
-- [ ] 368 Show the player why each wish was fulfilled or missed.
-- [ ] 369 Make an unsuccessful performance an amusing moment with an immediate retry.
-- [ ] 370 Keep species, chosen colors of fur and eyes, anatomy and account status out of scoring.
+- [x] 361 Write at least six distinct shows with a shared comic story and a finale.
+- [x] 362 Give three recognizable cast members per show different wishes and voices.
+- [x] 363 Make the first show teach one rule by playing.
+- [x] 364 Introduce a combination that helps two cast members at once.
+- [x] 365 Make at least one role require an unexpected tradeoff between pieces.
+- [x] 366 Give an advanced player a reason to try for a better result after the curtain call.
+- [x] 367 Keep more than one excellent answer possible. Check the choices exhaustively.
+- [x] 368 Show the player why each wish was fulfilled or missed.
+- [x] 369 Make an unsuccessful performance an amusing moment with an immediate retry.
+- [x] 370 Keep species, chosen colors of fur and eyes, anatomy and account status out of scoring.
 
 ### Put on a show
 
-- [ ] 371 Build an illustrated stage with a proscenium, real scenery and warm lighting.
-- [ ] 372 Give different productions different scenic details, props and visual jokes.
-- [ ] 373 Let players see actual pieces on their own Chief before settling on a choice.
-- [ ] 374 Let the cast react visibly as well as in words.
-- [ ] 375 Animate a short stage entrance, costume reveal or bow.
-- [ ] 376 Make the important poses readable without motion and let hurried players skip the wait.
-- [ ] 377 Give the final performance its own celebration.
-- [ ] 378 Make a collectible visual memento of a performance.
-- [ ] 379 Let a player keep a favorite stage look deliberately or return to their original look.
-- [ ] 380 Make the experience work in silence and respect existing sound preferences.
+- [x] 371 Build an illustrated stage with a proscenium, real scenery and warm lighting.
+- [x] 372 Give different productions different scenic details, props and visual jokes.
+- [x] 373 Let players see actual pieces on their own Chief before settling on a choice.
+- [x] 374 Let the cast react visibly as well as in words.
+- [x] 375 Animate a short stage entrance, costume reveal or bow.
+- [x] 376 Make the important poses readable without motion and let hurried players skip the wait.
+- [x] 377 Give the final performance its own celebration.
+- [x] 378 Make a collectible visual memento of a performance.
+- [x] 379 Let a player keep a favorite stage look deliberately or return to their original look.
+- [x] 380 Make the experience work in silence and respect existing sound preferences.
 
 ### Encore
 
-- [ ] 381 Let a returning player resume an unfinished costume.
-- [ ] 382 Remember the best performance for each act and never erase a good score after a worse run.
-- [ ] 383 Replay an earlier show without losing later progress.
-- [ ] 384 Make the progress display legible without relying on colored stars alone.
-- [ ] 385 Keep a guest’s production separate from existing Chiefs. Check the first-Paw handoff.
-- [ ] 386 Handle an unavailable save with an honest notice and a playable session.
-- [ ] 387 Reject corrupt costumes and recalculate scores from legitimate choices.
-- [ ] 388 Keep the wardrobe, pins, invites, raid records and live resources unchanged during play.
-- [ ] 389 Try the shortest and longest names and the most elaborate looks in all key scenes.
-- [ ] 390 Load the theatre only on entry. Keep it quiet at rest and clean up on departure.
+- [x] 381 Let a returning player resume an unfinished costume.
+- [x] 382 Remember the best performance for each act and never erase a good score after a worse run.
+- [x] 383 Replay an earlier show without losing later progress.
+- [x] 384 Make the progress display legible without relying on colored stars alone.
+- [x] 385 Keep a guest’s production separate from existing Chiefs. Check the first-Paw handoff.
+- [x] 386 Handle an unavailable save with an honest notice and a playable session.
+- [x] 387 Reject corrupt costumes and recalculate scores from legitimate choices.
+- [x] 388 Keep the wardrobe, pins, invites, raid records and live resources unchanged during play.
+- [x] 389 Try the shortest and longest names and the most elaborate looks in all key scenes.
+- [x] 390 Load the theatre only on entry. Keep it quiet at rest and clean up on departure.
 
 ### Dress rehearsal
 
-- [ ] 391 Finish the whole season by touch at 320×568.
-- [ ] 392 Finish it in short landscape and rotate a phone mid-show.
-- [ ] 393 Play by keyboard with reduced motion on desktop, including help, retry and the finale.
-- [ ] 394 Try a tablet and check the smallest available tap targets, line breaks and contrast.
-- [ ] 395 Verify a disconnected cold opening, a new costume and a saved performance.
-- [ ] 396 Measure first opening, repeated changes and the curtain call on desktop and a throttled phone.
-- [ ] 397 Replay the earlier studio, map, visitor and print flows after adding the new production.
-- [ ] 398 Run the full project checks, production build and public-read and outage browser sweeps.
-- [ ] 399 Revisit the first five minutes with fresh eyes, fix the weakest moment and repeat.
-- [ ] 400 Archive a verified build and the strongest shots, update the record and plan the next fifty.
+- [x] 391 Finish the whole season by touch at 320×568.
+- [x] 392 Finish it in short landscape and rotate a phone mid-show.
+- [x] 393 Play by keyboard with reduced motion on desktop, including help, retry and the finale.
+- [x] 394 Try a tablet and check the smallest available tap targets, line breaks and contrast.
+- [x] 395 Verify a disconnected cold opening, a new costume and a saved performance.
+- [x] 396 Measure first opening, repeated changes and the curtain call on desktop and a throttled phone.
+- [x] 397 Replay the earlier studio, map, visitor and print flows after adding the new production.
+- [x] 398 Run the full project checks, production build and public-read and outage browser sweeps.
+- [x] 399 Revisit the first five minutes with fresh eyes, fix the weakest moment and repeat.
+- [x] 400 Archive a verified build and the strongest shots, update the record and plan the next fifty.
 
 ## Round eight log
+
+- 9:15 PM Toronto. Followed the title through My Chief with a new guest by touch at 320×568 and keyboard at 1280×780. Drew a Fox with Petals, Sky markings and a crown, saved the look, opened Export and visited the Nook. The pose and paints made a good portrait. The Chief’s choices stopped mattering as soon as we went to play. The direct links led to Stickers, Nook and Comics.
+- 9:22 PM. Built Midnight Masquerade with six sets, 15 talking cast members and a runaway trunk. Enter from My Chief or Explore → Studio. A hat, outfit, fabric color and expression change the actual Chief on stage. Each cast member has a wish and a verdict. Two stars pass. Each show has two perfect solutions. All 486 combinations agreed with an independent reading of the wishes, including all eight possible cast reactions per act. Checked every hint, including five cases where getting to three stars means losing one temporarily. Personal traits and account state never enter the score.
+- 9:26 PM. The first phone pass lost the opening joke on smaller screens. The keyboard focus ring covered a punchline, the stars depended on a system font and the Rose Ball wishes ran out of room at 480×320. Restored the story in the caption, moved focus into the result without a covering ring, drew the stars, tightened the line breaks and repeated the survey. Switched from twelve Tab stops to one per row with arrow keys. Replaced the vague first goal with “Match 2 wishes”. A regular album unlocks at six passes. A perfect season gets foil, a ribbon and a star seal. The player can print a single ticket at any score.
+- 9:28 PM. Played from the title to 18 stars on five production profiles. Tried an initial flop, a two-star run, a new costume, an encore, a worse replay, an exit and a reload. Confirmed both actual 1800×1200 PNGs, cancelling Keep, explicitly saving one extra look and preventing a duplicate. The worn Chief stayed intact. Rotated the phone mid-edit and at the curtain call. The most compact control across 20 screen sizes was 24 CSS pixels tall. The smallest on the 390 phone was 36.9. Desktop and the smallest phone completed the season with reduced motion. No extra stage drawing occurred at rest or after leaving.
+- 9:29 PM. Opening from the studio through two frames took 85, 233, 341, 248 and 75 ms at 320×568, 568×320, 390×844, 768×1024 and 1280×780. These include the page transition when enabled. On the 4× CPU phone at double density, median change and curtain call took 27 and 26 ms, with 32 and 55 ms maxima. On desktop the medians were 23.5 and 24 ms. The 390 phone encoded the poster in 60 ms and album in 56 ms. Measurements came from emulated Chrome profiles on one host, with other checks running.
+- 9:30 PM. Entered again from Explore and followed just the on-screen hints through the first pass, then finished with 12 stars. Used Pip Fox and a full wardrobe on phone and desktop. Verified cancelled and failed export recovery, the regular album and reopening it. Tried Snowdrop Feathertail glider with wings, antlers, dyed tail and mismatched eyes on landscape and tablet. Reviewed 72 stage paintings, 12 poster renders and four albums. Storage tests covered all 486 choices, first Paw, two profiles, damaged drafts, interrupted writes and denied reads. A worse replay cannot replace a stronger performance, and a profile switch closes open proofs.
+- 9:31 PM. Rechecked all 31 Explore destinations, earlier studio and print flows, inherited appearances, visits, stickers and photos. Cold offline play included picking Crown, performing and reloading into a one-star playbill. Checked 105 cached files, two builds and two tabs, a broken upgrade, recovery and removal. The feature chunk is 18.48 kB compressed with 3.45 kB of styles and loads on entry. Typechecking, all 36 suites and the production build passed. Local checkpoint 18f919a. The extracted production archive matched all 112 files. Saved the selected shots, sample albums and verification logs in round-eight. No real Paw, live orders, posted links or external print requests. Physical devices and other engines remain unverified.
+- 9:33 PM. Repeated all six opening racks and curtain calls at every survey size. No clipped or hidden controls in 240 checks. The final nested production sweep passed all 96 online public-read and outage checks on desktop and phone. The next pass returns to first raids. A source review found two immediate Home actions in the Den, a Guard action during preview and gaps in how Prowl describes uncertain orders. Verify each with intercepted fixtures before changing it.
+
+## Round nine · First prowl, out and home
+
+Make the first real raid easier to read from the moment Sun Lion points to Hunt through the pack coming home. Give players an honest route to a shard, a useful decision during a wait and a story even if a rival’s hoard is empty. Keep all automated playtests in disposable profiles with intercepted orders, sample opponents and controlled receipts. Public reports can change. Only the live world can award loot.
+
+### Find a promising trail
+
+- [ ] 401 Walk a new Chief through the Den guide, Hunt, Plan Raid and the journey back on a phone and a desktop. Record the confusing moments before changing anything.
+- [ ] 402 Follow the guide’s Scout Now to the shard search it describes without changing ordinary Hunt bookmarks.
+- [ ] 403 Recognize a trip already in progress and make a clear route back to it from home.
+- [ ] 404 Help a first-time scout distinguish an unknown report from a guarded, open or crowded Den.
+- [ ] 405 Let repeated Scout presses discover different suitable opponents before repeating the same two.
+- [ ] 406 Explain how to widen the search if a filter runs out. Keep the player in charge of relaxing it.
+- [ ] 407 Preserve the current opponent and filter through preview, back navigation and a roster refresh.
+- [ ] 408 Exclude the player and ineligible opponents. Never silently change an armed target.
+- [ ] 409 Make the age and source of a report understandable before the player commits.
+- [ ] 410 Check that a little direction does not turn into a burst of extra reads or an automatic order.
+
+### Read the sky
+
+- [ ] 411 Give an open Den a clear lead that explains how to take a shard without a fight.
+- [ ] 412 Keep optional rival totems and combat forecasts from obscuring that route.
+- [ ] 413 Give a defended Den a clear lead about its king, any interception and the immediate risk.
+- [ ] 414 Tell a Chief exactly what to do when their own king is missing, napping or unable to reach the guard.
+- [ ] 415 Identify what the player risks leaving exposed at home, including a zero-shard Den.
+- [ ] 416 Explain Pulse costs, an actual shortage and the uncertainty of the next opportunity to strike.
+- [ ] 417 Let someone check Howl and claim preferences before sending, without changing settings.
+- [ ] 418 Keep a route to practice and a way back to the right report without a real order.
+- [ ] 419 Show the difference between a preview and a live choice with words, positioning and art.
+- [ ] 420 Check a rival leaving, a new defender arriving and a stale snapshot while the player is reading.
+
+### The player calls the shots
+
+- [ ] 421 Review every Send, Pounce, Guard, Auto and Home control that can act on this trip.
+- [ ] 422 Make the cost and consequences of Guard clear before sending a defender.
+- [ ] 423 Explain what Auto can order, including risk to other Kin, and let the player stop it easily.
+- [ ] 424 Keep Auto off until the player opts in. Stop on a Chief or opponent switch and on departure.
+- [ ] 425 Cancel an armed attack or confirmation if its attacker, opponent or destination changes.
+- [ ] 426 Give the two Home controls in Den the same retreat safeguards as Prowl.
+- [ ] 427 Explain a retreat and let the player stay with the raid without spending anything.
+- [ ] 428 Block a conflicting move during a submitted claim and recheck conditions after each prompt.
+- [ ] 429 Guard against fast double taps, delayed callbacks and changing profiles during an order.
+- [ ] 430 Keep existing forecast, signing, queue and settlement rules intact. Confirm that browsing remains read-only.
+
+### A wait that makes sense
+
+- [ ] 431 Distinguish waiting for the Paw, the current tab, a receipt, an update and a confirmed failure.
+- [ ] 432 Keep an order whose outcome is unknown visible until it is resolved.
+- [ ] 433 Prevent a second trip or hit from slipping through after a delayed or lost reply.
+- [ ] 434 Give a read-only way to check the report again. Explain when retrying a move is possible.
+- [ ] 435 Show what is holding up a snatch when the device has paused work or another tab is leading.
+- [ ] 436 Make an empty victory, a shard reward, a retreat and a loss four unambiguous endings.
+- [ ] 437 Keep the fight’s own history available through the return trip and leave earlier raids separate.
+- [ ] 438 Never credit an unrelated player’s receipt, a stale raid or a projection as a new win.
+- [ ] 439 Help a returning Chief follow an earned shard into Daily and see when it is exposed.
+- [ ] 440 Make the end of the adventure feel worth remembering even without loot.
+
+### Back to the Den
+
+- [ ] 441 Test a guest and two independent Chiefs, including a change while an action is pending.
+- [ ] 442 Journey through a clear sky, a defended Den, a wait, a retreat and a successful return with intercepted orders.
+- [ ] 443 Exercise missed confirmations, late receipts, timeouts, duplicates, blocked work and locked controls.
+- [ ] 444 Play the route at 320×568 and in short landscape. Rotate a phone while reading the report.
+- [ ] 445 Finish a keyboard-only desktop pass, including the safer option on every confirmation.
+- [ ] 446 Check narrow labels, long rival names, focus, reduced motion and obscured controls on a tablet.
+- [ ] 447 Measure response under slowdown, idle behavior and cleanup when leaving the report.
+- [ ] 448 Repeat the affected Den, Hunt, tactics, practice, Daily, comic and offline checks.
+- [ ] 449 Run project checks, production build, nested public-read and outage sweeps. Resolve regressions.
+- [ ] 450 Repeat the first journey, archive the verified game and shots, update evidence and plan the next fifty.
+
+## Round nine log
