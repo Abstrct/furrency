@@ -7,6 +7,8 @@ import type { ChiefLook } from '../game/chief';
 import { shift, type Prop, type Room } from '../game/home';
 
 import { decor, drawProp } from './keepsakes';
+import type { Lantern } from '../game/lantern';
+import { drawLantern } from './paper-lantern';
 
 type Ink = CanvasRenderingContext2D;
 const loft = new Image();
@@ -77,6 +79,7 @@ export class Loft implements Scene {
   editing = false;
   resting = false;
   playing = false;
+  paradeLight?: Lantern;
   paused = false;
   shot: Throw | null = null;
   throwEnded = () => {};
@@ -117,8 +120,21 @@ export class Loft implements Scene {
     const { room, look } = this;
     const unit = Math.min(w, h * 1.48), still = this.still.matches || photo;
     const base = .805 * h;
-    if (photo) backdrop(c, w, h, room);
-    else layer(c, this.layers, 'room', w, h, (dc) => backdrop(dc, w, h, room), [room.light,room.rug,loft.naturalWidth].join());
+    const lamp = !this.playing && this.paradeLight;
+    const xLight=w*.155, yLight=h*.35, lampSize=unit*.119;
+    function background(dc:Ink) {
+      backdrop(dc,w,h,room);
+      if (!lamp) return;
+      dc.save();
+      dc.strokeStyle=dark; dc.lineWidth=Math.max(1.7,lampSize*.045);
+      dc.beginPath(); dc.moveTo(xLight,0); dc.lineTo(xLight,yLight-lampSize*.4); dc.stroke();
+      drawLantern(dc,lamp,xLight,yLight,lampSize);
+      dc.restore();
+    }
+    if (photo) background(c);
+    else layer(c, this.layers, 'room', w, h, background,
+      [room.light,room.rug,loft.naturalWidth,lamp && [lamp.shape,lamp.color,lamp.mark]].join());
+    if (lamp && !photo) hits.push({id:'lantern',x:xLight,y:yLight,r:Math.max(22,lampSize*.6)});
     for (let i = 0; i < 25; i++) {
       const x = (.16 + ((i * .16237 + .025 * Math.cos(t * .45 + i)) % .68)) * w;
       const y = (.06 + ((i * .1317 + .03 * Math.sin(t * .7 + i)) % .44)) * h;

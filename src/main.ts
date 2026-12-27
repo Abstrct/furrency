@@ -28,6 +28,7 @@ const MAKERS: Record<string, () => Promise<(ctx: Ctx) => Screen>> = {
   chief: () => import('./screens/chief').then((m) => m.chief),
   stickers: () => import('./screens/stickers').then((m) => m.stickers),
   book: () => import('./screens/book').then((m) => m.book),
+  lantern: () => import('./screens/lantern').then((m) => m.lantern),
   nook: () => import('./screens/nook').then((m) => m.nook),
   visit: () => import('./screens/nook').then((m) => m.nook),
   arcade: () => import('./screens/arcade').then((m) => m.arcade),

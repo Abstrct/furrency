@@ -1,4 +1,5 @@
 import './rush.css';
+import { errand } from './errand';
 import { h } from '../core/dom';
 import { glyph } from '../ui/glyphs';
 import { kinIcon } from '../ui/portrait';
@@ -28,6 +29,7 @@ function prize(c: CanvasRenderingContext2D, x: number, y: number, r: number, gol
 }
 
 export function rush(ctx: Ctx): Screen {
+  const task = errand(ctx,'rush');
   const canvas = h('canvas', { class: 'stage', 'aria-label': 'Catch the gems on the gold line. Tap a lane or use left and right.' });
   const score = h('b'), remaining = h('b'), mult = h('b');
   const pause = h('button', { type: 'button', class: 'ibtn', 'aria-label': 'Pause', onclick: () => freeze() }, glyph('pause', 21));
@@ -66,6 +68,7 @@ export function rush(ctx: Ctx): Screen {
       game.tick(dt, (hit, pts, wave) => {
         const x = at(game.lane);
         if (hit === 'catch') {
+          task?.advance();
           audio.bell(620 + Math.min(game.streak, 14) * 55, .11, .28);
           if (wave.gold || game.streak === 12) audio.coin();
           if (!motion.matches) fx.sparks(x, floor, game.streak % 4 === 0 ? 20 : 8, '#ffe64f', 190);
@@ -128,10 +131,10 @@ export function rush(ctx: Ctx): Screen {
     const done = mode === 'done' || mode === 'record';
     const go = h('button', { type: 'button', class: 'cbtn yellow big', onclick: start }, glyph('play', 23), done ? 'PLAY AGAIN' : mode === 'pause' ? 'RESUME' : 'START');
     overlay.replaceChildren(h('section', null,
-      h('div', { class: 'rush-kicker' }, glyph('arcade', 24), 'SOLO ARCADE'),
+      h('div', { class: 'rush-kicker' }, glyph(task?'shard':'arcade', 24), task?'LANTERN NIGHT':'SOLO ARCADE'),
       kinIcon(3, 126, { crown:game.perfect }), h('h1', null, game.perfect ? 'PERFECT RUN!' : mode === 'record' ? 'NEW BEST!' : done ? 'TIME’S UP!' : mode === 'pause' ? 'PAUSED' : 'SHARD RUSH'),
       done ? h('p', { role: 'status' }, h('b', null, game.score + ' POINTS'), ' · ' + game.caught + ' caught · ' + game.longest + ' in a row')
-        : h('p', null, 'Catch gems with Comet Fox for 30 seconds. Dodge the red thorns. Every four catches in a row boosts your combo.'),
+        : h('p', null, task?'Catch four gems to mend Fox’s seal. Dodge thorns. Misses won’t erase your catches.':'Catch gems with Comet Fox for 30 seconds. Dodge the red thorns. Every four catches in a row boosts your combo.'),
       done ? null : h('p', { class: 'rush-in' }, 'Tap a lane, drag or use ← →'),
       go, h('small', null, 'Best ' + best + ' · Arcade points stay on this device.'),
       h('a', { href: '#/arcade' }, glyph('back', 17), 'Arcade')));
@@ -157,7 +160,8 @@ export function rush(ctx: Ctx): Screen {
   const stopWatching = watchPlayFocus(freeze);
   document.addEventListener('keydown', keys);
   menu('start');
-  return { el, title: 'SHARD RUSH', leave() {
+  return { el:task?.wrap(el)??el, title: 'SHARD RUSH', leave() {
+    task?.leave();
     stage?.dispose(); stopWatching();
     document.removeEventListener('keydown', keys);
   } };

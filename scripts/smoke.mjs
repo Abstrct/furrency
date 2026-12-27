@@ -36,6 +36,7 @@ const BASE = (SITE ? new URL(SITE + '/').pathname : '/');
 const ROUTES = [
   { hash: '#/', online: /BEAT\s*#[\d,]+/, desktopOnly: true, press: '.gate-play', opens: '.pact-panel .choice' },
   { hash: '#/nook', online: null, press: '.nk-actions .rose', opens: '.nk-pal strong[aria-label="1 heart"]' },
+  { hash: '#/lantern', online: null, press: '.ln-quiet', opens: '.ln-dialog[open] .ln-seals' },
   { hash: '#/chief', online: null },
   { hash: '#/stickers', online: null },
   { hash: '#/book', online: null, press: '.book-page', opens: '.book-zoom[open]' },

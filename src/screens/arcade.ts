@@ -1,4 +1,5 @@
 import './arcade.css';
+import { errand } from './errand';
 import { h } from '../core/dom';
 import { audio } from '../core/audio';
 import { playCovered, watchPlayFocus } from '../core/play-focus';
@@ -95,6 +96,7 @@ function gallery():Screen {
   const el=h('section',{class:'screen scrolls ac-hall'},
     h('div',{class:'ac-wall'},
       h('header',null,h('h1',null,glyph('arcade',36),'Arcade'),h('a',{href:'#/nook'},glyph('nook',20),'My Nook')),
+      h('a',{class:'ac-night',href:'#/lantern'},glyph('star',32),h('span',null,'Lantern Night',h('small',null,'Five invitations · One parade')),glyph('go',23)),
       h('div',{class:'ac-grid'},posters.map(([route,by,name,genre,color,record],i)=>{
         const today=i===3, points=today ? dailyBest()?.points : record();
         return h('a',{href:'#/'+route,class:'ac-poster ac-img'+i,style:{'--tone':color}},
@@ -110,8 +112,9 @@ export function arcade(ctx:Ctx):Screen {
   const code = latest ? latestRun()?.code : solo ? dailyBest()?.code : ctx.param;
   const ghost=inspectRun(code);
   const trail=ghost?.moves.map(m=>m.x)??[];
-  const mine=ctx.param==='mole' || solo || !!ghost;
-  if (!mine && ctx.param!=='lunch') return gallery();
+  const mine=ctx.param==='mole' || ctx.param==='lantern-mole' || solo || !!ghost;
+  if (!mine && ctx.param!=='lunch' && ctx.param!=='lantern-lunch') return gallery();
+  const task=errand(ctx,mine?'mole':'lunch');
   const name=mine?'Goes Too Deep':'Mandatory Lunch Break';
   const key=mine?'mole':'lunch';
   let tunnel=new Cavern(ghost?.seed), lunch=new Lunch(), fx=new Fx(), stage:StageCtl|null=null;
@@ -162,6 +165,7 @@ export function arcade(ctx:Ctx):Screen {
     if (mode!=='play'||!stage) return;
     const block=tunnel.step(dir);
     if (!block) return;
+    task?.advance();
     const {w,h}=stage.size(), cell=Math.min(w/(WIDTH+.14),h/4.32);
     const cx=w*.5+(tunnel.position-3)*cell;
     if (block==='air') audio.pop();
@@ -191,7 +195,7 @@ export function arcade(ctx:Ctx):Screen {
         const result=lunch.tick(dt);
         if(result) {
           if(result==='miss') { audio.thud(); stage?.shake(7,200); }
-          else audio.bell(380+lunch.layers.length*60,.15,.45);
+          else { audio.bell(380+lunch.layers.length*60,.15,.45); task?.advance(); }
           if (!reduced.matches) {
             // The next swing starts immediately. Leave the target bar and miss marker clear.
             fx.bits.length=0;
@@ -240,12 +244,16 @@ export function arcade(ctx:Ctx):Screen {
     const link = !mine||paused ? null : done ? 'mole.'+tunnel.seed+'.'+tunnel.path : solo&&ghost ? code : null;
     const routeName=latest?'Your latest run':solo?'Your best today':'Friend’s route';
     const studyRun=mine&&!paused ? done?tunnel:ghost : null;
+    const brief=task ? mine
+      ? 'Mole buried his lantern for safekeeping. Dig three layers to find it. Bubbles refill up to 5 air.'
+      : 'Badger needs a snack for the parade. Drop three layers onto the toast. Tap when the dotted line reaches the bar.'
+      : mine?'Dig down 36 layers. Collect gems and fossils. Bubbles refill up to 5 air. Each move shows how much air you’ll have left.':'Tap when the dotted line reaches the bar. Hit the center for a wider sandwich. Three misses and Badger goes hungry.';
     card.replaceChildren(h('div',{class:'ac-paper'+(studyRun||today||recent?' ac-loaded':'')},
       h('div',{class:'ac-cover ac-img'+(mine?3:2)},back()),
       h('div',{class:'ac-info'},
         h('small',null,done?(record?'New best! · ':'')+points+' points':mine?ghost?routeName:'Daily cave · Dig Mole':'Forge Badger’s'),
         h('h1',null,heading),
-        h('p',null,done?summary:mine?'Dig down 36 layers. Collect gems and fossils. Bubbles refill up to 5 air. Each move shows how much air you’ll have left.':'Tap when the dotted line reaches the bar. Hit the center for a wider sandwich. Three misses and Badger goes hungry.'),
+        h('p',null,done?summary:brief),
         done&&mine?receipt(tunnel):null,
         done&&!mine&&!lunch.finished?h('b',null,coach(lunch.last)):null,
         mine&&ghost?h('b',null,done?(points===ghost.points?'Tied with ':points>ghost.points?'You beat ':'Try to beat ')+ghost.points+' points':'Follow the white dots or find your own path to beat '+ghost.points+' points.'):null,
@@ -263,6 +271,7 @@ export function arcade(ctx:Ctx):Screen {
   function start() {
     if (mode==='done') {
       tunnel=new Cavern(ghost?.seed);lunch=new Lunch();x=3;fx=new Fx();
+      task?.reset();
     }
     mode='play';card.hidden=true;board.hidden=false;
     update(); stage=mountStage(canvas,scene,key);audio.pop();
@@ -284,8 +293,8 @@ export function arcade(ctx:Ctx):Screen {
   const offFocus=watchPlayFocus(pause);
   document.addEventListener('keydown',keys);
   menu('start');
-  return {el,title:name,leave(){
-    stage?.dispose(); offFocus(); route.close();
+  return {el:task?.wrap(el)??el,title:name,leave(){
+    stage?.dispose(); offFocus(); route.close(); task?.leave();
     document.removeEventListener('keydown',keys);
   }};
 }

@@ -261,3 +261,12 @@
 .nk-pins .nk-saved small { margin-top:3px; font-size:11px; }
 .nk-pins .nk-saved button { flex:none; width:42px; }
 .nk-pins .nk-saved button:first-of-type:not(:last-child) { color:var(--butter); }
+.nook .nk-night {
+  display:flex; align-items:center; gap:8px; padding:10px 12px; border:1px solid #ffa569; border-radius:15px;
+  background:radial-gradient(ellipse at 100% 140%,#f69351,transparent 60%),linear-gradient(115deg,#382377,#a8396d);
+  color:var(--butter); box-shadow:0 3px var(--stroke); font:24px/1 Comic,var(--boom); letter-spacing:.04em;
+}
+.nk-night span { flex:1; }
+.nk-night b { font:21px/1 var(--boom); }
+.nk-night small { margin-top:3px; color:#fff1be; letter-spacing:0; }
+.nook .nk-night:hover { border-color:var(--butter); }

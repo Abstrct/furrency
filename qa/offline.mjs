@@ -12,7 +12,7 @@ function build(dir) {
   const id = JSON.parse(worker.match(/const edition = (.*);/)[1]);
   const paths = JSON.parse(worker.match(/const files = (.*);/)[1]).map(([path]) => path);
   for (const file of ['index.html','nook.webp','arcade.webp','keepsakes.webp']) assert(paths.includes(file),file+' missing');
-  for (const name of ['book','practice','chief','stickers','arcade','flowers','delivery','rush','nook']) {
+  for (const name of ['book','practice','chief','stickers','arcade','flowers','delivery','rush','nook','lantern']) {
     assert(paths.some(p=>p.startsWith('assets/'+name+'-')&&p.endsWith('.js')),name+' missing');
   }
   assert(!paths.some(p => /(?:^sw\.js|\.map|\.json|relay|\/api\/)/.test(p)));
@@ -163,7 +163,16 @@ try {
   await tap('[aria-label="Preview"]');
   await screen('.nk-proof[open] .nk-preview');
   await tap('[aria-label="Close preview"]');
+  await tap('[aria-label="Hang out"]');
+  await tap('.nk-night');
+  await screen('.ln-stop');
+  await tap('.ln-quiet');
+  await tap('.ln-seals button[aria-label="Envelope"]');
+  await screen('.ln-stop[data-stop="delivery"].lit');
   for (const [route,selector] of [
+    ['delivery/lantern','.err-note.complete'], ['flowers/lantern','.err-board .fl-menu button'],
+    ['rush/lantern','.err-board .rush-menu button'], ['arcade/lantern-lunch','.err-board .ac-start'],
+    ['arcade/lantern-mole','.err-board .ac-start'],
     ['practice','.drill-act'], ['glyphs','.fg-term'], ['kin','.fg-card'],
     ['chief','.ch-portrait'], ['stickers','.st-tile'], ['arcade','.ac-img3'],
     ['delivery','.dl-menu button'], ['flowers','.fl-menu button'], ['rush','.rush-menu button'],
@@ -171,6 +180,7 @@ try {
   ]) {
     await p.eval('location.hash='+JSON.stringify('#/'+route));
     await screen(selector);
+    if (route.includes('lantern')) await screen('.err-link[href^="#/lantern/"]');
     if (route==='practice') {
       await tap('.drill-act');
       await tap('.drill-undo:not(:disabled)');
@@ -219,7 +229,7 @@ try {
     }
   }
   await keepsakes();
-  console.log('Cold offline launch passed with a ribbon comic, photo, postcard preview, practice, guide, looks, stickers and five arcade games.');
+  console.log('Cold offline launch passed with a ribbon comic, photo, postcard preview, Lantern Night, all five errands, practice, guide, looks, stickers and five arcade games.');
   await p.goto(root + 'index.html#/book/sample');
   await wait('document.querySelector(".book-page")?.disabled===false');
   await wait('!document.querySelector("#boot")');

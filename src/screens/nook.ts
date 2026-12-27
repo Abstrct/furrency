@@ -10,6 +10,7 @@ import { keepsake } from '../art/keepsakes';
 import { Loft } from '../art/nook';
 import { chiefName, readChief } from '../game/chief';
 import { readBook } from '../game/book';
+import { readFestival, watchFestival } from '../game/lantern';
 import { kinLine } from '../game/personality';
 import { replay } from '../game/arcade';
 import { dailyBest, latestRun, standings } from '../game/daily';
@@ -43,6 +44,17 @@ export function nook(ctx: Ctx): Screen {
   const home = readHome(player), room = card?.room ?? home;
   const mine = readChief(player), look = card?.look ?? mine;
   const scene = new Loft(room, look);
+  let night=updateLantern();
+  function updateLantern() {
+    const night=readFestival(player);
+    scene.paradeLight=!visitor && night.invited.length===5 ? night.lantern : undefined;
+    return night;
+  }
+  function nightChanged() {
+    night=updateLantern();
+    if(!visitor && !scene.playing && !drag && tab==='home' && !favorOpen) render();
+  }
+  let unwatchNight=watchFestival(player,nightChanged);
   const picture = h('canvas', { class: 'stage', 'aria-label': 'Your treehouse. Use the controls beside it to pet your pal or arrange keepsakes.' });
   const placeName = h('b', null, NOOK_NAMES[room.title]);
   const caption = h('div', { class: 'nk-caption' }, h('small', null, card ? 'VISITING' : 'MY NOOK'), placeName);
@@ -470,6 +482,10 @@ export function nook(ctx: Ctx): Screen {
     }
     const today = dailyBest();
     const count = readBook(player).length + home.stamps.length + home.ribbons.length + Number(!!home.firstToss);
+    panel.append(h('a',{class:'nk-night',href:'#/lantern'},
+      glyph('star',27),h('span',null,'Lantern Night',
+        h('small',null,night.invited.length===5?'Light the sky with your pals':'Invite five friends to the parade')),
+      h('b',null,night.invited.length+'/5'),glyph('go',16)));
     if (!home.pastimes) {
       panel.append(h('div', { class: 'nk-welcome' }, keepsake(8, 45),
         h('div', null, h('b', null, 'Your first story'),
@@ -528,6 +544,7 @@ export function nook(ctx: Ctx): Screen {
       }
       return;
     }
+    if (id === 'lantern' && !visitor) { ctx.go('#/lantern'); return; }
     if (id === 'chief' && !visitor) { ctx.go('#/chief'); return; }
     if (id.startsWith('item-')) {
       const index = Number(id.slice(5));
@@ -597,6 +614,7 @@ export function nook(ctx: Ctx): Screen {
     player = wallet.active?.playerId;
     // The Pact may still be open. Swap the local room in place without closing it.
     unwatch();
+    unwatchNight(); night=updateLantern(); unwatchNight=watchFestival(player,nightChanged);
     pending = false;
     replaceHome(home, readHome(player));
     unwatch = watchHome(player, changed);
@@ -613,7 +631,7 @@ export function nook(ctx: Ctx): Screen {
   });
   render();
   return { el, title: card ? 'VISITING' : 'NOOK', leave() {
-    gone = true; desk.close(); off(); unwatch(); stopWatching(); stage.dispose();
+    gone = true; desk.close(); off(); unwatch(); unwatchNight(); stopWatching(); stage.dispose();
     window.removeEventListener('storage',shelfChanged);
     document.removeEventListener('keydown', keys, true);
   } };

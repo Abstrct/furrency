@@ -1,5 +1,6 @@
 /* Gust Ferret's Extremely Legal Delivery Service. An entirely local flight. */
 import './delivery.css';
+import { errand } from './errand';
 import type { Ctx, Screen } from './types';
 import { h } from '../core/dom';
 import { audio } from '../core/audio';
@@ -172,6 +173,7 @@ function storm(c: C, x: number, y: number, s: number) {
 
 type Mode = 'ready' | 'flight' | 'paused' | 'result';
 export function delivery(ctx: Ctx): Screen {
+  const task = errand(ctx,'delivery');
   const canvas = h('canvas', { class: 'stage', tabIndex: 0, 'aria-label': 'Fly through the mail hoops. Tap, drag, or use up and down. P to pause.' });
   const score = h('b'), time = h('b'), combo = h('b'), mail = h('b');
   const pause = h('button', { class: 'ibtn', type: 'button', 'aria-label': 'Pause', onclick: freeze }, glyph('pause', 22));
@@ -189,6 +191,7 @@ export function delivery(ctx: Ctx): Screen {
   const hit = (drop: Stop) => {
     if (drop.result === 'zap') { audio.thud(); stage?.shake(7, 200); }
     if (drop.points && drop.points > 0) {
+      task?.advance();
       if (drop.priority) audio.coin();
       else audio.bell(610 + (game.streak % 8) * 58, .14, .19);
     }
@@ -289,7 +292,7 @@ export function delivery(ctx: Ctx): Screen {
         h('strong', null, done ? game.score + ' points' : 'Delivery Service')),
       h('div', { class: 'dl-info' },
         done ? h('p', { role: 'status' }, game.delivered + ' of ' + game.route.length + ' parcels delivered. ' + game.perfect + ' perfect drops. Best streak of ' + game.longest + '.')
-          : h('p', null, 'Fly through mail hoops to drop parcels. Aim for the center and dodge storm clouds.'),
+          : h('p', null, task?'Ferret’s lost letter is in the mailbag! Fly through one hoop to deliver it.':'Fly through mail hoops to drop parcels. Aim for the center and dodge storm clouds.'),
         h('small', null, done ? 'Arcade points stay on this device.' : 'Tap or drag to steer  ·  ↑ ↓ or W S'),
         go)));
     if (!ready && !playCovered()) go.focus({ preventScroll: true });
@@ -323,9 +326,9 @@ export function delivery(ctx: Ctx): Screen {
   document.addEventListener('keydown', keyboard); document.addEventListener('keyup', keyboard);
   enterMenu('ready');
   return {
-    el, title: 'EXTREMELY LEGAL DELIVERY SERVICE', enter() { stage = mountStage(canvas, scene, 'delivery'); },
+    el:task?.wrap(el)??el, title: 'EXTREMELY LEGAL DELIVERY SERVICE', enter() { stage = mountStage(canvas, scene, 'delivery'); },
     leave() {
-      stage?.dispose(); stopWatching();
+      stage?.dispose(); stopWatching(); task?.leave();
       document.removeEventListener('keydown', keyboard); document.removeEventListener('keyup', keyboard);
     },
   };

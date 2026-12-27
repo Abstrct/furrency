@@ -191,3 +191,12 @@
   .ac-stamps { grid-area:1/2/4/3; align-content:start; min-height:0; }
   .ac-race { min-height:43px; font-size:21px; }
 }
+.ac-night {
+  display:flex; align-items:center; gap:12px; text-decoration:none; border:2px solid #ffa55c;
+  padding:10px clamp(10px,2.4cqw,24px); margin:0 0 16px; box-shadow:0 4px #1b0d35;
+  border-radius:18px; color:#ffe677; font:clamp(25px,4.3cqw,40px)/1 Comic,var(--boom); letter-spacing:.04em;
+  background:radial-gradient(ellipse at 100% 123%,#ff705c,transparent 61%),linear-gradient(110deg,#2d2158,#923d81);
+}
+.ac-night span { flex:1; display:flex; gap:4px 16px; align-items:center; flex-wrap:wrap; }
+.ac-night small { color:#fff4cf; font:900 clamp(12px,2cqw,17px)/1.25 var(--ui); letter-spacing:0; }
+.ac-night:hover { border-color:#fffad5; }

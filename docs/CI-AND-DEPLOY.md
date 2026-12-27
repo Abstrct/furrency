@@ -115,10 +115,10 @@ env: { CI: true }
 ```
 
 `scripts/smoke.mjs` builds into its own temp directory and serves it the way a static host would.
-The CDP driver in `qa/lib/cdp.mjs` opens 18 routes in headless Chrome. It tests the title, Chief, Sticker Studio, raid practice,
-Nook, Comics, Arcade and its five games, Hunt, Den, Prowl, Glow, Kin and Glyphs at desktop and phone sizes,
+The CDP driver in `qa/lib/cdp.mjs` opens 19 routes in headless Chrome. It tests the title, Chief, Sticker Studio, raid practice,
+Nook, Lantern Night, Comics, Arcade and its five games, Hunt, Den, Prowl, Glow, Kin and Glyphs at desktop and phone sizes,
 first against the live testnet and again with the testnet unresolvable.
-The full run covers 72 cases. The quick run covers the 18 live desktop cases.
+The full run covers 76 cases. The quick run covers the 19 live desktop cases.
 Canvas checks sample actual painted colors, and the arcade cover sheet must decode.
 
 For deeper checks, run the following commands against a local build or dev server. The comic and storage
@@ -127,6 +127,10 @@ exercises interrupted installation, updates and removal. Give it two builds to c
 
 ```bash
 node qa/nook.mjs http://127.0.0.1:5193/
+node --import tsx qa/lantern.mjs http://127.0.0.1:5193/
+node --import tsx qa/lantern-session.mjs http://127.0.0.1:5298/
+node --import tsx qa/errands.mjs http://127.0.0.1:5193/
+node qa/practice.mjs http://127.0.0.1:5193/
 node --import tsx qa/arcade.mjs http://127.0.0.1:5193/
 node --import tsx qa/visits.mjs http://127.0.0.1:5193/
 node qa/bouquet.mjs http://127.0.0.1:5193/

@@ -8,6 +8,7 @@ import { beastName } from '../lore';
 import { flowerArt, florist, pot } from '../art/flowers';
 import { BLOOMS, FlowerShop, SHIFT_MS, COZY_ORDERS, flowerBest, saveFlowerBest, type FlowerMode } from '../game/flowers';
 import './flowers.css';
+import { errand } from './errand';
 
 // Six little errands. Follow the flowers to find out who they were all for.
 const guests: [number, string][] = [
@@ -22,7 +23,8 @@ const guests: [number, string][] = [
   [8, 'One for everyone who helped my garden grow.'],
   [4, 'A flower for every overdue library book.'],
 ];
-export function flowers(_ctx: Ctx): Screen {
+export function flowers(ctx: Ctx): Screen {
+  const task = errand(ctx,'flowers');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const back = h('a', { class: 'fl-back', href: '#/arcade' }, glyph('back', 18), 'ARCADE');
   const record = h('span', { class: 'fl-best' });
@@ -62,7 +64,7 @@ export function flowers(_ctx: Ctx): Screen {
     if (kind === 'welcome') {
       panel.append(h('small', null, 'BOULDER BOAR’S FLOWER SHOP'),
         h('h1', null, 'BOAR’S ', h('br'), 'BOUQUET'),
-        h('p', null, '“I can lift a mountain. That first daisy took practice.”'),
+        h('p', null, task ? '“I heard a bee reading my mail. Check the first bouquet!”' : '“I can lift a mountain. That first daisy took practice.”'),
         h('div', { class: 'fl-example', 'aria-hidden': 'true' }, flowerArt(0), glyph('go', 22), flowerArt(1), glyph('go', 22), flowerArt(2)),
         h('p', { class: 'fl-help' }, 'Match the order from left to right. Pick pots ', matchMedia('(pointer: fine)').matches ? 'by click or keys 1–9.' : 'with a tap.', ' Perfect orders boost your combo.'));
       buttons.append(action('RUSH · 60s', () => start('rush')), action('COZY · NO TIMER', () => start('cozy'), 'cyan'));
@@ -192,6 +194,7 @@ export function flowers(_ctx: Ctx): Screen {
       return;
     }
     const served = result === 'bouquet';
+    if (served) task?.advance();
     if (!reduced.matches) {
       const a = cell.getBoundingClientRect(), b = target.getBoundingClientRect();
       const sprite = h('div', { class: 'fl-flight', style: { left: a.left + 'px', top: a.top + 'px', width: a.width + 'px' } }, flowerArt(stem));
@@ -234,7 +237,8 @@ export function flowers(_ctx: Ctx): Screen {
   const stopWatching = watchPlayFocus(pause);
   window.addEventListener('keydown', keydown, true);
   sign('welcome');
-  return { el, title: 'Boar’s Bouquet', leave() {
+  return { el:task?.wrap(el)??el, title: 'Boar’s Bouquet', leave() {
+    task?.leave();
     clearInterval(timer);
     stopWatching();
     window.removeEventListener('keydown', keydown, true);
