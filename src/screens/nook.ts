@@ -550,7 +550,9 @@ export function nook(ctx: Ctx): Screen {
     }
     const today = dailyBest();
     const count = readBook(player).length + home.stamps.length + home.ribbons.length + Number(!!home.firstToss);
-    panel.append(h('a',{class:'nk-night',href:'#/lantern'},
+    panel.append(h('a',{class:'nk-passport',href:'#/passport'},
+      glyph('roam',26),h('span',null,'Passport',h('small',null,'Collect stamps from six stops')),glyph('go',17)),
+      h('a',{class:'nk-night',href:'#/lantern'},
       glyph('star',27),h('span',null,'Lantern Night',
         h('small',null,night.invited.length===5?'Light the sky with your pals':'Invite five friends to the parade')),
       h('b',null,night.invited.length+'/5'),glyph('go',16)),cup);
@@ -712,7 +714,7 @@ export function nook(ctx: Ctx): Screen {
     });
   }, leave() {
     if (!visitor && tab === 'home' && !scene.playing && !favorOpen &&
-        ['#/ferry','#/lantern','#/cup','#/arcade','#/chief','#/book'].includes(location.hash)) {
+        ['#/ferry','#/lantern','#/cup','#/arcade','#/chief','#/book','#/passport'].includes(location.hash)) {
       bookmark = { owner:player, top:panel.scrollTop, link:location.hash, keyboard:!!document.activeElement?.matches('a:focus-visible') };
     }
     gone = true; desk.close(); off(); unwatch(); unwatchNight(); unwatchCup(); stopWatching(); stage.dispose();

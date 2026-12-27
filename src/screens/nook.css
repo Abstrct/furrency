@@ -358,3 +358,12 @@
   .nook.wishing .nk-bubble { top:35%; left:50%; max-width:90%; }
   .nk-actions .nk-btn { padding-inline:3px; }
 }
+
+.nook .nk-passport {
+  display:flex; gap:10px; align-items:center; color:#20204b; padding:10px 14px; border-radius:13px;
+  background:linear-gradient(115deg,#77f5dc,#c2ffed 50%,#8be1ff); box-shadow:0 3px #100b20;
+  font:23px/1 var(--boom); letter-spacing:.035em; border:2px solid #65e6f7;
+}
+.nk-passport span { flex:1; border-left:2px dashed #268c90; padding-left:10px; }
+.nook .nk-passport small { display:block; color:#24496b; margin-top:3px; letter-spacing:0; }
+.nook .nk-passport:hover { border-color:var(--butter); }

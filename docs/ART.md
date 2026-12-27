@@ -2,6 +2,12 @@
 
 The original illustrations were created with the built-in image generation tool and encoded as WebP for the browser. The title lettering in `public/furrency.svg` is hand-built vector art. The game draws its kin, projectiles, targets and effects separately at runtime. The share card and icons use the local brand renderer described in the README.
 
+## Cloud Ferry Passport
+
+`src/art/passport.ts` draws six stamps and a portrait of the Chief. Each stamp starts out as a sketch. The first success adds colored ink. Finishing a collection adds a foil border, an engraved star and a crown. Each design has a different silhouette and hand-drawn lettering. The page draws the portrait and each stamp once, then repaints only changed artwork. Selecting an earned stamp plays a short impression unless reduced motion is on.
+
+`src/art/passport-print.ts` opens on demand. It lays out the current look, six stamps and progress on a 2400×1600 travel print. The banner changes when all six are stamped and again at six golds. The print leaves out identifiers, links and recommendations. Set `PASS_SHOTS` and run `node qa/passport-art.mjs http://127.0.0.1:5193/` with Vite running for the proof sheets and four sample prints.
+
 ## Star Curling
 
 `src/art/curling.ts` paints six ice rinks at the same 600-unit scale used for every bounce. The dotted preview follows the simulated path. The rink caches the ice and the finished constellation separately from the moving comet. Both Chiefs wear skating scarves so even two identical looks can be told apart. The rink and both portraits stop drawing between throws.

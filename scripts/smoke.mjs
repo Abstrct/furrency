@@ -43,6 +43,7 @@ const ROUTES = [
   { hash: '#/masquerade', online: null, press: '.mq-perform', opens: '.mq-result' },
   { hash: '#/stickers', online: null },
   { hash: '#/book', online: null, press: '.book-page', opens: '.book-zoom[open]' },
+  { hash: '#/passport', online: null, press: '.ps-stamp[data-id="cup"]', opens: '.ps-go[href="#/cup"]' },
   { hash: '#/curling', online: null, press: '.ic-rinks', opens: '.ic-dialog[open] .ic-list' },
   { hash: '#/arcade', online: null, press: '.ac-img3', opens: '.ac-start' },
   { hash: '#/arcade/lunch', online: null, press: '.ac-start', opens: '.ac-board:not([hidden])' },

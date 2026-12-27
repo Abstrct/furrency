@@ -163,7 +163,7 @@ try {
       assert.deepEqual(await p.eval('profiles.leave()'),{listeners:0,writes:[],unchanged:true});
       assert.deepEqual(p.exceptions,[]);
       assert(!p.requests.some(r=>r.method==='POST'));
-      console.log('Cloud Ferry',mode,width+'×'+height,'· progress, 32 fixed destinations, cleanup and untouched saves passed');
+      console.log('Cloud Ferry',mode,width+'×'+height,'· progress, 33 fixed destinations, cleanup and untouched saves passed');
     } catch(error) {
       await snap('error').catch(()=>{});
       console.error(mode,error.message,p.exceptions.slice(0,1));process.exitCode=1;

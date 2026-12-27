@@ -115,10 +115,10 @@ env: { CI: true }
 ```
 
 `scripts/smoke.mjs` builds into its own temp directory and serves it the way a static host would.
-The CDP driver in `qa/lib/cdp.mjs` opens 25 routes in headless Chrome. It tests the title, Cloud Ferry, Chief, Midnight Masquerade, Sticker Studio, raid practice, Dig & Forge rehearsal,
+The CDP driver in `qa/lib/cdp.mjs` opens 26 routes in headless Chrome. It tests the title, Cloud Ferry, Passport, Chief, Midnight Masquerade, Sticker Studio, raid practice, Dig & Forge rehearsal,
 Nook, Double Take, Moonberry Cup, Lantern Night, Comics, Arcade and its six games, Hunt, Den, Prowl, Glow, Kin and Glyphs at desktop and phone sizes,
 first against the live testnet and again with the testnet unresolvable.
-The full run covers 100 cases. The quick run covers the 25 live desktop cases.
+The full run covers 104 cases. The quick run covers the 26 live desktop cases.
 Canvas checks sample actual painted colors, and the arcade cover sheet must decode.
 
 For deeper checks, run the following commands against a local build or dev server. The title, arrival, pair art,
@@ -133,10 +133,15 @@ They use isolated profiles, local reports, intercepted orders and synthetic rece
 The Daily check uses the dev server with synthetic Chiefs, trapped orders and a controlled clock.
 The rehearsal runs against a production preview and verifies all nine steps, both choices on the outing,
 the storage boundary, touch rotation and a keyboard run. Both scripts block outside requests.
-The ferry checks cover guest entry and return, all 32 destinations, keyboard and touch controls,
+The ferry checks cover guest entry and return, all 33 destinations, keyboard and touch controls,
 the mid-game overlay, idle drawing, profile changes and unavailable storage. The save fixtures need
 the dev server. Use `FERRY_SHOTS`, `FERRY_ENTRY_SHOTS` or `FERRY_SAVE_SHOTS` for captures.
 Run `FERRY_SIZES=1 node qa/ferry.mjs http://127.0.0.1:5298/` to check all seven island selections at 32 sizes.
+The Passport tour earns six stamps through play on a small phone, checks the book after a reload,
+uses a keyboard on desktop and tests a rotating, throttled phone. Set `PASSPORT_SIZES=1` to check
+each stop at 28 sizes. Use `PASSPORT_SHOTS` to save the tour or the two-tab save fixtures.
+The art, profile and sound checks use the dev server. The sound check uses muted Chrome and a
+silent output for the live graph. It leaves the computer’s audio settings alone.
 The studio tests cover both eye colors, custom markings, comparison, keyboard controls, recoverable saves,
 legacy visits, mirrored photo poses and downloaded character sheets. The art, visit and recovery fixtures
 use the dev server. Use `COLOR_SHOTS`, `CHIEF_SHEET_SHOTS`, `TRUE_ART_SHOTS` or `TRUE_VISIT_SHOTS`
@@ -153,6 +158,7 @@ The full Cup playtest wins all six duels using real inputs in disposable profile
 replay scrubbing, the response to a challenge and an exact tie. Use `CUP_WIDTH` to isolate 320, 568, 390 or 1440.
 The offline harness creates its own local server and
 exercises interrupted installation, updates and removal. Give it two builds to check a real upgrade.
+Set `OFFLINE_GPU=1` to use native graphics for a second run alongside software rendering.
 
 ```bash
 node qa/gate.mjs http://127.0.0.1:5193/
@@ -166,6 +172,10 @@ node qa/rehearsal.mjs http://127.0.0.1:5298/
 node qa/ferry.mjs http://127.0.0.1:5298/
 node --import tsx qa/ferry-entry.mjs http://127.0.0.1:5298/
 node qa/ferry-saves.mjs http://127.0.0.1:5193/
+PASSPORT_SIZES=1 node qa/passport.mjs http://127.0.0.1:5298/
+node qa/passport-saves.mjs http://127.0.0.1:5193/
+node qa/passport-art.mjs http://127.0.0.1:5193/
+node qa/taps.mjs http://127.0.0.1:5193/
 node qa/colors.mjs http://127.0.0.1:5298/
 COLOR_SIZES=1 node qa/colors.mjs http://127.0.0.1:5298/ 320
 node --import tsx qa/chief-sheet.mjs http://127.0.0.1:5298/

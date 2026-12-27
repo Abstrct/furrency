@@ -162,7 +162,7 @@ try {
     await hit('.cf-see-all'); await ready('.cf-directory[open]');
     await snap('directory'); await check('directory');
     const routes=await p.eval(`[...document.querySelectorAll('.cf-group a')].map(a=>[a.closest('.cf-group').dataset.group,a.hash])`);
-    assert.equal(new Set(routes.map(r=>r[1])).size,32);
+    assert.equal(new Set(routes.map(r=>r[1])).size,33);
     await p.key('Escape');
     await wait('!document.querySelector(".cf-directory[open]")');
     assert.equal(await p.eval('location.hash'),'#/ferry/den');
@@ -192,7 +192,7 @@ try {
       await ready('body[data-route="'+hash.split('/')[1]+'"] .screen-slot > .screen');
       const target={
         '#/nook/post':'.nk-copy-status','#/nook/catch':'.nk-catch','#/nook/favor':'.nk-wish',
-        '#/kin/spar':'.fg-dialog[open] .fg-result','#/cup':'.mc-lobby','#/curling':'.ic-launch',
+        '#/kin/spar':'.fg-dialog[open] .fg-result','#/cup':'.mc-lobby','#/curling':'.ic-launch','#/passport':'.ps-stamp',
         '#/arcade/lunch':'.ac-start','#/arcade/mole':'.ac-start','#/rehearsal':'.rh-scroll',
       }[hash];
       if(target) await ready(target);

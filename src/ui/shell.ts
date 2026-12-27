@@ -49,10 +49,18 @@ export function mountShell(app: HTMLElement, pact: () => void, explore: () => vo
     links.set(key, a);
     rail.append(a);
   }
+  // A guest who picked a stamp needs a route home after the last move.
+  // Use the Glow slot for the return ticket. Glow stays available in More.
+  const ticket=h('a',{class:'rail-stamps',href:'#/passport','aria-label':'Back to Passport',hidden:true},
+    glyph('ribbon',29,'currentColor'),'STAMPS');
+  links.get('glow')!.after(ticket);
+  let previous='';
   const moreMenu = h('div', { class: 'panel dark more-menu', hidden: true, 'aria-label': 'More' },
     h('button', { type:'button', class:'more-item more-ferry', 'aria-haspopup':'dialog',
       onclick:()=>{ setMore(false); moreBtn.focus({preventScroll:true}); explore(); } },
       glyph('roam',24,'var(--cyan)'),h('span',null,'EXPLORE',h('small',null,'CLOUD FERRY · ALL STOPS'))),
+    h('a',{class:'more-item more-passport',href:'#/passport'},glyph('ribbon',24,'#ffda61'),
+      h('span',null,'PASSPORT',h('small',null,'YOUR TRAVEL STAMPS'))),
     h('a', { class: 'more-item', href: '#/chief' }, glyph('shirt', 24, '#ff91ca'), h('span', null, 'MY CHIEF', h('small', null, 'LOOKS & OUTFITS'))),
     h('a', { class: 'more-item', href: '#/book' }, glyph('book', 24, 'var(--yellow)'), h('span', null, 'COMICS', h('small', null, 'YOUR STORY'))),
     h('a', { class: 'more-item', href: '#/arcade' }, glyph('arcade', 24, 'var(--cyan)'), h('span', null, 'ARCADE', h('small', null, 'SOLO & CHALLENGES'))),
@@ -251,6 +259,11 @@ export function mountShell(app: HTMLElement, pact: () => void, explore: () => vo
     toggleHowl,
     setRoute(name: string) {
       setMore(false);
+      const outing=previous==='passport' && ['nook','lantern','cup','curling','masquerade','practice'].includes(name);
+      previous=name;
+      ticket.hidden=!outing;
+      rail.classList.toggle('outing',outing);
+      moreMenu.classList.toggle('outing',outing);
       if (['visit','book','chief','pairs','lantern','cup'].includes(name)) name = 'nook';
       if (name === 'rehearsal') name = 'den';
       toggleHowl(false);

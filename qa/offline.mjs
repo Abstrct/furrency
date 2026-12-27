@@ -46,7 +46,8 @@ const server = createServer((req, res) => {
   } else if (route === 'nook.webp' && edition === 'broken') res.end('bad response');
   else res.end(readFileSync(join(site.dir, route)));
 });
-const browser = await launchChrome({extraArgs:[
+// Use OFFLINE_GPU=1 to compare native presentation with software GL.
+const browser = await launchChrome({gpu:process.env.OFFLINE_GPU==='1',extraArgs:[
   '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1',
   '--disable-background-networking',
 ]});
@@ -323,6 +324,27 @@ try {
     await tap('.ic-close');
     await healthy();
     console.log('Cold offline Star Curling, saved throw, three-medal finish and photo passed.');
+  }
+  if (initial.paths.some(path=>/^assets\/passport-.*\.js$/.test(path))) {
+    await p.close();
+    p=await open(320,568);
+    await p.goto(root+'#/passport');
+    await wait(ready);
+    const stamp='.ps-stamp[data-id="curling"][data-level="1"]';
+    await tap(stamp);
+    await screen('.ps-go[href="#/curling"]');
+    await tap('.ps-photo');
+    await screen('.ps-proof canvas');
+    await tap('.ps-close');
+    await p.reload();
+    await screen(stamp);
+    await tap(stamp);
+    await tap('.ps-go');
+    await screen('.ic-launch');
+    await p.eval('history.back()');
+    await screen(stamp);
+    await healthy();
+    console.log('Cold offline Passport, verified stamp, keepsake print, reload and return trip passed.');
   }
   if (initial.paths.some(path=>/^assets\/masquerade-.*\.js$/.test(path))) {
     await p.close();

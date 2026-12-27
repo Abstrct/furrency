@@ -44,7 +44,7 @@ for (const port of ports) {
 }
 // These exact routes also exclude ids, saved links and implicit commands.
 const expected = [
-  'nook','nook/catch','nook/favor','book','chief','masquerade','stickers','pairs/sample','nook/post',
+  'nook','nook/catch','nook/favor','book','passport','chief','masquerade','stickers','pairs/sample','nook/post',
   'lantern', ...errands.map(e=>'lantern/'+e.id), 'cup',
   'arcade','curling','rush','delivery','flowers','arcade/lunch','arcade/mole',
   'practice','rehearsal','kin','kin/spar','glyphs','den','hunt','prowl','glow',

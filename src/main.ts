@@ -32,6 +32,7 @@ const MAKERS: Record<string, () => Promise<(ctx: Ctx) => Screen>> = {
   lantern: () => import('./screens/lantern').then((m) => m.lantern),
   nook: () => import('./screens/nook').then((m) => m.nook),
   ferry: () => import('./screens/ferry').then((m) => m.ferry),
+  passport: () => import('./screens/passport').then(m=>m.passport),
   visit: () => import('./screens/nook').then((m) => m.nook),
   pairs: () => import('./screens/pairs').then((m) => m.pairs),
   cup: () => import('./screens/cup').then((m) => m.cup),
@@ -232,8 +233,10 @@ async function boot() {
   b?.classList.add('gone');
   setTimeout(() => b?.remove(), 900);
   document.addEventListener('pointerdown', () => { ambience.start(); }, { once: true });
-  // every comic button answers with a little click
-  document.addEventListener('pointerdown', (e) => { if ((e.target as HTMLElement)?.closest?.('.cbtn, .rail a, .choice, .callcard, .kinrow, .prey')) audio.click(); });
+  // Touch becomes an audio gesture on release. A click also includes keyboard activation.
+  document.addEventListener('click', (e) => {
+    if ((e.target as HTMLElement)?.closest?.('.cbtn, .rail a, .choice, .callcard, .kinrow, .prey')) audio.click();
+  }, true);
   // 1–6 jump between places (never while typing)
   const keys = ['den', 'hunt', 'prowl', 'glow', 'kin', 'glyphs'];
   document.addEventListener('keydown', (e) => {

@@ -38,6 +38,7 @@ export const directory: Record<Port,Stop> = {
       ticket('Play catch','#/nook/catch','fur'),
       ticket('Pal’s favor','#/nook/favor','ribbon'),
       ticket('Comic book','#/book','book'),
+      ticket('Passport','#/passport','roam'),
     ],
   },
   studio: {

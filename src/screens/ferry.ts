@@ -31,8 +31,12 @@ export function ferry(ctx:Ctx,dismiss?:()=>void):Screen {
   }
   const all=h('button',{class:'cf-see-all',type:'button','aria-haspopup':'dialog',onclick:()=>list()},
     glyph('book',18),'All stops');
+  const passport=h('a',{class:'cf-passport',href:'#/passport',onclick:(e:MouseEvent)=>{
+    if(e.metaKey || e.shiftKey || e.ctrlKey || e.altKey || e.button)return;
+    e.preventDefault();audio.click('pop');dismiss?.();ctx.go('#/passport');
+  }},glyph('roam',19),'Passport');
   const head=h('header',{class:'cf-head'},dismiss ?
-    h('button',{class:'cf-exit',type:'button',onclick:dismiss},glyph('back',18),'Back') : home,title,all);
+    h('button',{class:'cf-exit',type:'button',onclick:dismiss},glyph('back',18),'Back') : home,title,passport,all);
   const fox=h('p',{class:'cf-line'});
   const speech=h('div',{class:'cf-fox'},kinIcon(3,118,{still:true}),h('div',null,h('strong',null,'Comet Fox'),fox));
   const ticket=h('div',{class:'cf-ticket',id:'cf-ticket'});
