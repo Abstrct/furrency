@@ -1,11 +1,12 @@
 /* The clash, drawn as a split comic page: your pack on the left (cyan), theirs on the right (pink),
  * a jagged crack between. Four lanes run across — STAR, SKY, ROOT, TIDE — so who can reach whom
- * reads at a glance. Their totems stand at the far right. Blows fly as beams with POW and slashes;
- * the fallen tumble out with a K.O. */
+ * reads at a glance. Their totems stand at the far right. The strike effects refer only to confirmed contacts. */
 import { INK, PAPER, burst, letter, FONT_BOOM } from '../art/ink';
 import { drawKin } from '../art/totem';
 import { headAt } from '../art/beast';
-import { Fx } from '../art/fx';
+import { entrance } from '../art/pounce';
+import { celebrate, souvenir, type Spoils } from '../art/raid-spoils';
+import { VolleyArt } from './prowl-hits';
 import { layer, type Hit, type Scene } from '../art/stage';
 import { paintSky } from '../art/prowl-sky';
 import { drawGlyph } from '../ui/glyphs';
@@ -13,7 +14,7 @@ import { REALM_COLOR, REALMS, lore, type Realm } from '../lore';
 import { seedOf } from './den';
 
 export interface Fighter { id: string; type: number; zone: Realm | 'totem'; hp: number; maxHp: number; asleep: boolean; hidden: boolean; king: boolean; guard: boolean; reachable?: boolean }
-export interface ClashView { ours: Fighter[]; theirs: Fighter[]; oursName: string; theirsName: string; atk: string | null; mark: string | null; guardOf: string | null; abroad: boolean; defending: boolean; snatch: number | null; noFoe: boolean }
+export interface ClashView { ours: Fighter[]; theirs: Fighter[]; oursName: string; theirsName: string; atk: string | null; mark: string | null; guardOf: string | null; abroad: boolean; defending: boolean; snatch: number | null; noFoe: boolean; end?: Spoils }
 
 const LANES: Realm[] = ['star', 'sky', 'root', 'tide'];
 
@@ -74,43 +75,29 @@ function perch(c:CanvasRenderingContext2D,x:number,y:number,size:number,enemy:bo
 
 export class ProwlScene implements Scene {
   view: ClashView = { ours: [], theirs: [], oursName: '', theirsName: '', atk: null, mark: null, guardOf: null, abroad: false, defending: false, snatch: null, noFoe: true };
-  fx = new Fx();
+  private action = new VolleyArt();
   onPick: (id: string, side: 'ours' | 'theirs') => void = () => {};
   hovered: string | null = null;
   inset = { top: 70, bottom: 190 };
   private backdrop = new Map<string,HTMLCanvasElement>();
-  releaseSky() { this.backdrop.clear();this.pos.clear(); }
+  releaseSky() { this.backdrop.clear();this.pos.clear();this.action.clear();this.arrival=0; }
   private bounds='';
   private pos = new Map<string, { x: number; y: number; s: number }>();
-  private falling = new Map<string, { t: number; type: number; x: number; y: number; s: number; enemy: boolean }>();
-  private flash = new Map<string, number>();
-  private lunge = new Map<string, number>();
+  private arrival=0;
+  private selectedAt=0;
+  private area={w:1,top:0,height:1};
+  private aimedAt=(id:string)=>this.head(id);
 
-
-  set(v: ClashView) { this.view = v; }
-  head(id: string) { const p = this.pos.get(id); if (!p) return null; const a = headAt(p.s); return { x: p.x + a.dx, y: p.y + a.dy, s: p.s }; }
-
-  /** A blow: a beam from striker to the one it lands on, then the words. */
-  blow(from: string, to: string, o: { ours: boolean; miss?: boolean; dmg?: number; blocked?: boolean; felled?: boolean; word?: string }) {
-    const a = this.head(from), b = this.head(to);
-    if (!a || !b) return;
-    this.lunge.set(from, 1);
-    this.fx.beam(a.x, a.y, b.x, b.y, o.ours ? '#FFE53B' : '#FF2E88');
-    setTimeout(() => {
-      if (o.miss) { this.fx.word(o.word || 'MISS', b.x, b.y - b.s * 1.05, '#FFF8E7', 44, '#B89BFF'); return; }
-      this.flash.set(to, 1);
-      this.fx.slash(b.x, b.y, o.ours ? '#FFE53B' : '#FF2E88', b.s * 0.9);
-      this.fx.sparks(b.x, b.y, 14, o.ours ? '#FFE53B' : '#FF2E88');
-      this.fx.word(o.blocked ? 'BLOCK!' : o.dmg && o.dmg >= 2 ? 'WHAM!' : 'POW!', b.x + (o.ours ? -50 : 50), b.y - b.s * 1.05, '#FFE53B', 54, o.blocked ? '#22E4FF' : '#FF2E88');
-      if (o.dmg) this.fx.word(`−${o.dmg}`, b.x + b.s * 0.7, b.y - b.s * 0.2, '#FFF8E7', 30, INK);
-    }, 260);
+  set(v: ClashView) {
+    if(this.view.atk!==v.atk)this.selectedAt=performance.now();
+    this.view=v;
   }
-  fall(id: string) {
-    const p = this.pos.get(id);
-    const f = [...this.view.ours, ...this.view.theirs].find((x) => x.id === id);
-    if (!p || !f || this.falling.has(id)) return;
-    this.falling.set(id, { t: 0, type: f.type, x: p.x, y: p.y, s: p.s, enemy: this.view.theirs.includes(f) });
-    this.fx.word('K.O.!', p.x, p.y - p.s * 1.4, '#FFF8E7', 60, '#FF2E88');
+  head(id:string) {
+    const p=this.pos.get(id);
+    return p ? {x:p.x,y:p.y+headAt(p.s).dy,s:p.s} : null;
+  }
+  volley(report:Parameters<VolleyArt['tell']>[1]) {
+    this.action.tell(this.view,report,this.area,this.aimedAt);
   }
 
   draw(ctx: CanvasRenderingContext2D, w: number, h: number, t: number, dt: number, hits: Hit[]) {
@@ -121,6 +108,28 @@ export class ProwlScene implements Scene {
     if(this.bounds!==bounds || t===0) this.pos.clear();
     this.bounds=bounds;
     const height = Math.max(4, bot - top);
+    const now=performance.now(),still=t===0;
+    this.area={w,top,height};
+    if(!this.arrival)this.arrival=now;
+    if(v.end && (still || !this.action.finishing(now))) {
+      // A postcard between the two docks, never a new target. The receipt
+      // and navigation are live even during the last tumble.
+      this.pos.clear();
+      const y=Math.max(0,top-38),space=Math.max(1,bot-y);
+      const end=v.end;
+      layer(ctx,this.backdrop,'sky',w,h,c=>{
+        c.fillStyle='#1d1339';c.fillRect(0,0,w,h);
+        c.save();c.translate(0,y);c.beginPath();c.rect(0,0,w,space);c.clip();
+        souvenir(c,w,space,end);
+        c.restore();
+      },JSON.stringify([y,space,end]));
+      if(!still && end.kind==='loot'){
+        ctx.save();ctx.translate(0,y);ctx.beginPath();ctx.rect(0,0,w,space);ctx.clip();
+        celebrate(ctx,w,space,t);ctx.restore();
+      }
+      return;
+    }
+    this.action.begin(now,still);
     const narrow = w < 700;
     const mid = narrow && v.theirs.some(f=>f.zone==='totem') ? w*.43 : w*.5;
     // Give the action the space. Empty realms keep a small, ordered strip
@@ -139,6 +148,7 @@ export class ProwlScene implements Scene {
     layer(ctx,this.backdrop,'sky',w,h,c=>{
       arenaSky(c,w,h,mid,top,bot,lanes,v.noFoe);
     },[top,bot,mid,v.noFoe,...active].join('/'));
+    if(!still)this.action.finishLines(ctx,now,this.area);
     // names
     const name = (text: string, x: number, align: 'left' | 'right') => {
       ctx.font = '26px ' + FONT_BOOM;
@@ -188,7 +198,7 @@ export class ProwlScene implements Scene {
     place(v.ours, 'ours');
     place(v.theirs, 'theirs');
     const alive = new Set([...v.ours, ...v.theirs].map((f) => f.id));
-    for (const id of [...this.pos.keys()]) if (!alive.has(id) && !this.falling.has(id)) this.pos.delete(id);
+    for (const id of [...this.pos.keys()]) if (!alive.has(id)) this.pos.delete(id);
 
     // the guard tether
     if (v.guardOf && v.mark) {
@@ -209,9 +219,10 @@ export class ProwlScene implements Scene {
     const drawSide = (list: Fighter[], enemy: boolean) => {
       for (const f of [...list].sort((a, b) => (this.pos.get(a.id)?.y || 0) - (this.pos.get(b.id)?.y || 0))) {
         const p = this.pos.get(f.id); if (!p) continue;
-        if (this.falling.has(f.id)) continue;
         const isAtk = v.atk === f.id, isMark = v.mark === f.id, hov = this.hovered === f.id;
         perch(ctx,p.x,p.y,p.s,enemy);
+        const enter=still||f.asleep||f.zone==='totem'?1:(now-(isAtk?Math.max(this.arrival,this.selectedAt):this.arrival))/720;
+        if(enter<1)entrance(ctx,{x:p.x,y:p.y+headAt(p.s).dy,s:p.s},f.type,enter);
         if (isAtk || isMark || hov) {
           const hd = headAt(p.s);
           ctx.save();
@@ -222,35 +233,25 @@ export class ProwlScene implements Scene {
           ctx.restore();
           if (isMark) for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + t; ctx.save(); ctx.strokeStyle = INK; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(p.x + Math.cos(a) * p.s * 0.5, p.y + hd.dy + Math.sin(a) * p.s * 0.5); ctx.lineTo(p.x + Math.cos(a) * p.s * 0.78, p.y + hd.dy + Math.sin(a) * p.s * 0.78); ctx.stroke(); ctx.restore(); }
         }
-        const fl = this.flash.get(f.id) || 0; if (fl) this.flash.set(f.id, Math.max(0, fl - dt * 3));
-        const lg = this.lunge.get(f.id) || 0; if (lg) this.lunge.set(f.id, Math.max(0, lg - dt * 2.2));
         ctx.save();
         if (enemy && v.atk && f.reachable === false && !isMark) ctx.globalAlpha = 0.5;
-        const dx = Math.sin(lg * Math.PI) * 26 * (enemy ? -1 : 1);
-        drawKin(ctx, f.type, p.x + dx, p.y, p.s, { t, seed: seedOf(f.id), asleep: f.asleep, hidden: f.hidden, enemy, crown: f.king, flash: fl, hp: f.maxHp ? f.hp / f.maxHp : 1 });
+        if(enter<1) {
+          const pop=Math.sin(Math.PI*enter)*(1-enter);
+          ctx.translate((enemy?-1:1)*pop*p.s*.13,-pop*p.s*.2);
+        }
+        this.action.pose(ctx,f.id,p);
+        drawKin(ctx,f.type,p.x,p.y,p.s,{ t,seed:seedOf(f.id),asleep:f.asleep,hidden:f.hidden,enemy,crown:f.king,hp:f.maxHp ? f.hp/f.maxHp : 1 });
         ctx.restore();
         if (f.guard) drawGlyph(ctx, 'guard', p.x - p.s * 0.48, p.y - p.s * 0.25, p.s * 0.28, PAPER, 3.2);
         if (enemy && v.atk && f.reachable) drawGlyph(ctx, 'pounce', p.x + p.s * 0.45, p.y - p.s * 1.1, p.s * 0.24, '#FFE53B', 3);
         // fur as hearts, the same sign as everywhere else
         const pips = Math.min(f.maxHp, 10), hs = Math.min(18, p.s * 1.25 / pips, Math.max(7, p.s * .17));
         for (let k = 0; k < pips; k++) heart(ctx, p.x - (pips - 1) * hs * 0.55 + k * hs * 1.1, p.y + Math.min(19, p.s * .2), hs, k < f.hp ? '#FF2E88' : '#3a2a50');
-        hits.push({ id: f.id, x: p.x, y: p.y - p.s * 0.6, r: Math.max(21, p.s * .6) });
+        if(!v.end)hits.push({ id: f.id, x: p.x, y: p.y - p.s * 0.6, r: Math.max(21, p.s * .6) });
       }
     };
     drawSide(v.ours, false);
     drawSide(v.theirs, true);
-
-    // the fallen tumble out of the panel
-    for (const [id, f] of this.falling) {
-      f.t += dt;
-      if (f.t > 1.4) { this.falling.delete(id); continue; }
-      ctx.save();
-      ctx.globalAlpha = Math.max(0, 1 - f.t / 1.4);
-      ctx.translate(f.x + (f.enemy ? 1 : -1) * f.t * 120, f.y + f.t * f.t * 260);
-      ctx.rotate((f.enemy ? 1 : -1) * f.t * 2.2);
-      drawKin(ctx, f.type, 0, 0, f.s, { t, seed: seedOf(id), enemy: f.enemy, flash: Math.max(0, 1 - f.t * 2) });
-      ctx.restore();
-    }
 
     // The countdown lives between the names, clear of every target.
     if (v.snatch != null) {
@@ -267,7 +268,7 @@ export class ProwlScene implements Scene {
       burst(ctx, mid, top - 24, 26, '#FFE53B', 10, 4, 7, t * 0.4);
       letter(ctx, 'VS', mid, top - 24, 24, INK, { shadow: 'none', outline: 0.01 });
     }
-    this.fx.draw(ctx, dt);
+    this.action.draw(ctx,now,this.area,still,this.aimedAt);
   }
 
   private target(id: string, x: number, y: number, s: number, dt: number) {
@@ -278,7 +279,7 @@ export class ProwlScene implements Scene {
   }
 
   pick(hit: Hit | null) {
-    if (!hit) return;
+    if (!hit || this.view.end) return;
     const ours = this.view.ours.some((f) => f.id === hit.id);
     this.onPick(hit.id, ours ? 'ours' : 'theirs');
   }

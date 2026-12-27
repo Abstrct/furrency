@@ -6,12 +6,14 @@ import { drawKin } from '../art/totem';
 import { Fx } from '../art/fx';
 import { layer, type Hit, type Scene } from '../art/stage';
 import { drawGlyph } from '../ui/glyphs';
+import { drawPin } from '../ui/kin-pins';
 import type { KinCue } from '../game/personality';
 import { REALM_COLOR, beastName, type Realm } from '../lore';
 import { KING, RING, ZONE_ORDER, denFrame, placeZone, zoneOf, type Spot, type Place, type DenFrame } from './den-layout';
 
 export interface DenUnit {
   id: string; type: number; zone: Realm; slot: number; totem: boolean;
+  nickname?: string; pin?: number;
   building: number | null; asleep: boolean; hidden: boolean; hp: number; maxHp: number;
   king: boolean; guarding: boolean; work?: number | null; workKind?: 'dig' | 'forge' | null; eta?: string | null;
 }
@@ -102,7 +104,7 @@ export class DenScene implements Scene {
   private idle(c: CanvasRenderingContext2D, id: string, type: number, x: number, y: number, s: number, t: number) {
     if (this.still.matches || this.reaction?.id === id) return;
     const bee = id === 'preview' && this.beeVisitor?.type === type ? this.beeVisitor : null;
-    const phase = bee ? bee.age : (t + type * .71) % 7.5;
+    const phase = bee ? bee.age : (t + type * .71 + (id==='preview' ? 0 : seedOf(id)*.89)) % 7.5;
     if (phase >= 1) return;
     const k = Math.sin(phase * Math.PI) ** 2;
     const recoil = bee && type === 1;
@@ -270,9 +272,21 @@ export class DenScene implements Scene {
         if (intro <= 0) continue;
         ctx.save();
         if (intro < 1) { const k = 1 - Math.pow(1 - intro, 3); ctx.translate(p.x, p.y); ctx.scale(k, 0.6 + 0.4 * k); ctx.translate(-p.x, -p.y); }
-        if (!u.asleep && u.building == null && !fl && !lg) this.idle(ctx, u.id, u.type, p.x, p.y, p.s, t);
+        if (!u.asleep && u.building == null && !fl && !lg) {
+          // A couple of steps within the unit's existing footprint only.
+          // Leave the hit circle planted, and hold still for inspection.
+          if (!still && !u.king && !u.totem && !u.guarding && !sel && !hov && slot.room > p.s * 1.5) {
+            const stroll=(t + seedOf(u.id)*2.57)%11;
+            if (stroll<4) {
+              const step=Math.sin(stroll * Math.PI / 2);
+              ctx.translate(Math.min(6,p.s*.08)*step**3, -Math.min(2,p.s*.03)*Math.abs(step*Math.sin(stroll*Math.PI*3)));
+            }
+          }
+          this.idle(ctx,u.id,u.type,p.x,p.y,p.s,t);
+        }
         this.pose(ctx, u.id, p.x, p.y, p.s);
         drawKin(ctx, u.type, p.x, p.y, p.s, { t, seed: seedOf(u.id), asleep: u.asleep, hidden: u.hidden, building: u.building, flash: fl, enemy: v.enemy, crown: u.king, hp: u.maxHp ? u.hp / u.maxHp : 1, lunge: still ? 0 : Math.sin(lg * Math.PI) });
+        if (u.pin && p.s>=30) drawPin(ctx,u.pin,p.x+p.s*.31,p.y-p.s*.28,Math.max(11,Math.min(25,p.s*.25)));
         ctx.restore();
         this.flourish(ctx, u.id, p.x, p.y, p.s);
         const progress = u.building ?? (u.asleep ? null : u.work);
@@ -530,16 +544,16 @@ function freeRing(ctx: CanvasRenderingContext2D, x: number, y: number, s: number
 }
 
 function tagUnder(ctx: CanvasRenderingContext2D, u: DenUnit, x: number, y: number, strong: boolean) {
-  const label = u.building != null ? `CALL ${Math.round(u.building * 100)}%` : beastName(u.type);
+  const label = u.building != null ? `CALL ${Math.round(u.building * 100)}%` : u.nickname || beastName(u.type);
   ctx.save();
   ctx.font = `${strong ? 18 : 15}px ${FONT_BOOM}`;
-  const tw = ctx.measureText(label).width + 14;
+  const tw = Math.min(112,ctx.measureText(label).width) + 14;
   const ty = y + 6;
   ctx.globalAlpha = strong ? 1 : 0.85;
   ctx.fillStyle = INK; ctx.fillRect(x - tw / 2, ty, tw, strong ? 22 : 19);
   ctx.fillStyle = u.asleep ? '#9a90b0' : u.totem ? '#FFE53B' : '#22E4FF';
   ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-  ctx.fillText(label, x, ty + 2);
+  ctx.fillText(label, x, ty + 2, tw-14);
   // hearts
   if (u.maxHp && u.hp < u.maxHp && u.building == null) {
     ctx.font = `12px ${FONT_UI}`; ctx.fillStyle = '#FF2E88';

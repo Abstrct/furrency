@@ -4,6 +4,7 @@ import { drawBeast } from './beast';
 import { stillInk } from './ink';
 import { halo } from './paper-lantern';
 import { studio, type Studio, plum, gold, rose, vanilla } from './pair-scenes';
+import { defenseRelic, type DefenseArt } from './raid-spoils';
 
 export type EndingArt='loot'|'empty'|'retreat'|'defeat';
 const skies={
@@ -11,6 +12,9 @@ const skies={
   empty:['#2441a8','#00adcb','#9fe372'],
   retreat:['#613b9d','#fc8166','#ffde6e'],
   defeat:['#222450','#5050a8','#a08cbb'],
+  held:['#123557','#0ca7a9','#8bf789'],
+  withdrew:['#381b86','#2b7ad1','#b4b4ff'],
+  stolen:['#251949','#694487','#e1657b'],
 };
 const ice='#9efcff';
 
@@ -64,9 +68,9 @@ function brokenCrown(b:Studio) {
   oval(38,0,12,15,rose,7);
 }
 
-function paint(c:CanvasRenderingContext2D,kind:EndingArt) {
+function paint(c:CanvasRenderingContext2D,kind:EndingArt|DefenseArt) {
   const b=studio(c),{at,shape,box,line,oval,gradient,spark,star}=b;
-  const loss=kind==='defeat', exit=kind==='retreat', win=kind==='loot';
+  const loss=kind==='defeat'||kind==='stolen', exit=kind==='retreat', win=kind==='loot';
   c.lineJoin=c.lineCap='round';
   box(0,0,360,360,0,gradient(0,360,...skies[kind]));
   if(!loss){
@@ -87,6 +91,12 @@ function paint(c:CanvasRenderingContext2D,kind:EndingArt) {
       else if(i%5) box(-5,-13,11,23,3,[rose,ice,gold,vanilla][i%4],3);
       else star(0,0,15,-.2);
     });
+  }
+  if(kind==='held'||kind==='stolen'||kind==='withdrew') {
+    oval(184,322,132,19,'#130d497a');
+    const theft=kind==='stolen';
+    at(184,theft?263:242,theft?1.04:1.16,kind==='withdrew'?.09:-.13,()=>defenseRelic(b,kind));
+    return;
   }
   const angle=win?-.11:exit?.08:loss?-.12:-.03;
   at(144,326,1,angle,()=>{
@@ -127,7 +137,7 @@ function paint(c:CanvasRenderingContext2D,kind:EndingArt) {
 
 // stable() paints the UI into detached elements every block. Draw a panel
 // only when it's actually mounted, and give identical panels the same key.
-export function fieldPanel(kind:EndingArt) {
+export function fieldPanel(kind:EndingArt|DefenseArt) {
   const canvas=document.createElement('canvas');
   canvas.width=canvas.height=360;
   canvas.dataset.sig='ending-'+kind;

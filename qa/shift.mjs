@@ -9,6 +9,10 @@ assert(base.protocol==='http:' && ['127.0.0.1','localhost'].includes(base.hostna
 
 async function scenarios({me,rival,paw,job,load,typeOf,txq,empire}) {
   const {live}=await load('chain/live'), {pow}=await load('pow/pow'), {leader}=await load('core/leader');
+  const {dailyLead}=await load('game/shift-live'), {renameKin}=await load('game/kin-bonds');
+  const {wallet}=await load('wallet/wallet');
+  window.dailyHint=()=>dailyLead(me);
+  window.nick=()=>renameKin(me.playerId,'5-15','Cinnamon-Swirl');
   window.show('chief');
   localStorage.setItem('furrency.path.done.'+me.playerId,'1');
   const clock = Date.UTC(2026,11,26,20,15), deadline = Date.UTC(2026,11,27)/1000;
@@ -24,15 +28,19 @@ async function scenarios({me,rival,paw,job,load,typeOf,txq,empire}) {
     document.dispatchEvent(new Event('visibilitychange'));
   };
   window.shift = phase => {
-    now = phase==='tomorrow' || phase==='expired' ? clock+86400000 : phase==='growing'?clock-86400000:clock;
+    const offset=phase==='skipped'?3:phase==='tomorrow' ? 1 : phase==='growing'?-1:0;
+    const last=['sixth','heating','sent','unpaid','settled'].includes(phase);
+    now = clock+offset*86400000;
     Object.assign(live,{height:101,lastBlockAt:Date.now(),state:phase==='offline'?'down':'live'});
+    if (phase==='linking') Object.assign(live,{height:0,lastBlockAt:0,state:'connecting'});
     leader.isLeader=true;
     window.locked=phase==='locked';
     paw.playerId=phase==='switch' ? rival.playerId : me.playerId;
     Object.assign(pow.settings,{enabled:phase!=='paused',autoSubmit:phase!=='manual'});
     pow.tasks.clear();
     if (phase==='switch') { window.show('den'); return; }
-    const holding = ['new','calling','callUnknown','growing','settled'].includes(phase) ? 0 : phase==='paid'?3:2;
+    const holding = ['new','calling','callUnknown','growing','settled','unpaid','raided'].includes(phase) ? 0 :
+      phase==='paid'?3:last?1:2;
     Object.assign(me,{alpha:phase==='settled'?2000000n:1000000n,retained:250000n,ore:holding,online:true,
       capacity:phase==='low'?700000n:20000000n,load:500000n,structs:new Map([[king.id,king]])});
     me.planet.gridAttributes.ore=String(phase==='paid'?5:6);
@@ -43,26 +51,28 @@ async function scenarios({me,rival,paw,job,load,typeOf,txq,empire}) {
       if (phase==='callUnknown') queued.unknown={next:115,every:10};
       queued.msgs[0].value.structTypeId='14'; jobs.push(queued);
     }
-    for (const typeId of phase==='growing'?[14]:holding || phase==='settled' ? [14,15] : []) {
-      const id='5-'+typeId, type=typeOf(typeId), mine=typeId===14;
-      const online=!mine && ['paused','wait','active','manual','pending','claimUnknown'].includes(phase);
-      const won=mine && ['paid','full','settled'].includes(phase) || !mine && phase==='settled';
-      const progress=phase==='tomorrow'||won?0:phase==='growing'?1:mine?2:4;
-      const solvedToday=phase==='growing'||won;
+    for (const typeId of phase==='growing'?[14]:holding || last || phase==='raided' ? [14,15] : []) {
+      // Give the raided crew their own IDs. Their partial credit cannot
+      // become a second (final) step in the same UTC window.
+      const id='5-'+(phase==='raided'?typeId+20:typeId), type=typeOf(typeId), mine=typeId===14;
+      const online=!mine && ['paused','wait','active','manual','pending','claimUnknown','heating','sent'].includes(phase);
+      const won=mine ? ['paid','full'].includes(phase) || last : phase==='settled' || phase==='unpaid';
+      const progress=offset>0 || won ? 0 : phase==='growing'?1:mine?2:last?5:4;
+      const solvedToday=phase==='growing'||phase==='raided'||won;
       const nextStep=progress+1, required=mine?3:6;
       me.structs.set(id,{id,typeId,type,built:true,online,health:type.maxHealth,locationId:me.planetId,
         ambit:'land',slot:typeId-14,defenders:[]});
-      book[id]=phase==='missing' ? null : {playerId:me.playerId,height:phase==='tomorrow'?101:phase==='growing'?99:100,structId:id,
+      book[id]=phase==='missing' ? null : {playerId:me.playerId,height:100+offset,structId:id,
         planetId:me.planetId,kind:mine?'mine':'refine',required,progress,nextStep,solvedToday,online,attempt:'1',
-        activation:phase==='raid'?'under_raid':'',submission:'',deadline:deadline+(phase==='tomorrow'?86400:phase==='growing'?-86400:0),
+        activation:phase==='raid'?'under_raid':'',submission:'',deadline:deadline+offset*86400,
         job:online ? {step:nextStep} : null};
       if (online) {
         const ready = ['manual','wait'].includes(phase);
         pow.tasks.set(id,{id,playerId:me.playerId,objectId:id,kind:'refine',limit:1n,range:0,
-          best:ready ? {score:1n} : null, firstLegal:phase==='wait'?120:100, status:phase==='active'?'hashing':'idle',
+          best:ready ? {score:1n} : null, firstLegal:phase==='wait'?120:100, status:phase==='active'||phase==='heating'?'hashing':'idle',
           label:'HOWL · FORGE', deadline,hashes:0,rate:0,workers:0,blockStart:98});
-        if (phase==='pending'||phase==='claimUnknown') {
-          const j=job('StructOreRefineryComplete',phase==='pending'?'pending':'failed');
+        if (phase==='pending'||phase==='claimUnknown'||phase==='sent') {
+          const j=job('StructOreRefineryComplete',phase==='claimUnknown'?'failed':'pending');
           if (phase==='claimUnknown') j.unknown={next:110,every:10};
           j.msgs[0].value.structId=id;
           jobs.push(j);
@@ -73,7 +83,7 @@ async function scenarios({me,rival,paw,job,load,typeOf,txq,empire}) {
         if (phase==='unknown') j.unknown={next:110,every:10};
         j.msgs[0].value.structId=id; jobs.push(j);
       }
-      if (won && phase!=='full') {
+      if (won && phase!=='full' && (mine || phase!=='unpaid')) {
         const receipt=job(mine?'StructOreMinerComplete':'StructOreRefineryComplete','success',{height:99,events:[{type:'EventProduction',
           data:{action:'credited',creditedStep:required,payout:true,window:{deadline:String(deadline)},production:{required}}}]});
         receipt.msgs[0].value.structId=id; jobs.push(receipt);
@@ -94,6 +104,8 @@ async function scenarios({me,rival,paw,job,load,typeOf,txq,empire}) {
       j.updatedAt-=10000;
     }
     txq.jobs=jobs;
+    // Trigger the same scrapbook catch-up as restoring a Paw after a settlement.
+    if (phase==='settled') wallet.emit();
     empire.emit(); txq.emitLocal();
   };
   window.mark = {};
@@ -131,7 +143,7 @@ try {
         return read(r);
       };
     `});
-    const wait=expr=>p.waitFor(expr,{timeout:6000,every:45});
+    const wait=expr=>p.waitFor(expr,{timeout:10000,every:45});
     const q=sel=>'document.querySelector('+JSON.stringify(sel)+')';
     const word=txt=>wait(q('.den-shift')+'?.innerText.includes('+JSON.stringify(txt)+')');
     const shot=async name=>{if (process.env.SHIFT_SHOTS) await p.screenshot(join(process.env.SHIFT_SHOTS,w+'-'+name+'.png'));};
@@ -158,7 +170,7 @@ try {
     };
     const close=async()=>{await p.key('Escape');await wait('!'+q('.den-shift'));};
     const open=async()=>{await tap('.den-daily');await wait(q('.ds-art[width]')+' && mark.open');};
-    const fits=async()=>assert.deepEqual(await p.eval(`[...document.querySelectorAll('.ds-work,.ds-scroll,.den-shift, .ds-body,.ds-cta,.den-daily')].filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>e.className)`),[]);
+    const fits=async()=>assert.deepEqual(await p.eval(`[...document.querySelectorAll('.ds-work,.ds-scroll,.den-shift,.ds-body,.ds-cta,.den-daily,.dm-board,.dm-rails,.dm-slots,.dm-gold')].filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>e.className)`),[]);
     try {
       await p.goto(base+'#/den');
       await wait('!document.querySelector("#boot") && document.querySelector(".den-drill")');
@@ -166,28 +178,52 @@ try {
       await p.eval('('+fixtures.toString()+')('+scenarios.toString()+')');
       await phase('new'); await shot('home'); await open(); await word('CALL MOLE FIRST');
       const first=await p.eval('mark.open');
-      await fits(); await shot('new'); await tap('[data-action="call"]');
+      await fits(); await shot('new');
+      assert.equal(await p.eval('dailyHint().done'),0);
+      await tap('.ds-switch');
+      await wait(q('.dm-tile'));
+      const title=await p.eval(q('.dm-heading h3')+'.textContent');
+      await sleep(250);
+      await fits(); await shot('mail');
+      const rail=q('.dm-tile')+'.getAttribute("aria-label")';
+      const before=await p.eval(rail);
+      await tap('.dm-tile');
+      assert.notEqual(await p.eval(rail),before);
+      for(let i=0;i<13 && !await p.eval('!!'+q('.dm-end'));i++) await tap('.dm-help');
+      await word('DELIVERED!');
+      await sleep(600);
+      assert(!await p.eval('!!'+q('.dm-punch')));
+      assert.equal(await p.eval('dailyHint().done'),1);
+      await fits(); await shot('delivered');
+      await tap('.ds-switch');
+      await tap('[data-action="call"]');
       await wait(q('.den-dialog .callcard')+' && !'+q('.den-shift')); await shot('picker');
       await p.key('Escape'); await wait('!'+q('.den-dialog')); await open();
       for (const [key,text] of [['calling','PULSE 1/5'],['callUnknown','UNCONFIRMED'],['growing','STEP CREDITED'],['back','2/3']]) {
         await phase(key); await word(text); await fits(); await shot(key);
       }
-      await word('4/6');
+      await word('4/6'); await word('6 days in a row · 2 steps left');
       await close(); await shot('alerts');
       const alerts=await p.eval(q('.omens')+'.innerText');
       assert.match(alerts,/2\/3 DONE/); assert.match(alerts,/4\/6 DONE/);
-      await phase('crowd'); await tap('.den-pack [data-key="5-15"]');
+      await p.eval('nick()'); await phase('crowd'); await tap('.den-pack [data-key="5-15"]');
       const saved=await p.eval('[document.querySelector(".den-pack ul").scrollLeft,document.querySelector(".den-pack ul").scrollTop]');
       await shot('selected'); await open(); await close();
       assert(await p.eval(q('.den-pack [data-key="5-15"]')+'.ariaPressed==="true"'));
       assert.deepEqual(await p.eval('[document.querySelector(".den-pack ul").scrollLeft,document.querySelector(".den-pack ul").scrollTop]'),saved);
       await open();
       if (w<556) assert.equal(await p.eval(q('.ds-work')+'.dataset.worker'),'15','Show an exposed shard first');
+      await word('Cinnamon-Swirl'); await fits(); await shot('nickname');
       await tap('[data-worker="14"] .ds-cta');
       await wait(q('.den-pack [data-key="5-14"]')+'.ariaPressed==="true" && !'+q('.den-shift'));
       await open();
       for (const [key,text] of [['queued','NEXT BEAT'],['unknown','UNCONFIRMED'],['low','Short by 300'],['locked','PAW LOCKED'],['raid','UNDER PROWL'],['away','pack is away'],['paused','HOWL PAUSED'],['wait','WAITING TO SEND'],['active','HOWLING HERE'],['pending','SENT'],['claimUnknown','UNCONFIRMED'],['manual','AUTO CLAIM OFF']]) {
         await phase(key); await word(text); await fits();
+        if (key==='locked') {
+          assert(!await p.eval(q('.den-shift')+'.innerText.includes("Cinnamon-Swirl")'));
+          assert(await p.eval(q('.ds-switch')+'.disabled'));
+          assert.equal(await p.eval('dailyHint()'),null);
+        }
         if (['low','away','manual','active'].includes(key)) await shot(key);
       }
       await tap('[data-action="howl"]'); await wait(q('.howl:not([hidden])'));
@@ -196,7 +232,10 @@ try {
       await phase('back'); await open(); await phase('old'); await word('CHECKING TODAY');
       assert(!await p.eval(q('.omens')+'.innerText.includes("WAKE")'));
       await phase('missing'); await word('CHECKING TODAY');
+      await phase('raided'); await word('No shards left'); await word('another shard'); await fits(); await shot('raided');
+      await phase('linking'); await word('Checking your Den'); await word('CHECKING TODAY');
       await phase('offline'); await word('LINK DOWN'); await shot('offline');
+      assert.equal(await p.eval('dailyHint()'),null);
       assert(!await p.eval(q('.den-shift')+'.innerText.includes("2/3")'));
       const reads=await p.eval('window.reads');
       await tap('[data-action="read"]'); await word('Still waiting');
@@ -204,6 +243,10 @@ try {
       await phase('full'); await word('RUN COMPLETE');
       assert(!await p.eval(q('.den-shift')+'.innerText.includes("SHARD RECEIVED")'));
       await phase('paid'); await word('SHARD RECEIVED'); await shot('paid');
+      assert.equal(await p.eval('dailyHint().done'),2);
+      await tap('.ds-switch'); await tap('.dm-punch');
+      await word('TICKET STAMPED!'); await fits(); await shot('stamped');
+      await tap('.dm-slots button:not(:disabled)'); await word('STAMPED '); await tap('.ds-switch');
       await p.eval('window.count=0;new MutationObserver(m=>count+=m.length).observe(document.querySelector(".den-shift"),{attributes:true,subtree:true,childList:true,characterData:true})');
       await sleep(2200);
       assert.equal(await p.eval('count'),0);
@@ -211,10 +254,40 @@ try {
       assert(!await p.eval(q('.den-shift')+'.innerText.includes("SHARD RECEIVED")'));
       assert(!await p.eval(q('.omens')+'.innerText.includes("WAKE")'));
       await phase('tomorrow'); await word('FRESH RUN'); await shot('newday');
+      await word('Back to the first step');
+      assert.equal(await p.eval(q('[data-worker="15"] .ds-name b')+'.textContent'),'0/6 DONE');
+      await tap('.ds-switch'); await wait(q('.dm-tile')); assert.equal(await p.eval('dailyHint().done'),0);
+      assert.notEqual(await p.eval(q('.dm-heading h3')+'.textContent'),title);
+      assert.equal(await p.eval('document.querySelectorAll(".dm-slots button:enabled").length'),1);
+      await fits(); await shot('new-route');
+      await phase('skipped'); await word('READY TO WAKE');
+      assert.equal(await p.eval('dailyHint().done'),0);
+      assert(!await p.eval('!!'+q('.dm-tile')));
       await phase('switch'); await wait('!'+q('.den-shift')); await open(); await word('PRICKLE'); await shot('switch');
       assert(!await p.eval(q('.den-shift')+'.innerText.includes("JUNIPER")'));
-      await close(); await phase('back');
-      await phase('settled'); await open(); await word('Both Kin finished'); await word('ALPHA RECEIVED'); await shot('settled');
+      assert.equal(await p.eval('dailyHint()'),null);
+      await tap('.ds-switch'); await wait(q('.dm-tile'));
+      assert(!await p.eval('!!'+q('.dm-slots button:not(:disabled)')));
+      await close(); await phase('sixth');
+      await p.eval('location.hash="#/den/daily"');
+      await word('Last forge!'); await word('6 days in a row · 1 step left');
+      assert.equal(await p.eval('dailyHint().title'),'Last forge today');
+      await wait(q('.ds-art[width]')); await fits(); await shot('sixth');
+      for(const [key,text] of [['heating','HOWLING HERE'],['sent','SENT'],['unpaid','RUN COMPLETE']]) {
+        await phase(key); await word(text);
+        assert(!await p.eval(q('.den-shift')+'.innerText.includes("ALPHA RECEIVED")'));
+        assert(!await p.eval('!!'+q('.ds-gold')));
+        assert.notEqual(await p.eval('dailyHint().title'),'Your gold pass');
+      }
+      await phase('settled'); await word('Both Kin finished'); await word('ALPHA RECEIVED');
+      assert.equal(await p.eval('dailyHint().title'),'Your gold pass');
+      await shot('settled');
+      await tap('.ds-gold'); await word('MY FIRST RECORDED FORGE');
+      assert.equal(await p.eval(q('.dm-gold a')+'.hash'),'#/book/forge-99');
+      assert.notEqual(await p.eval('dailyHint().title'),'Your gold pass');
+      await sleep(160); await fits(); await shot('gold');
+      await tap('.dm-gold button'); await wait(q('.ds-keepsake'));
+      assert(!await p.eval('!!'+q('.ds-gold')));
       await tap('.ds-links button'); await wait('!'+q('.den-shift')+' && '+q('.den-day')+'.offsetWidth');
       await tap('.den-day'); await word('SHARD RECEIVED'); await close();
       await p.eval('location.hash="#/den/1-22"'); await wait(q('.den-pack')+'?.textContent.includes("PRICKLE")');
@@ -222,7 +295,7 @@ try {
       assert.deepEqual(p.exceptions,[]);
       assert.equal(await p.eval('orders'),0);
       assert(!p.requests.some(r=>r.method==='POST'));
-      console.log(w+'×'+h,keys?'keyboard':'touch','Daily, 2 Chiefs, spectator, review, wake and payout, rollover and idle passed',
+      console.log(w+'×'+h,keys?'keyboard':'touch','Daily, route, tickets, nickname, 2 Chiefs, spectator, review, payout, gold pass, rollover and idle passed',
         {first,...await p.eval('mark'),idleMutations:0});
     } catch(e) {
       console.error(w,e.stack,p.exceptions.slice(0,2),await p.eval('document.querySelector(".den-shift")?.innerText || document.body.innerText.slice(0,700)'));

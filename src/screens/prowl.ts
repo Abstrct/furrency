@@ -9,7 +9,9 @@ import { requestRetreat, submittingClaim } from '../ui/retreat';
 import { atDen, clearSky, orderContext, readyToLeave, riskAtHome, pulseGap, pile, snatchThreats } from '../game/raid-brief';
 import { raidOrders, raidStage, raidWaitLabel, raidWaitText } from '../game/raid-orders';
 import { briefing, choicePanel, settingsNote } from './prowl-brief';
-import { raidCard } from './raid-ending';
+import { defenseResult, privatePack, raidCard, raidPortrait, type ProwlResult } from './raid-ending';
+import { kinName } from '../game/kin-bonds';
+import { contact, volley } from '../game/volley';
 import type { Ctx, Screen } from './types';
 import { mountStage } from '../art/stage';
 import { ProwlScene, type Fighter } from '../scenes/prowl';
@@ -21,8 +23,9 @@ import { act, actionBlock } from '../game/actions';
 import { wallet } from '../wallet/wallet';
 import { txq, type TxJob } from '../wallet/queue';
 import { live } from '../chain/live';
-import { liveEnding, recentEnding, type RaidEnding } from '../game/raid-result';
+import { liveEnding, packPosition, recentEnding } from '../game/raid-result';
 import { onBookChange } from '../game/book';
+import { rememberTrip } from '../game/encounters';
 import { currentRaid, denRisk, fleetUnknown, raidReadiness, raidCaution, scoutStamp, tacticalChoices } from '../game/tactics';
 import { scoutPath } from '../game/scout-path';
 import { howlEtaWord, howlProgress } from '../pow/howl';
@@ -46,11 +49,12 @@ export function prowl(ctx: Ctx): Screen {
   const canvas = h('canvas', { class: 'stage' }) as HTMLCanvasElement;
   const warbarEl = h('div', { class: 'warbar', role: 'status' });
   const strikeEl = h('section', { class: 'strike', 'aria-label': 'Pounce' });
+  const report=h('p',{class:'sr',role:'status','aria-atomic':'true'});
   const frayList = h('ol');
   const fray = h('section', { class: 'panel dark fray', 'aria-label': 'Blows', hidden: true }, h('h2', { style: { fontSize: '22px', color: 'var(--yellow)' } }, 'BLOWS'), frayList);
   // No target yet. Give the player a way into a real hunt or a safe practice matchup.
   const welcome = h('section', { class: 'prowl-start', hidden: true });
-  const el = h('div', { class: 'screen prowl-view' }, canvas, warbarEl, strikeEl, fray, welcome);
+  const el = h('div', { class: 'screen prowl-view' }, canvas, warbarEl, strikeEl, fray, welcome, report);
   const tactics = h('dialog', { class: 'tactic-sheet', 'aria-label': 'Compare moves' });
   const map=briefing(), choice=choicePanel(()=>{
     if(left)return;
@@ -102,7 +106,11 @@ export function prowl(ctx: Ctx): Screen {
   const claims = new Map<string,()=>void>();
   let left = false;
   let rechecking = false;
-  let checkedTrip = '', ending: RaidEnding | null = null;
+  let checkedTrip = '', ending: ProwlResult | null = null;
+  let visit:{floor:number;leftAt?:number}|undefined;
+  let portrait:ReturnType<typeof raidPortrait>|undefined;
+  let privateOwner:string|undefined;
+  const ownName=(player:string,id:string,type:number)=>privatePack(player)?kinName(player,id,type):beastName(type);
 
   const me = () => empire.commander;
   const foe = (): PlayerState | null => (targetPid ? empire.players.get(targetPid) ?? null : null);
@@ -219,9 +227,14 @@ export function prowl(ctx: Ctx): Screen {
       if (!legal) { toast('That pairing changed. Check tactics again.', 'warn'); return; }
       atk = m.a.id; mark = m.t.id; chose = true; note = ''; armed = null; paint();
     };
-    const fighter = (unit: OwnedStruct, enemy: boolean) => h('span', { class: 'tactic-kin' },
-      kinIcon(unit.typeId, 44, { still: true, crown: isWyrm(unit), enemy }), h('span', null,
-        h('b', null, beastName(unit.typeId)), h('small', null, inRealm(unit.ambit), ' · ', unit.health, ' HP')));
+    const fighter = (unit: OwnedStruct, enemy: boolean) => {
+      const species=beastName(unit.typeId);
+      const name=enemy?species:ownName(p.playerId,unit.id,unit.typeId);
+      return h('span', { class: 'tactic-kin' },
+        kinIcon(unit.typeId,44,{ still:true,crown:isWyrm(unit),enemy }), h('span',null,
+          h('b',null,name),name!==species && h('small',null,species),
+          h('small',null,inRealm(unit.ambit),' · ',unit.health,' HP')));
+    };
     const openRoute=!inFight() && readyToLeave(p,f)==='open';
     const route = openRoute?'OPTIONAL HITS':!choices.length ? 'TRIP PREVIEW' : choices.some(m => m.goal) ? 'KING & GUARDS' : 'IN REACH';
     const a = p.structs.get(atk || ''), t = f.structs.get(mark || '');
@@ -343,8 +356,12 @@ export function prowl(ctx: Ctx): Screen {
   function offerGuard(g:OwnedStruct,w:OwnedStruct) {
     const p=me();if(!p || fightOn)return;
     const cost=g.type?.defendChangeCharge??0;
+    const friend=(u:OwnedStruct)=>{
+      const name=ownName(p.playerId,u.id,u.typeId),species=beastName(u.typeId);
+      return name===species?name:name+' ('+species+')';
+    };
     review('guard','Guard the king?',[
-      beastName(g.typeId)+' will guard '+beastName(w.typeId)+'. This is a live order even before you travel.',
+      friend(g)+' will guard '+friend(w)+'. This is a live order even before you travel.',
       g.ambit===w.ambit?'The guard can take a hit meant for your king.':'They are in different zones. The guard may miss the hit.',
       cost+' Pulse · '+pulseGap(cost,empire.charge(p))+'.',
     ],'Guard king',fresh=>{
@@ -477,7 +494,8 @@ export function prowl(ctx: Ctx): Screen {
     // a fight between two others: say whose, by name, not "THEIR → THEIR"
     const op = o ? empire.players.get(o) : undefined;
     const side = mine ? 'YOUR' : op ? `${playerName(op)}'S` : o ? `CHIEF ${o.split('-')[1] || o}'S` : 'THEIR';
-    return `${side} ${beastName(typeId || empire.ownerOf(id)?.structs.get(id)?.typeId || 0)}`;
+    const type=typeId || empire.ownerOf(id)?.structs.get(id)?.typeId || 0;
+    return side+' '+(mine && o ? ownName(o,id,type) : beastName(type));
   };
   function applyBlow(bw: Blow, height?: number) {
     const find = (id: string) => { for (const pl of empire.players.values()) { const st = pl.structs.get(id); if (st) return st; } return null; };
@@ -504,55 +522,51 @@ export function prowl(ctx: Ctx): Screen {
       const ours = attacker===p.playerId;
       told.unshift({ blow: bw, ours });
       if (told.length > 12) told.length = 12;
-      show(bw, ours);
+      const {head,bits}=tellBlow(bw,who);
+      report.textContent=[head,...bits.map(bit=>bit.text)].join(' · ');
+      show(bw);
     });
     paintFray(); paint();
   }
   /** The blow as the chain told it, in its order: every shot of the volley with its counters, burst
    * and answer, the recoil and spire, and only then the attacker's fall. */
-  function show(bw: Blow, ours: boolean) {
-    if (!bw.shots.length) return;
-    const fell = (id: string) => { if (fallen.has(id)) return; fallen.add(id); scene.fall(id); audio.thud(); stage?.shake(18); };
-    const back = (from: string, dmg: number) => scene.blow(from, bw.attackerId, { ours: !ours, dmg });
-    let at = 0;
-    const later = (f: () => void, step: number) => { laterOnTrip(f,at); at += step; };
-    for (const sh of bw.shots) {
-      later(() => scene.blow(bw.attackerId, sh.blockerId || sh.targetId, { ours, miss: sh.evaded, dmg: sh.damage, blocked: !!sh.blockerId, word: sh.evadedBy ? `${sh.evadedBy}!` : 'MISS' }), 280);
-      later(() => {
-        if (!sh.evaded) { audio.pow(); stage?.shake(sh.damage >= 2 ? 14 : 8); }
-        if (sh.blockerFelled && sh.blockerId) fell(sh.blockerId);
-        if (sh.targetFelled) fell(sh.targetId);
-      }, 300);
-      for (const c of sh.counters) if (c.dmg) later(() => back(c.by, c.dmg), 280);
-      if (sh.back) later(() => back(sh.targetId, sh.back), 280);
-      if (sh.rebound) later(() => back(sh.targetId, sh.rebound), 280);
+  function show(bw:Blow) {
+    if(!bw.shots.length)return;
+    const beats=volley(bw);
+    scene.volley(beats);
+    for(const hit of beats.strikes) {
+      if(hit.kind==='hit' || hit.kind==='guard') laterOnTrip(()=>{
+        audio.pow();stage?.shake(hit.damage>=2 ? 14 : 8);
+      },hit.at+contact);
     }
-    if (bw.recoil) later(() => back(bw.attackerId, bw.recoil), 280);
-    if (bw.attackerFelled) later(() => fell(bw.attackerId), 500);
-    const p = me(), f = foe();
-    const theirKing = wyrmOf(f)?.id, myKing = wyrmOf(p)?.id;
-    const felled = (id?: string) => !!id && bw.shots.some((sh) => sh.targetFelled && sh.targetId === id);
-    if (felled(theirKing)) laterOnTrip(() => { if (left) return; scene.fx.word(defending() ? 'SAVED!' : 'KING DOWN!', canvas.clientWidth * 0.5, canvas.clientHeight * 0.35, '#FFE53B', Math.min(90, canvas.clientWidth / 6), '#FF2E88'); audio.howl(0.12); }, 700);
-    if (felled(myKing) || (bw.attackerFelled && bw.attackerId === myKing)) laterOnTrip(() => !left && scene.fx.word('YOUR KING!', canvas.clientWidth * 0.5, canvas.clientHeight * 0.35, '#FFF8E7', Math.min(80, canvas.clientWidth / 6), '#0A0612'), 700);
-    // the canonical state once the show is over, never the animation's arithmetic
-    laterOnTrip(() => { if (p) void empire.refresh(p.playerId); if (f && f.playerId !== p?.playerId) void empire.refresh(f.playerId); }, at);
+    const p=me(),f=foe(),king=wyrmOf(f)?.id;
+    for(const fall of beats.falls) {
+      laterOnTrip(()=>{
+        if(fallen.has(fall.id))return;
+        fallen.add(fall.id);audio.thud();stage?.shake(18);
+      },fall.at);
+      if(fall.id===king)laterOnTrip(()=>audio.howl(.12),fall.at+420);
+    }
+    // Keep the refresh independent of rendering, including a hidden tab.
+    laterOnTrip(()=>{if(p)void empire.refresh(p.playerId);if(f && f.playerId!==p?.playerId)void empire.refresh(f.playerId);},beats.duration);
   }
   function finish(events: readonly { type: string; data?: unknown }[], height: number, source?:TxJob) {
     const p = me(), f = foe();
-    if (!p || !f || ending || !height) return;
-    const result=liveEnding(events,height,p,f,txq.jobs,source?raidFloor:Math.max(raidFloor,openedAtBlock),source);
+    if (left || !p || !f || ending || !height || !checkedTrip || identityOf(p,f)!==checkedTrip ||
+      wallet.active?.playerId!==p.playerId) return;
+    // Our queue proves our own trips. The other Chief's snatch or retreat
+    // comes through the live feed, never through our transaction callbacks.
+    const defendingHere=defending() || visit?.leftAt===height &&
+      f.fleet?.status==='onStation' && f.fleet.locationId===f.planetId;
+    if(defendingHere && source)return;
+    const result=defendingHere && visit ? defenseResult(events,height,p,f,visit.floor) :
+      liveEnding(events,height,p,f,txq.jobs,source?raidFloor:Math.max(raidFloor,openedAtBlock),source);
     if (!result) return;
     ending=result;raidFloor=result.height;
+    // The alarms listener already records incoming visits.
+    if(!('shards' in result))rememberTrip(p.playerId,f.playerId,result);
     fightOn=false;fightNote='';note='';armed=null;choice.close();
-    const burst = result.kind === 'retreat' ? 'RETREAT!' : result.kind === 'defeat' ? 'OUCH!' : result.kind === 'won' && result.seized ? 'SNATCH!' : 'CLEAR!';
     paint();
-    if(!canvas.hidden && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      const w=canvas.clientWidth,h=canvas.clientHeight;
-      const space=strikeEl.getBoundingClientRect().top-canvas.getBoundingClientRect().top;
-      const middle=space<h*.24?h*.45:space*.68;
-      scene.fx.word(burst,w*.5,middle,'#FFE53B',Math.min(86,w/6,middle/2.8),'#FF2E88');
-      if(result.kind==='won' && result.seized)scene.fx.fly('shard',w*.75,middle,w*.25,middle,12);
-    }
   }
   const offTx = live.onTx(tx => {
     if (tx.events.some(e => e.type === 'EventAttack')) hear(tx.events, tx.hash || String(tx.height), tx.height);
@@ -580,6 +594,10 @@ export function prowl(ctx: Ctx): Screen {
     const myK = wyrmOf(p);
     const ready = raidReadiness(p, f);
     if (!p) { line = wallet.active?.playerId ? 'READING…' : 'NO CHIEF'; if (!wallet.active?.playerId) btn = ['JOIN', () => ctx.pact(), 'pink']; }
+    else if (ending && 'shards' in ending) {
+      tone = ending.kind==='held'?'var(--green)':ending.kind==='withdrew'?'var(--cyan)':'var(--orange)';
+      line = ending.kind==='held'?'DEN DEFENDED':ending.kind==='withdrew'?'PROWLERS LEFT':'SHARDS TAKEN';
+    }
     else if (ending) {
       at = ending.kind === 'won' ? 4 : 0;
       tone = ending.kind === 'won' ? 'var(--green)' : ending.kind === 'retreat' ? 'var(--cyan)' : 'var(--orange)';
@@ -710,8 +728,11 @@ export function prowl(ctx: Ctx): Screen {
     if (a && t) {
       // the striker and the mark are buttons too: each press steps to the next (a keyboard path to the canvas)
       const cycle = (list: OwnedStruct[], cur: string, pick: (id: string) => void) => { if (!list.length) return; const i = list.findIndex((x) => x.id === cur); pick(list[(i + 1) % list.length].id); };
-      strike.append(h('div', { class: 'row center', style: { gap: '8px' } },
-        h('button', { type: 'button', class: 'chip fill', 'data-key': 'next-mine', 'aria-label': `Your kin: ${beastName(a.typeId)}. Next`, style: { '--c': 'var(--yellow)', fontSize: '15px', cursor: 'pointer' }, onclick: () => cycle(ourKin(p).filter((x) => x.online), a.id, chooseStriker) }, beastName(a.typeId), ' ⇄'),
+      const name=ownName(p.playerId,a.id,a.typeId);
+      const species=beastName(a.typeId);
+      const description=name===species?name:name+' · '+species;
+      strike.append(h('div', { class: 'row center prowl-pair', style: { gap: '8px' } },
+        h('button', { type: 'button', class: 'chip fill', 'data-key': 'next-mine', title:description, 'aria-label': `Your kin: ${description}. Next`, style: { '--c': 'var(--yellow)', fontSize: '15px', cursor: 'pointer' }, onclick: () => cycle(ourKin(p).filter((x) => x.online), a.id, chooseStriker) }, h('span',null,name), ' ⇄'),
         glyph('go', 22, '#FFF8E7', 3.4),
         h('button', { type: 'button', class: 'chip fill', 'data-key': 'next-theirs', 'aria-label': `Their kin: ${beastName(t.typeId)}. Next`, style: { '--c': 'var(--pink)', color: 'var(--paper)', fontSize: '15px', cursor: 'pointer' }, onclick: () => cycle(theirKin(f), t.id, chooseMark) }, beastName(t.typeId), ' ⇄')));
     }
@@ -781,16 +802,40 @@ export function prowl(ctx: Ctx): Screen {
     void resolveTarget();
     const p = me(), f = foe();
     const identity=identityOf(p,f);
+    if(el.dataset.rival!==(f?.playerId || ''))el.dataset.rival=f?.playerId || '';
+    const owner=p && privatePack(p.playerId)?p.playerId:undefined;
+    if(owner!==privateOwner) {
+      privateOwner=owner;portrait=undefined;report.textContent='';
+      tactics.close();tactics.replaceChildren();paintFray();
+    }
     if(identity!==checkedTrip) {
       revision++;checkedTrip=identity;syncing='';
-      scene.fx.bits.length=0;scene.releaseSky();
+      scene.releaseSky();
       arena=false;fightOn=false;note=fightNote='';guarding=guardAttempted=false;
       atk=mark=unheard=null;armed=null;chose=keepFighting=false;lastPress=0;
+      report.textContent='';portrait=undefined;
       told.length=0;toldKeys.clear();fallen.clear();paintFray();choice.close();
       releaseOrders();
       ending=p && f && !inFight()?recentEnding(txq.jobs,p.playerId,f.playerId,p.fleetId,f.planetId,Date.now(),p):null;
       raidFloor=ending?.height||0;
+      // Hunt promises a fresh preview. A direct reload can still recover
+      // the last result. Keep the receipt height to reject old events.
+      if(ctx.from==='hunt' && p && ending && packPosition(p,ending,Date.now(),txq.jobs)==='home')ending=null;
       openedAtBlock=Math.max(p?.readHeight||0,live.height||0);
+      visit=undefined;
+    }
+    if(p && f && defending()) {
+      if(!visit || visit.leftAt!==undefined || ending && Number(f.target?.planetAttributes?.blockStartRaid)>ending.height) {
+        visit={floor:Math.max(raidFloor,openedAtBlock,p.readHeight||0,f.readHeight||0,live.height||0)};
+        ending=null;portrait=undefined;
+      }
+    } else if(visit) {
+      // The home snapshot can beat the transaction in the same block.
+      // Keep the exact departure height only. It isn't proof of a win.
+      if(f?.fleet?.status==='onStation' && f.fleet.locationId===f.planetId && p?.fleet?.status!=='away' &&
+        (visit.leftAt===undefined || live.height<=visit.leftAt+1))
+        visit.leftAt??=f.readHeight;
+      else visit=undefined;
     }
     if(!wardOpen())keepFighting=false;
     if(fightOn && (!p || !f || autoScope!==scope(p,f) || !inFight() || wardOpen() || ending || !wallet.unlocked || !leader.isLeader || txq.paused)){
@@ -806,7 +851,7 @@ export function prowl(ctx: Ctx): Screen {
     canvas.hidden=warbarEl.hidden=strikeEl.hidden=starting || preview;
     if(canvas.hidden && stage) {
       stage.dispose();stage=undefined;canvas.width=canvas.height=1;
-      scene.fx.bits.length=0;scene.releaseSky();
+      scene.releaseSky();
     } else if(!canvas.hidden && !stage) stage=mountStage(canvas,scene,'prowl');
     map.el.hidden=!preview;
     if ((preview || starting) && strikeEl.childNodes.length) clear(strikeEl);
@@ -834,7 +879,10 @@ export function prowl(ctx: Ctx): Screen {
       return;
     }
     const task = p && f && !ending ? snatch(p, f) : undefined;
+    if(ending && p && f)portrait??=raidPortrait(ending,p,f);
+    else portrait=undefined;
     scene.set({
+      end:portrait,
       ours: fighters(ourKin(p), p, false), theirs: fighters(theirKin(f), f, true, a),
       oursName: p ? playerName(p) : 'YOU', theirsName: f ? playerName(f) : '', atk, mark, guardOf: fc?.guard?.id || null,
       abroad: abroad(), defending: defending(),

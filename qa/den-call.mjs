@@ -11,6 +11,11 @@ async function setup({me, rival, paw, job, load, typeOf, txq, empire}) {
   const { live } = await load('chain/live'), { pow } = await load('pow/pow'), { leader } = await load('core/leader');
   show('chief');
   const king = me.structs.get('5-11');
+  window.kingStage=stage=>{
+    king.built=stage!=='building';
+    king.online=stage==='ready';
+    empire.emit();
+  };
   pow.save = pow.submit = () => { window.orders++; throw Error('Unexpected device action'); };
   pow.schedule = () => {};
   window.stageCall = (stage, typeId = 14) => {
@@ -44,6 +49,7 @@ async function setup({me, rival, paw, job, load, typeOf, txq, empire}) {
     empire.players.set(rival.playerId,rival);
     empire.emit(); txq.emitLocal();
   };
+  king.built=king.online=false;
   stageCall('new');
 }
 
@@ -90,6 +96,20 @@ try {
       await ready('.den-drill');
       await p.eval('document.fonts.ready.then(()=>true)');
       await p.eval('('+fixtures.toString()+')('+setup.toString()+')');
+      const boar='.callcard[data-kin="8"]';
+      await tap('.dock button');
+      await ready(boar+':disabled');
+      assert.equal(await p.eval(q(boar+' .why')+'.textContent'),'KING ON THE WAY');
+      assert.match(await p.eval(q('.den-call-help')+'.textContent'),/Wait for Sun Lion/);
+      await p.eval(q(boar)+'.scrollIntoView({block:"center",behavior:"instant"})');
+      await shot('king-coming');
+      await p.eval('kingStage("sleeping")');
+      assert.equal(await p.eval(q(boar+' .why')+'.textContent'),'KING NAPS');
+      await p.eval('kingStage("ready")');
+      await ready(boar+':enabled');
+      await p.key('Escape'); await sleep(130);
+      await ready('.den-courier[data-stage="joined"]');
+      await tap('.dc-action'); await tap('.den-card .x');
       await ready('.den-trip-open');
       const fits = async () => {
         const clipped = await p.eval(`[...document.querySelectorAll('.dc-poster,.dc-send,.dc-back,.den-courier,.dc-speech,.omens,.den-dialog .panel')]
@@ -111,7 +131,6 @@ try {
       assert.match(await p.eval(q('.dc-send')+'.innerText'),/CALL FORGE BADGER/);
       await tap('.dc-back');
       assert(await p.eval('document.activeElement === '+q(badger)));
-      const boar='.callcard[data-kin="8"]';
       await p.eval(q(boar)+'.scrollIntoView({block:"center",behavior:"instant"})');
       await tap(boar); await shot('boar'); await fits();
       await phase('switch');

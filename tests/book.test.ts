@@ -79,10 +79,13 @@ startBook(); startBook();
 const mine = [{...page,kin:8},{kind:'den',height:60,seized:0}];
 eq(readBook(a.playerId),mine);
 eq(readBook(victimPlayerId),[]);
-eq(local.size,1);
-eq(JSON.parse([...local.values()][0]),mine);
+const shelfKey='furrency.book.v1.'+a.playerId;
+eq(local.size,2);
+eq(JSON.parse(local.get(shelfKey)!),mine);
+eq(JSON.parse(local.get('furrency.encounters.v1.'+a.playerId)!),
+  [{rival:victimPlayerId,height:100,kind:'won',shards:4}]);
 txq.jobs.length = 0;
-const ev = Object.assign(new Event('storage'), {key:[...local.keys()][0]});
+const ev = Object.assign(new Event('storage'), {key:shelfKey});
 offline.dispatchEvent(ev);
 eq(readBook(a.playerId),mine);
 console.log('book: settled queue backfill survives pruning and a cold read');

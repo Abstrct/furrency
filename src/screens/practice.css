@@ -36,6 +36,11 @@
   background:radial-gradient(#11073335 1.5px,transparent 1.7px) 0 0/9px 9px,
     linear-gradient(transparent 60%,#0d0c3766);
 }
+.drill-ink,.drill-print { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+.drill-print { z-index:-1; }
+.drill-ink { z-index:1; }
+.drill-prize { border-color:var(--yellow); }
+.drill-prize::after { display:none; }
 .drill-fighter { display:flex; flex-direction:column; align-items:center; min-width:0; justify-content:space-between; padding:3px 0 8px; }
 .drill-fighter canvas {
   height:auto !important; width:auto !important; max-width:92%; max-height:calc(100cqh - 66px); min-height:0; object-fit:contain;
@@ -46,7 +51,7 @@
   font:clamp(17px,3.5cqw,28px)/1 var(--boom); background:var(--ink);
   transform:skew(-7deg) rotate(-2deg); padding:3px 10px; position:relative; color:#fff6dc;
 }
-.drill-fighter:last-child strong { transform:skew(-7deg) rotate(2deg); }
+.drill-fighter:nth-of-type(2) strong { transform:skew(-7deg) rotate(2deg); }
 .drill-hearts { font:bold clamp(20px,5.2cqw,28px)/1 Arial,sans-serif; color:#fe3368; display:flex; gap:3px; }
 .drill-hearts i { font-style:normal; -webkit-text-stroke:3.5px var(--ink); paint-order:stroke fill; text-shadow:0 2px var(--ink); }
 .drill-hearts .risk { color:var(--yellow); }
@@ -85,10 +90,19 @@
 }
 @media(prefers-reduced-motion:no-preference) {
   .drill-impact .drill-fighter:first-child canvas { animation:drill-strike .38s ease-out; }
-  .drill-impact .drill-fighter:last-child canvas { animation:drill-stagger .27s .1s ease-out; }
+  .drill-impact.drill-counter .drill-fighter:first-child canvas { animation:drill-back .42s ease-out; }
+  .drill-impact.drill-howl .drill-fighter:first-child canvas { animation:drill-howl .42s ease-out; }
+  .drill-impact:not(.drill-howl) .drill-fighter:nth-of-type(2) canvas { animation:drill-stagger .24s .17s ease-out; }
   .drill-impact .drill-vs { animation:drill-word .4s ease-out; }
+  .drill-prize .drill-print { animation:drill-arrival .4s cubic-bezier(.16,.86,.45,1.14); }
 }
-@keyframes drill-strike { 40% { transform:translateX(52%) rotate(13deg); } }
+@keyframes drill-arrival { 0% { transform:scale(1.16); } }
+@keyframes drill-howl { 40% { transform:translateY(-8%) rotate(-8deg); } }
+@keyframes drill-strike { 40% { transform:translateX(15%) rotate(12deg); } }
+@keyframes drill-back {
+  34% { transform:translateX(15%) rotate(12deg); }
+  79% { transform:translateX(-9%) rotate(-8deg); }
+}
 @keyframes drill-stagger { 35% { transform:translateX(20%) rotate(14deg); } }
 @keyframes drill-word { 0% { scale:.3; } 40% { scale:1.25; } }
 @container drill (max-width:720px) {

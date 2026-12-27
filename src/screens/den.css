@@ -705,3 +705,45 @@ body[data-route=den] .sign:not(:has(.sign-b)) { pointer-events: none; }
   .dc-terms { font-size:13px; margin:2px 0 4px; }
   .den-dialog .callcard.dc-send { padding:5px; gap:2px; }
 }
+
+/* One private story per pack member. The portrait stays in the sticky header
+   so a friend card can be opened without scrolling past any live actions. */
+.den-view .den-homecoming {
+  position:relative; flex:none; min-height:44px; color:var(--cyan); background:#52e7ff1a;
+  border-color:#66eaff85; text-decoration:none;
+}
+.den-homecoming[data-unread=true]::after {
+  content:""; position:absolute; width:10px; height:10px; top:4px; left:18px;
+  background:#ff5285; border:2px solid #191332; box-shadow:inset 0 0 0 1px #ff9ba8; border-radius:50%;
+}
+.den-view:not(.den-wide) .den-homecoming[data-unread=true]::after { top:2px; left:calc(50% + 2px); }
+.den-wide .den-homecoming { margin-top:5px; }
+.den-wide .den-homecoming .nm { flex:1; }
+.den-wide .den-homecoming br { display:none; }
+.den-view:not(.den-wide) .den-pack > .den-homecoming { flex:0 0 56px; min-height:64px; gap:3px; }
+.den-view:not(.den-wide) .den-homecoming svg:last-child { display:none; }
+.den-view:not(.den-wide) .den-homecoming .nm { font-size:13px; }
+.den-view.den-side .den-pack > .den-homecoming { min-height:52px; flex-basis:52px; }
+.den-view.den-side .den-homecoming svg { height:16px; }
+.den-view .kb-pic { position:relative; display:flex; flex:none; }
+.den-view .kinrow .kb-pic canvas.kb-pin {
+  position:absolute; width:17px!important; height:17px!important; right:-3px; bottom:0;
+}
+.den-view .kb-open {
+  position:relative; padding:0; color:var(--ink); border-color:#ff9bbf;
+  background:radial-gradient(ellipse at center,#bd7397,#472865); box-shadow:0 2px var(--ink);
+}
+.den-view .kb-open:hover { border-color:var(--yellow); }
+.den-view .kb-open > span {
+  display:flex; justify-content:center; align-items:center; gap:3px;
+  font:14px/1.25 var(--boom); color:var(--ink); background:#ff9bbf;
+}
+.den-view .kb-open:hover > span { background:var(--yellow); }
+.den-view .kb-open > span svg { fill:var(--pink); }
+.den-view .den-card .kb-open canvas.kb-pin {
+  position:absolute; width:26%!important; height:auto!important; min-width:0; right:1%; bottom:23%;
+}
+.den-view .den-identity h3[title] { text-overflow:ellipsis; overflow:hidden; white-space:nowrap; }
+.den-view .den-identity h3[title]+.boomtxt { font-size:16px!important; line-height:1.1; overflow-wrap:anywhere; }
+.den-side .den-identity h3[title]+.boomtxt { grid-column:1/-1; }
+.den-wide .kinrow .nm { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }

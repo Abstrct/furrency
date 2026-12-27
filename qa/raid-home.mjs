@@ -16,6 +16,13 @@ const shots=process.env.RAID_HOME_SHOTS;
 // confirmations that capture a live player proxy instead of the trip IDs.
 async function attach({me,rival,paw,job,load,txq,empire}) {
   const {act}=await load('game/actions'), {pow}=await load('pow/pow'), {wallet}=await load('wallet/wallet');
+  const {lcd}=await load('chain/lcd');
+  const {live}=await load('chain/live');
+  Object.assign(live,{height:100,lastBlockAt:Date.now(),state:'live'});
+  lcd.fleet=async id=>{
+    const p=id===me.fleetId?me:rival;
+    return {...p.fleet,id,owner:p.playerId,locationListForward:''};
+  };
   const sent=[];
   const order=(type,status,extra={})=>job(type,status,{
     label:type==='FleetMove'?'PACK':'SNATCH',
@@ -34,6 +41,14 @@ async function attach({me,rival,paw,job,load,txq,empire}) {
   };
   window.raid={
     sent,
+    contact(stage) {
+      const here=stage!=='gone' && stage!=='old';
+      Object.assign(rival.fleet,{status:here?'away':'onStation',locationId:here?me.planetId:rival.planetId});
+      Object.assign(me.planet.Planet,{locationListStart:here?rival.fleetId:'',locationListCount:here?'1':'0'});
+      const log=['lost','gone'].includes(stage)?['−1 SHARD','PROWLED']:['PROWLED'];
+      localStorage.setItem('furrency.losses.'+me.playerId,JSON.stringify(log.map(text=>({at:Date.now(),by:rival.playerId,text}))));
+      empire.emit();
+    },
     trip(){queue(order('FleetMove','pending'));},
     away() {
       me.fleet.status='away'; me.fleet.locationId=rival.planetId;
@@ -51,7 +66,10 @@ async function attach({me,rival,paw,job,load,txq,empire}) {
       else if(kind==='opponent') { me.target={Planet:{...rival.planet.Planet,owner:'1-33'}}; empire.emit(); }
       else if(kind==='profile') { paw.playerId=rival.playerId; wallet.emit(); }
       else if(kind==='lock') { window.locked=true; wallet.emit(); }
-      else if(kind==='visit') { rival.fleet.status='away'; rival.fleet.locationId=me.planetId; empire.emit(); }
+      else if(kind==='visit') {
+        rival.fleet.status='away'; rival.fleet.locationId=me.planetId;
+        rival.planet.Planet.locationListStart=me.fleetId; empire.emit();
+      }
       else if(kind==='unknown') queue(order('PlanetRaidComplete','failed',{unknown:{next:200,every:10}}));
       else if(kind==='late') queue(order('PlanetRaidComplete','success',{height:101}));
       else if(kind==='failed') queue(order('PlanetRaidComplete','failed'));
@@ -116,10 +134,36 @@ async function play(width,height) {
     assert(await p.eval('!!'+q('.dock [href="#/hunt"]')));
     await tap('.den-trip-open'); await ready('.den-trip-actions [href="#/hunt/shards"]');
     await tap('.den-trip-dialog .x');
+    const alerts=q('.omens')+'.textContent';
+    await p.eval('raid.contact("old")');
+    assert.doesNotMatch(await p.eval(alerts),/LOST|PROWLED|PAY BACK|DEFEND/);
+    await p.eval('raid.contact("here")');
+    await wait(alerts+'.includes("DEFEND")');
+    assert.match(await p.eval(alerts),/PROWLER · PRICKLE/);
+    assert.doesNotMatch(await p.eval(alerts),/LOST|PROWLED|PAY BACK|FIGHT/);
+    assert.equal(await p.eval('document.querySelectorAll(".omens button").length'),1);
+    assert.equal(await p.eval('[...document.querySelectorAll(".omens button")].filter(b=>b.textContent==="DEFEND").length'),1);
+    await snap('defend');
+    await tap('.omens .omen:first-child button'); await ready('.prowl-view');
+    assert.equal(await p.eval('location.hash'),'#/prowl/1-22');
+    await p.eval('location.hash="#/den"'); await ready('.den-view');
+    await wait(alerts+'.includes("DEFEND")');
+    await p.eval('raid.contact("lost")');
+    assert.match(await p.eval(alerts),/DEFEND.*LOST · −1 SHARD/);
+    assert.doesNotMatch(await p.eval(alerts),/PAY BACK|PROWLED/);
+    await p.eval('raid.contact("gone")');
+    await wait(alerts+'.includes("PAY BACK")');
+    assert.doesNotMatch(await p.eval(alerts),/PROWLED|DEFEND/);
+    await snap('actual-loss'); await tap('.omens .omen:first-child button');
+    await nothing();
     await p.eval('raid.trip()');
     await ready('.den-raid-link[href="#/prowl/1-22"]');
     assert(!await p.eval('!!'+q('.den-trip-open')));
     await away(); await snap('away');
+    await p.eval('raid.contact("here")');
+    await wait(alerts+'.includes("AT HOME")');
+    assert.doesNotMatch(await p.eval(alerts),/DEFEND|PAY BACK|LOST/);
+    await p.eval('raid.contact("old")');
     await tap('.den-raid-link');
     await ready('.rp-retreat');
     assert.equal(await p.eval('location.hash'),'#/prowl/1-22');
@@ -177,11 +221,13 @@ async function play(width,height) {
     await away(); await change('visit');
     await p.eval('location.hash="#/den/1-22"');
     await ready('.den-summary');
+    await wait(alerts+'.includes("PROWLER")');
+    assert.doesNotMatch(await p.eval(alerts),/DEFEND|PAY BACK|LOST|PROWLED/);
     assert(!await p.eval('!!'+q('.den-home,.den-raid,.den-shift,.den-daily')));
     assert.equal(await p.eval('orders'),0);
     assert.deepEqual(p.exceptions,[]);
     assert(!p.requests.some(r=>r.method!=='GET'||r.url.includes('/__relay/')));
-    console.log(width+'×'+height,'shard guide, resume, cancellation, changing reports, Howl and receipt holds, one intercepted Home, Daily and visit passed');
+    console.log(width+'×'+height,'shard guide, defense, real loss, resume, cancellation, changing reports, Howl and receipt holds, one intercepted Home, Daily and visit passed');
   } catch(error) {
     await snap('error').catch(()=>{});
     console.error(width,'after',last,error.message,p.exceptions.slice(0,1));

@@ -1,10 +1,14 @@
 import { fieldPanel, type EndingArt } from '../art/raid-ending';
+import type { DefenseArt, Spoils } from '../art/raid-spoils';
 import { live } from '../chain/live';
 import { h } from '../core/dom';
 import { typeOf } from '../data/catalogue';
 import { readBook } from '../game/book';
+import { normalizeChief, readChief } from '../game/chief';
+import { defense, theft } from '../game/encounters';
+import { kinName } from '../game/kin-bonds';
 import type { PlayerState } from '../game/empire';
-import { packPosition, raidHistory, type RaidEnding } from '../game/raid-result';
+import { packPosition, raidEnding, raidHistory, type RaidEnding } from '../game/raid-result';
 import type { scoutPath } from '../game/scout-path';
 import { readBlow, tellBlow, wardKeeper, type Blow } from '../game/war';
 import { BEASTS, KING_TYPE, beastName } from '../lore';
@@ -12,7 +16,37 @@ import { playerName } from '../realm';
 import { glyph, type GlyphName } from '../ui/glyphs';
 import { kinIcon } from '../ui/portrait';
 import { txq } from '../wallet/queue';
+import { wallet } from '../wallet/wallet';
 import './raid-ending.css';
+
+// A locked Paw can still be the active commander on this device.
+export const privatePack = (player:string) => wallet.unlocked && wallet.active?.playerId===player;
+
+type DefenseResult = {kind:DefenseArt; height:number; shards:number};
+export type ProwlResult = RaidEnding | DefenseResult;
+
+/** Called only for a visit witnessed on this screen. A vanishing fleet
+ * alone says nothing about what happened. Match the transaction from the
+ * attacker's perspective first, rejecting mixed rivals or outcomes. */
+export function defenseResult(events:Parameters<typeof raidEnding>[0],height:number,p:PlayerState,f:PlayerState,floor:number):DefenseResult|null {
+  if(live.state!=='live' || navigator.onLine===false || !(height>floor) ||
+    !/^1-[1-9]\d{0,17}$/.test(f.playerId) || p.fleetId===f.fleetId ||
+    !p.planet || p.planet.Planet.owner!==p.playerId || p.planet.Planet.id!==p.planetId ||
+    p.fleet?.status==='away' || Number(f.target?.planetAttributes?.blockStartRaid)>height) return null;
+  for(const side of [p,f]) {
+    if(side.fleet?.owner && side.fleet.owner!==side.playerId || side.fleet?.id && side.fleet.id!==side.fleetId)return null;
+  }
+  const result=raidEnding(events,height,f.playerId,p.playerId,f.fleetId,p.planetId);
+  if(!result)return null;
+  if(result.kind==='won') {
+    // No inferred loss from a raid status alone. Only count actual transfers.
+    if(!result.seized || events.some(e=>e.type==='EventOreTheft' && !theft(e.data)))return null;
+    return {kind:'stolen',height,shards:result.seized};
+  }
+  const kind=result.kind==='defeat'?'held':'withdrew';
+  return events.some(e=>e.type==='EventRaid' && defense(e.data,p.planetId,f.fleetId)===kind)
+    ? {kind,height,shards:0} : null;
+}
 
 function resultName(end: RaidEnding) {
   if (end.kind === 'retreat') return 'RETREATED';
@@ -62,12 +96,12 @@ function lostCrowns(blows: ReturnType<typeof confirmedBlows>, end: RaidEnding) {
     'Both kings fell. Your pack lost the raid without a claim.';
 }
 
-function blowPanel(height:number, blow:Blow) {
+function blowPanel(height:number, blow:Blow, player?:string) {
   const shot = blow.shots[0];
   const icon = (id:number, enemy:boolean) => BEASTS[id] ?
     kinIcon(id,88,{still:true,crown:id === KING_TYPE,enemy,lunge:enemy ? 0 : .6}) : glyph('kin',42);
   const {head,bits} = tellBlow(blow, (who,id) => {
-    const name = BEASTS[id] ? beastName(id) : 'KIN';
+    const name = BEASTS[id] ? player && who===blow.attackerId ? kinName(player,who,id) : beastName(id) : 'KIN';
     return id === blow.attackerType && blow.shots.some(s => s.targetType === id)
       ? (who === blow.attackerId ? 'YOUR ' : 'THEIR ') + name : name;
   });
@@ -82,6 +116,15 @@ function endingArt(end:RaidEnding): EndingArt {
   return end.kind === 'won' ? end.seized ? 'loot' : 'empty' : end.kind;
 }
 
+/** The last confirmed striker gets the photo with their Chief. Sun Lion
+ * joins unopposed runs and shares the consolation cocoa. */
+export function raidPortrait(end:ProwlResult,p:PlayerState,f:PlayerState):Spoils {
+  const look=privatePack(p.playerId)?readChief(p.playerId):normalizeChief(null);
+  if('shards' in end)return {kind:end.kind,look,pal:end.kind==='stolen'?14:KING_TYPE};
+  const last=end.kind==='won' ? confirmedBlows(p,f,end).at(-1)?.blow.attackerType : undefined;
+  return {kind:endingArt(end),seized:end.kind==='won'?end.seized:0,look,pal:last && BEASTS[last]?last:KING_TYPE};
+}
+
 function journal(opener: HTMLButtonElement, p: PlayerState, f: PlayerState, end: RaidEnding, again: () => void) {
   // Keep this read-only view outside the live strike dock. New blocks should
   // neither reset its scroll position nor replay the impact of a single shot.
@@ -92,7 +135,8 @@ function journal(opener: HTMLButtonElement, p: PlayerState, f: PlayerState, end:
   const list = h('ol', { 'aria-label': 'Your confirmed blows', tabIndex: 0 });
   const blows = confirmedBlows(p,f,end);
   const crowns = lostCrowns(blows,end);
-  for (const {height,blow} of blows) list.append(blowPanel(height,blow));
+  const owner=privatePack(p.playerId)?p.playerId:undefined;
+  for (const {height,blow} of blows) list.append(blowPanel(height,blow,owner));
   if (!list.children.length) list.append(h('li', {class:'raid-quiet'}, 'No pounces recorded for this trip on this device.'));
   const sheet = h('dialog', { class:'raid-journal', 'aria-label':'Raid log' });
   const close = () => { sheet.close(); sheet.remove(); watch.disconnect(); };
@@ -117,7 +161,29 @@ function journal(opener: HTMLButtonElement, p: PlayerState, f: PlayerState, end:
   sheet.showModal();
 }
 
-export function raidCard(end: RaidEnding, p: PlayerState, f: PlayerState, path: ReturnType<typeof scoutPath>, again: () => void) {
+const link = (href:string, color:string, icon:GlyphName, text:string) =>
+  h('a',{class:'cbtn ' + color,href},glyph(icon,19),text);
+
+function defenseCard(end:DefenseResult, f:PlayerState) {
+  const rival=playerName(f), lost=end.kind==='stolen', held=end.kind==='held';
+  const label=lost?'−'+end.shards.toLocaleString()+(end.shards===1?' SHARD':' SHARDS'):held?'DEN HELD':'RIVAL LEFT';
+  return h('section',{class:'prize raid-finish defense '+end.kind,'aria-label':'Confirmed defense result'},
+    fieldPanel(end.kind),
+    h('div',{class:'raid-stamp',role:'status'},
+      h('div',null,h('b',null,'Your Den'),h('span',null,lost?'Raided':held?'Protected':'Retreat')),
+      h('strong',{class:label.length>12?'many':''},label),
+      h('small',null,h('span',{title:rival},rival),h('span',null,'#'+end.height.toLocaleString()))),
+    h('p',null,lost?'Check on your king and call Kin to rebuild your pack.':
+      held?'Your pack stopped the raid. Check on your Kin back home.':
+        'The prowlers turned back. Check on your Kin before the next raid.'),
+    h('nav',{class:'raid-choices','aria-label':'After this defense'},
+      link('#/den','yellow','den',lost?'RECOVER':'MY DEN'),
+      link('#/homecoming/'+f.playerId,'cyan','prowl','RIVALRY'),
+      link('#/homecoming/stars','paper','star','REMEMBER KIN')));
+}
+
+export function raidCard(end: ProwlResult, p: PlayerState, f: PlayerState, path: ReturnType<typeof scoutPath>, again: () => void) {
+  if('shards' in end)return defenseCard(end,f);
   const art = endingArt(end);
   const crowns = art === 'defeat' ? lostCrowns(confirmedBlows(p,f,end),end) : '';
   const place = position(p,end);
@@ -125,8 +191,6 @@ export function raidCard(end: RaidEnding, p: PlayerState, f: PlayerState, path: 
     m.height === end.height && m.seized === end.seized);
   const rival = playerName(f);
   const status = place === 'home' ? 'Pack home' : place === 'away' ? 'Pack away' : 'Checking pack…';
-  const link = (href:string, color:string, icon:GlyphName, text:string) =>
-    h('a',{class:'cbtn ' + color,href},glyph(icon,19),text);
   const label = resultName(end);
   const story = art === 'empty' || art === 'loot' ? 'Raid won' : art === 'retreat' ? 'No claim' : crowns ? 'Both fell' : 'King down';
   return h('section', {class:'prize raid-finish ' + art, 'aria-label':'Confirmed raid result'},
@@ -143,6 +207,6 @@ export function raidCard(end: RaidEnding, p: PlayerState, f: PlayerState, path: 
         link(path.link('practice', f.playerId),'cyan','pounce','PRACTICE'),
       printed ? link('#/book/raid-' + end.height,'pink','book','READ COMIC') : null,
       h('button', {class:'raid-link',type:'button','aria-haspopup':'dialog',
-        'data-key':['log',p.playerId,p.fleetId,f.playerId,f.planetId,end.height].join('/'),
+        'data-key':['log',p.playerId,p.fleetId,f.playerId,f.planetId,end.height,privatePack(p.playerId)].join('/'),
         onclick:(e:Event)=>journal(e.currentTarget as HTMLButtonElement,p,f,end,again)}, glyph('words',18),'RAID LOG')));
 }

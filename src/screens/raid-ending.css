@@ -5,33 +5,35 @@
 /* The King's Pay Back sign can outlive the fight by half a minute. Dock the
    live region in the free arena, keeping older reports reachable by scroll
    and keyboard without laying any of them over the result controls. */
-body[data-route=prowl]:has(.raid-finish) #signs {
+body[data-route=prowl]:has(.stage:where(:not([hidden]))) #signs {
   inset:calc(var(--top) + env(safe-area-inset-top) + 55px) max(8px,env(safe-area-inset-right)) auto auto;
   width:min(400px,100vw - 16px); max-width:none; max-height:52px;
   gap:4px; overflow:auto; overscroll-behavior:contain; overflow-anchor:none;
   scrollbar-width:thin; border-radius:12px;
 }
-body[data-route=prowl]:has(.raid-finish) #signs:has(.sign-b) { pointer-events:auto; }
-body:has(.raid-finish) #signs .sign {
+body[data-route=prowl]:has(.stage:where(:not([hidden]))) #signs:has(.sign-b) { pointer-events:auto; }
+body:has(.prowl-view .stage:not([hidden])) #signs .sign {
   flex:none; width:100%; min-height:52px; gap:6px; padding:3px 4px 3px 10px;
   font:18px/1.06 var(--boom); letter-spacing:.025em; overflow-wrap:anywhere;
   border:2px solid var(--ink); border-radius:12px; box-shadow:none;
   transform:none; transition:none;
 }
-body:has(.raid-finish) #signs .sign:has(.sign-b) { order:-1; }
-body:has(.raid-finish) #signs .sign:has(.sign-b):not(:has(~ .sign .sign-b)) { order:-2; }
-body:has(.raid-finish) #signs .sign::after { display:none; }
-body:has(.raid-finish) #signs .enemy { background:#991448; border-color:#ff9ebe; }
-body:has(.raid-finish) #signs .sign-t { flex:1; }
-body:has(.raid-finish) #signs .sign-b {
+body:has(.prowl-view .stage:not([hidden])) #signs .sign:has(.sign-b) { order:-1; }
+body:has(.prowl-view .stage:not([hidden])) #signs .sign:has(.sign-b):not(:has(~ .sign .sign-b)) { order:-2; }
+body:has(.prowl-view .stage:not([hidden])) #signs .sign::after { display:none; }
+body:has(.prowl-view .stage:not([hidden])) #signs .enemy { background:#991448; border-color:#ff9ebe; }
+body:has(.prowl-view .stage:not([hidden])) #signs .sign-t { flex:1; }
+body:has(.prowl-view .stage:not([hidden])) #signs .sign-b {
   flex:none; min-height:42px; padding:2px 7px; border-radius:7px; font-size:16px; white-space:nowrap;
 }
-body:has(.raid-finish) #signs .sign-b:focus-visible { outline:3px solid var(--yellow); outline-offset:-4px; }
+body:has(.prowl-view .stage:not([hidden])) #signs .sign-b:focus-visible { outline:3px solid var(--yellow); outline-offset:-4px; }
 /* Keep the simultaneous full-screen announcement available to assistive
    technology. Its visible twin is already in the compact alert above. */
-body:has(.raid-finish.defeat):has(#signs .sign-b) .splash.ember { clip-path:inset(50%); }
-@media (min-height:660px) {
-  body[data-route=prowl]:has(.raid-finish) #signs { max-height:108px; }
+body:has(.raid-finish:is(.defeat,.stolen)):has(#signs .sign-b) .splash.ember { clip-path:inset(50%); }
+/* The stage reads the warbar's height as its top safe area. Reserve the
+   alert row as well while the private victory portrait is on screen. */
+body:has(#signs .sign) .prowl-view:has(.raid-finish) .warbar {
+  min-height:99px; align-content:flex-start;
 }
 @media (max-height:570px) {
   .prowl-view .strike:has(.raid-finish) { max-width:640px; }
@@ -39,7 +41,7 @@ body:has(.raid-finish.defeat):has(#signs .sign-b) .splash.ember { clip-path:inse
     top:calc(var(--top) + env(safe-area-inset-top) + 4px);
   }
   body:has(#signs .sign) .prowl-view:has(.raid-finish) .warbar span.chip { display:none; }
-  body:has(#signs .sign) .prowl-view:has(.raid-finish) .warbar { left:6px; transform:none; }
+  body:has(#signs .sign) .prowl-view:has(.raid-finish) .warbar { min-height:48px; left:6px; transform:none; }
   body[data-route=prowl]:has(.raid-finish):has(.prowl-village) #signs { width:min(400px,100vw - 90px); }
 }
 @media (orientation:landscape) and (max-height:480px) {
@@ -50,11 +52,17 @@ body:has(.raid-finish.defeat):has(#signs .sign-b) .splash.ember { clip-path:inse
 }
 @media (orientation:landscape) and (min-width:530px) and (max-height:440px) {
   body[data-route=prowl]:has(.raid-finish) #signs {
-    top:calc(var(--top) + 52px); right:calc(clamp(238px,40vw,345px) + env(safe-area-inset-right) + 6px);
-    max-height:108px;
+    right:calc(clamp(238px,40vw,345px) + env(safe-area-inset-right) + 6px);
   }
+  body:has(#signs .sign) .prowl-view:has(.raid-finish) .warbar:has(.prowl-village) { min-height:99px; }
+  body[data-route=prowl]:has(.raid-finish):has(.prowl-village) #signs { top:calc(var(--top) + 52px); }
   body[data-route=prowl]:has(.raid-finish):has(.prowl-village) #signs { left:calc(var(--rail) + env(safe-area-inset-left) + 5px); }
-  body:has(.raid-finish) #signs .sign { font-size:16px; }
+  body:has(.prowl-view .stage:not([hidden])) #signs .sign { font-size:16px; }
+  body[data-route=prowl]:has(.prowl-view .stage:not([hidden])):not(:has(.raid-finish)) #signs {
+    left:calc(var(--rail) + env(safe-area-inset-left) + 5px);
+    right:calc(clamp(238px,40vw,345px) + env(safe-area-inset-right) + 6px);
+    width:auto; max-width:400px;
+  }
 }
 .raid-finish {
   --flash:var(--yellow); --flare:#772571;
@@ -67,6 +75,9 @@ body:has(.raid-finish.defeat):has(#signs .sign-b) .splash.ember { clip-path:inse
 .raid-finish.empty { --flash:#8ef8ff; --flare:#0b588e; }
 .raid-finish.retreat { --flash:#ffcf97; --flare:#713040; }
 .raid-finish.defeat { --flash:#ffb69b; --flare:#574975; }
+.raid-finish.stolen { --flash:#ffacbd; --flare:#7b2757; }
+.raid-finish.held { --flash:#fff48e; --flare:#016b73; }
+.raid-finish.withdrew { --flash:#9bf8ff; --flare:#41468e; }
 .raid-finish canvas {
   grid-row:1/3; width:100%; aspect-ratio:1; height:auto; transform:rotate(-2deg);
   border:3px solid var(--ink); border-radius:12px; box-shadow:2px 3px var(--ink);
@@ -109,6 +120,7 @@ body:has(.raid-finish.defeat):has(#signs .sign-b) .splash.ember { clip-path:inse
   .raid-finish .raid-choices > * { grid-column:span 2; }
   .raid-finish.loot .raid-link,.raid-finish.loot .pink { grid-column:span 3; }
   .raid-finish .raid-link:nth-child(3),.raid-finish.loot .raid-link:nth-child(4) { grid-column:1/-1; }
+  .raid-finish.defense .raid-choices > :last-child { grid-column:1/-1; }
 }
 @container raid-dock (max-width:300px) {
   .raid-finish { padding:5px 6px 8px; gap:6px 7px; font-size:13px; }
@@ -139,6 +151,11 @@ body:has(.raid-finish.defeat):has(#signs .sign-b) .splash.ember { clip-path:inse
   .raid-finish p { grid-column:2; }
   .raid-finish .raid-choices > * { min-height:35px; }
   .raid-finish .raid-choices:has(> .raid-link:nth-child(3)) { display:flex; }
+  .raid-finish.defense .raid-choices { display:flex; }
+  .raid-finish.defense .raid-choices > * { flex-shrink:1; }
+}
+@media (max-width:396px) and (max-height:520px) {
+  .raid-finish.defense .raid-choices svg { display:none; }
 }
 .raid-journal {
   width:min(560px,94dvw); max-height:94dvh; margin:auto; padding:16px;
@@ -168,7 +185,7 @@ body:has(.raid-finish.defeat):has(#signs .sign-b) .splash.ember { clip-path:inse
   display:grid; place-items:center; position:absolute; top:50%; left:50%; transform:translate(-50%,-50%) rotate(-10deg);
   width:31px; height:31px; background:var(--yellow); color:var(--ink); border:3px solid var(--ink); border-radius:50%; z-index:1;
 }
-.raid-hit { padding:8px 10px; }
+.raid-hit { padding:8px 10px; min-width:0; overflow-wrap:anywhere; }
 .raid-hit small { display:block; margin-bottom:3px; }
 .raid-hit div { display:flex; flex-wrap:wrap; gap:4px; margin-top:5px; }
 .raid-hit span { color:var(--cyan); background:#10112f; padding:3px 6px; border-radius:5px; font-size:13px; }

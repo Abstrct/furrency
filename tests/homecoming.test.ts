@@ -1,0 +1,80 @@
+import { strict as assert } from 'node:assert';
+import type { PlayerState } from '../src/game/empire';
+import { checkpoint, hasNewMail, letterFrom, lights, lightStar, openMail, readLetter, rememberFall, saveVisit } from '../src/game/homecoming';
+import { defense, encounters, mergeEncounters, rememberEncounters, rememberTrip, tally, theft } from '../src/game/encounters';
+
+const store=new Map<string,string>();
+let fault=false;
+Object.defineProperty(globalThis,'localStorage',{value:{
+  getItem(key:string) { if(fault)throw Error('denied'); return store.get(key) ?? null; },
+  setItem(key:string,value:string) { if(fault)throw Error('denied'); store.set(key,value); },
+}});
+const id='1-101', other='1-102', unit='5-11', home='2-38', fleet='9-36';
+const p={playerId:id,planetId:home,fleetId:fleet,readHeight:15,readAt:1000,
+  planet:{Planet:{id:home,owner:id}},fleet:{id:fleet,owner:id,commandStruct:unit},
+  structs:new Map([[unit,{id:unit,typeId:1,type:{},built:true}]]),ore:3,alpha:1000000n,retained:2000n} as unknown as PlayerState;
+const first=checkpoint(p,1001)!;
+assert.deepEqual(first.kin,[{id:unit,type:1}]);
+assert.equal(first.alpha,'1002000');
+assert(!checkpoint({...p,fleet:null},1001));
+assert(!checkpoint({...p,structs:new Map()},1001));
+assert(!checkpoint({...p,playerId:other},1001));
+assert(!checkpoint(p,200000));
+assert(!letterFrom(null,first));
+assert(!letterFrom({...first,height:100,at:10},first));
+assert(!letterFrom({...first,at:500},first));
+assert(!letterFrom({...first,at:10,kin:[{},null]},first));
+assert.equal(letterFrom(first,{...first,at:121001})?.ore,0);
+assert(!saveVisit(id,first,true));
+const next={...first,at:220000,height:71,kin:[{id:'5-12',type:1}],ore:0,alpha:'2002000'};
+assert.equal(letterFrom(first,{...next,alpha:null})?.alpha,null);
+const letter=saveVisit(id,next,true)!;
+assert.deepEqual(letter.missing,first.kin);
+assert.deepEqual(letter.arrived,next.kin);
+assert.equal(letter.ore,-3);
+assert.equal(letter.alpha,'1000000');
+assert.deepEqual(readLetter(id),letter);
+assert(!readLetter(other));
+assert(hasNewMail(id));
+openMail(id,10); assert(hasNewMail(id));
+openMail(id,letter.at); assert(!hasNewMail(id));
+saveVisit(id,{...next,at:225000},false);
+assert.deepEqual(readLetter(id),letter);
+assert.deepEqual(lights(id),[]);
+assert(!lightStar(id,unit));
+assert(!rememberFall(p,'5-99',55));
+assert(rememberFall(p,unit,55));
+assert(lightStar(id,unit));
+assert(!rememberFall(p,unit,55));
+assert(!lightStar(id,unit));
+assert.equal(lights(id)[0].lit,true);
+assert.deepEqual(lights(other),[]);
+
+const stolen={thiefPlayerId:other,victimPlayerId:id,amount:'2'};
+assert.deepEqual(theft({eventOreTheftDetail:stolen}),{thief:other,victim:id,shards:2});
+assert(!theft({...stolen,amount:'0'}));
+assert(!theft({...stolen,amount:'2abc'}));
+assert(!theft({...stolen,victimPlayerId:other}));
+const raid={planetId:home,fleetId:fleet,status:'attackerDefeated'};
+assert.equal(defense(raid,home,fleet),'held');
+assert.equal(defense({eventRaidDetail:{...raid,status:5}},home,fleet),'withdrew');
+assert(!defense(raid,home,'9-2'));
+assert(!defense(raid,'2-37',fleet));
+assert(!defense({...raid,status:9},home,fleet));
+rememberTrip(id,other,{kind:'won',seized:2,height:90});
+rememberTrip(id,other,{kind:'won',seized:2,height:90});
+rememberTrip(id,other,{kind:'retreat',height:50});
+rememberEncounters(id,[{rival:other,height:91,kind:'stolen',shards:1}]);
+assert.deepEqual(encounters(id).map(r=>r.height),[91,90,50]);
+assert.deepEqual(tally(encounters(id)),{wins:1,losses:1,gained:2,taken:1});
+const r=encounters(id)[0];
+assert.deepEqual(mergeEncounters(id,[null,{},'bad',{...r,rival:id},{...r,shards:0},{...r,kind:'held'},{...r,rival:'<bad>'}]),[]);
+assert.equal(mergeEncounters(id,Array.from({length:80},(_,i)=>({...r,height:i+1}))).length,60);
+assert.deepEqual(encounters(other),[]);
+fault=true;
+rememberTrip(other,id,{kind:'defeat',height:41});
+assert.equal(tally(encounters(other)).losses,1);
+saveVisit(other,first,false);
+saveVisit(other,next,true);
+assert(hasNewMail(other));
+console.log('Homecoming · real changes, missing slots, stars, rivalries and device isolation passed');

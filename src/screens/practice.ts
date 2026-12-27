@@ -11,6 +11,7 @@ import { wallet } from '../wallet/wallet';
 import { enlisting } from '../game/enlist';
 import { bestGoals, readFestival, saveStars, sessionFestival, watchFestival } from '../game/lantern';
 import { scoutPath } from '../game/scout-path';
+import { practiceInk } from './practice-ink';
 import { capers, goals, nextGoal, phase, practiceHowl, practiceStrike, preview, recovery, rehearse, stars, type Rehearsal } from '../game/practice';
 
 type Turn = { board: Rehearsal; striker: number; mark: number };
@@ -26,8 +27,10 @@ export function practice(ctx: Ctx): Screen {
   const stack: Turn[] = [];
   const owner = () => wallet.active?.playerId ?? null;
   let player = owner(), festival = readFestival(player), mask = bestGoals(0, player);
+  let unlocked=wallet.unlocked;
   let recording = false;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const art=practiceInk(reduced);
   // Keep only the portraits from the current turn. The shared portrait loop
   // can release detached canvases and a changed pose gets a fresh painting.
   let portraits = new Map<string,HTMLCanvasElement>();
@@ -45,7 +48,12 @@ export function practice(ctx: Ctx): Screen {
   let stopScores = watchFestival(player, refreshBest);
   let joining = ctx.param === 'den' && enlisting.running ? enlisting.current : null;
   function changePlayer() {
-    if (owner() === player) return;
+    const lockChanged=wallet.unlocked!==unlocked;
+    unlocked=wallet.unlocked;
+    if (owner() === player) {
+      if(lockChanged && !timer && phase(turn.board)==='won')paint();
+      return;
+    }
     // A guest may be halfway through practice when their first Chief
     // appears. Keep this turn only for the exact join they started with.
     const sameJoin = !player && owner() && joining && joining === enlisting.current && joining.index === wallet.active?.index;
@@ -94,7 +102,7 @@ export function practice(ctx: Ctx): Screen {
     if (timer) return;
     stack.length = 0; turn = fresh(chapter);
     mask = bestGoals(chapter, player);
-    audio.pop(); paint();
+    audio.pop(); paint(true);
     status.textContent = intro(chapter);
     el.scrollTop = 0;
   }
@@ -130,6 +138,12 @@ export function practice(ctx: Ctx): Screen {
       audio.howl();
     } else audio.pow();
     stage.classList.add('drill-impact');
+    stage.classList.toggle('drill-counter',!!f?.backMax);
+    stage.classList.toggle('drill-howl',howl);
+    // Only draw a return streak when the character shown actually answers.
+    // A guard may be standing in for a different countering King.
+    art.play({howl,block:!!f?.guard,back:!!f?.backMax,finish:!!f?.fell,
+      returnFrom:f && f.back.length===1 && f.back[0].by===f.hitsOn ? f.hitsOn.typeId : 0});
     stage.querySelector('.drill-vs')!.textContent = word;
     timer = window.setTimeout(() => {
       timer = 0;
@@ -144,8 +158,8 @@ export function practice(ctx: Ctx): Screen {
     }, reduced.matches ? 20 : 420);
   }
 
-  function paint() { keepFocus(stage, fill); }
-  function fill() {
+  function paint(arrive=false) { keepFocus(stage, ()=>fill(arrive)); }
+  function fill(arrive:boolean) {
     const visible = new Map<string,HTMLCanvasElement>();
     function face(id: string, type: number, size: number, pose: Parameters<typeof kinIcon>[2]) {
       const key = JSON.stringify([id,type,size,pose,reduced.matches]);
@@ -181,7 +195,7 @@ export function practice(ctx: Ctx): Screen {
           onclick: () => {
             if (timer) return;
             turn = ours ? { ...turn, striker: i } : { ...turn, mark: i };
-            audio.click(); paint();
+            audio.click(); paint(true);
             status.textContent = stage.querySelector('.drill-tip')!.textContent!;
           },
         }, face(u.id, u.typeId, 58, { still: true, crown: i === 0, enemy: !ours }),
@@ -203,6 +217,10 @@ export function practice(ctx: Ctx): Screen {
     const final = won && chapter === capers.length - 1;
     const cta = won ? 'NEXT RAID' : open ? 'HOWL' : fighting ? 'POUNCE' : recover ? 'REWIND' : 'RETRY';
     const result = won ? '★'.repeat(stars(b)) + '☆'.repeat(3 - stars(b)) : open ? 'SKY CLEAR' : 'KING DOWN';
+    const ring=h('section',{class:won?'drill-ring drill-prize':'drill-ring',
+      'aria-label':won?'Practice win · '+stars(b)+' stars':'Practice clash'});
+    if(!won)ring.append(fighter(false),h('b',{class:'drill-vs'},headline),fighter(true));
+    if(route.village && !won)ring.append(hangLantern());
     stage.replaceChildren(
       h('div', { class: 'drill-top' },
         h('span', null, glyph('prowl', 19), 'PRACTICE', h('b', null, 'NO ORDERS')),
@@ -216,8 +234,7 @@ export function practice(ctx: Ctx): Screen {
           h('a', { href: route.link('hunt'), 'aria-label': route.target ? 'Back to scout report' : 'Go to Hunt' },
             route.target ? 'REPORT' : won ? 'SCOUT' : 'HUNT', glyph('go', 17)))),
       h('header', null, h('h1', null, story.title.toUpperCase()), h('p', null, intro(chapter))),
-      h('section', { class: 'drill-ring', 'aria-label': 'Practice clash' },
-        fighter(false), h('b', { class: 'drill-vs' }, headline), fighter(true), route.village ? hangLantern() : null),
+      ring,
       h('div', { class: 'drill-sides' }, squad(true), squad(false)),
       h('div', { class: 'drill-box' },
         h('p', { class: 'drill-tip' }, tip),
@@ -235,7 +252,9 @@ export function practice(ctx: Ctx): Screen {
         h('span', null, 'PULSE ', b.pulse, '/', story.par),
         h('button', { type: 'button', onclick: () => start(chapter) }, 'RESTART')));
     portraits = visible;
+    art.mount(ring,{chapter,player,locked:!!player && !unlocked,
+      ours:b.ours[striker].typeId,theirs:hit.typeId,stars:won?stars(b):0},arrive);
   }
-  paint();
-  return { el, title: 'PRACTICE', leave() { clearTimeout(timer); stopScores(); stopPlayer(); guide.close(); } };
+  paint(true);
+  return { el, title: 'PRACTICE', leave() { clearTimeout(timer); art.leave(); stopScores(); stopPlayer(); guide.close(); } };
 }

@@ -6,6 +6,7 @@ import { msgName } from '../wallet/encode';
 import { creditOf } from '../pow/work';
 import { raidResult } from './raid-result';
 import { safeEach } from '../core/util';
+import { rememberEncounters, theft, type Encounter } from './encounters';
 
 export interface Memory {
   kind: 'den' | 'raid' | 'dig' | 'forge';
@@ -146,7 +147,18 @@ function collect(jobs: readonly TxJob[]) {
   for (const a of accounts) {
     const id = a.playerId;
     if (!player(id)) continue;
-    const additions = jobs.map(j => memoryOf(j, a, txq.jobs)).filter((m): m is Memory => !!m);
+    const results:Encounter[]=[];
+    const additions:Memory[]=[];
+    for(const job of jobs) {
+      const page=memoryOf(job,a,txq.jobs);
+      if(!page)continue;
+      additions.push(page);
+      if(page.kind==='raid' && page.seized) {
+        const loss=theft(job.events?.find(e=>e.type==='EventOreTheft')?.data);
+        if(loss?.thief===id) results.push({rival:loss.victim,height:page.height,kind:'won',shards:page.seized});
+      }
+    }
+    rememberEncounters(id,results);
     if (!additions.length) continue;
     const old = readBook(id);
     const rows = mergeBook([...old, ...saved(id), ...additions]);

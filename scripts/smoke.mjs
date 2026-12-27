@@ -53,6 +53,7 @@ const ROUTES = [
   { hash: '#/rush', online: null, press: '.rush-menu button', opens: '.rush-hud:not([hidden])' },
   { hash: '#/hunt', online: /[\d,]+ DENS/ },
   { hash: '#/den', online: null },
+  { hash: '#/homecoming', online: null, press: '.hc-wrap nav [data-key="stars"]', opens: '.hc-wrap nav [data-key="stars"][aria-pressed="true"]' },
   { hash: '#/practice', online: null, press: '.drill-act', opens: '.drill-undo:not(:disabled)' },
   { hash: '#/ferry', online: null, press: '.cf-see-all', opens: '.cf-directory[open] .cf-group' },
   { hash: '#/rehearsal', online: null, press: '.rehearsal [data-key="mole"]', opens: '.rehearsal[data-step="dig1"] [data-key="dig"]' },

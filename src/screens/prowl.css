@@ -241,3 +241,14 @@ body[data-route=prowl] .sign:not(:has(.sign-b)) { pointer-events: none; }
   .prowl-view .raid-banner.prize .raid-choices .cbtn { padding-inline: 3px; font-size: 16px; gap: 4px; }
   .prowl-view .raid-banner.prize .raid-choices .raid-link:nth-child(3) { grid-column: 1/-1; }
 }
+
+/* A private nickname can be wider than the official species name. Keep
+   the pair keyboard-accessible even in the side dock on a rotated phone. */
+.prowl-pair { max-width:100%; }
+.prowl-pair .chip { min-width:0; }
+.prowl-pair [data-key=next-mine] span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.prowl-pair svg { flex:none; }
+.prowl-view :is(.fray li, .tactic-kin b) { overflow-wrap:anywhere; }
+@media (max-width:400px) {
+  .tactic-match:has(small + small) .tactic-kin { flex-direction:column; text-align:center; gap:2px; }
+}

@@ -3,8 +3,7 @@
  * answer. A comic splash marks the big moments (first dig, first forge, king down). And on return,
  * one sign says what changed while you were away. Read from the chain's own events (the RPC feed),
  * so it works with or without GRASS. */
-import { h } from '../core/dom';
-import { confirmBox, toast } from '../core/dom';
+import { h, confirmBox, toast } from '../core/dom';
 import { live } from '../chain/live';
 import { empire, type PlayerState } from '../game/empire';
 import { wallet } from '../wallet/wallet';
@@ -12,7 +11,8 @@ import { roster } from '../net/roster';
 import { txq } from '../wallet/queue';
 import { audio } from '../core/audio';
 import { worldLabel, beastName, fmtAlpha, shards } from '../lore';
-import { spendableAlpha } from '../game/funds';
+import { checkpoint, rememberFall, saveVisit, type Checkpoint } from '../game/homecoming';
+import { defense, rememberEncounters, theft } from '../game/encounters';
 
 const nameOf = (pid: string) => {
   const p = empire.players.get(pid);
@@ -65,34 +65,54 @@ export function startAlarms(go: (path: string) => void) {
   live.onTx((tx) => {
     const me = empire.commander;
     if (!me) return;
+    // The active arena already shows named blows and the final result.
+    // Outside it, keep the call to action available for that Chief.
+    const facing = document.querySelector<HTMLElement>('.prowl-view')?.dataset.rival;
     for (const e of tx.events) {
       if (e.type === 'EventAttack') {
         const d = detail(e.data, 'eventAttackDetail');
         const attacker = String(d?.attackerPlayerId || '');
-        if (!attacker || attacker === me.playerId) continue;
+        if(attacker===me.playerId && (d?.attackerHealthAfter===0 || d?.attackerHealthAfter==='0')) {
+          rememberFall(me,String(d.attackerStructId||''),tx.height);
+        }
+        if (!/^1-[1-9]\d{0,17}$/.test(attacker) || attacker === me.playerId || !Array.isArray(d?.eventAttackShotDetail)) continue;
         for (const s of (d?.eventAttackShotDetail as Record<string, unknown>[]) || []) {
+          if(!s)continue;
+          if(s.blockerDestroyed===true || s.blockerDestroyed==='true') {
+            rememberFall(me,String(s.blockedByStructId||''),tx.height);
+          }
           const tid = String(s.targetStructId || '');
           const mine = me.structs.get(tid);
           if (!mine) continue;
           const isKing = me.fleet?.commandStruct === tid;
           if (s.targetDestroyed === true || s.targetDestroyed === 'true') {
-            if (isKing) { splash('YOUR KING FELL', `BY ${nameOf(attacker)}`, 'ember'); audio.thud(); shout('kingdown', `YOUR KING FELL · ${nameOf(attacker)}`, 'enemy', { label: 'PAY BACK', run: () => go(`#/prowl/${attacker}`) }, 30000); losses.add(me.playerId, 'KING FELL', attacker); }
-            else { shout(`fell:${tid}`, `YOUR ${beastName(mine.typeId)} FELL · ${nameOf(attacker)}`, 'enemy', { label: 'PAY BACK', run: () => go(`#/prowl/${attacker}`) }, 20000); losses.add(me.playerId, `${beastName(mine.typeId)} FELL`, attacker); }
+            rememberFall(me,tid,tx.height);
+            const loss = isKing ? 'KING FELL' : beastName(mine.typeId)+' FELL';
+            if (attacker!==facing) {
+              if (isKing) { splash('YOUR KING FELL','BY '+nameOf(attacker),'ember'); audio.thud(); }
+              shout('fell:'+tid,'YOUR '+loss+' · '+nameOf(attacker),'enemy',
+                {label:'PAY BACK',run:()=>go('#/prowl/'+attacker)},isKing?30000:20000);
+            }
+            losses.add(me.playerId,loss,attacker);
             fellSeen.add(tid);
-          } else shout(`hit:${attacker}`, `POUNCED · ${nameOf(attacker)}`, 'enemy', { label: 'PAY BACK', run: () => go(`#/prowl/${attacker}`) }, 20000);
+          } else if(attacker!==facing) {
+            shout('hit:'+attacker,'POUNCED · '+nameOf(attacker),'enemy',
+              {label:'PAY BACK',run:()=>go('#/prowl/'+attacker)},20000);
+          }
         }
       }
       if (e.type === 'EventOreTheft') {
-        const d = detail(e.data, 'eventOreTheftDetail');
-        if (d?.victimPlayerId === me.playerId) {
-          const n = Number(d.amount || 0), by = String(d.thiefPlayerId || '');
-          if (n > 0) {
-            splash('SNATCHED!', `−${shards(n)} · ${nameOf(by)}`, 'ember');
-            audio.thud();
-            shout('theft', `−${shards(n)} · ${nameOf(by)}`, 'enemy', { label: 'PAY BACK', run: () => go(`#/prowl/${by}`) }, 30000);
-            losses.add(me.playerId, `−${shards(n)}`, by || null);
-          }
+        const entry=theft(e.data);
+        if(entry?.victim!==me.playerId)continue;
+        const {thief,shards:n}=entry;
+        rememberEncounters(me.playerId,[{rival:thief,height:tx.height,kind:'stolen',shards:n}]);
+        if(thief!==facing) {
+          const line='−'+shards(n)+' · '+nameOf(thief);
+          splash('SNATCHED!',line,'ember');
+          audio.thud();
+          shout('theft',line,'enemy',{label:'PAY BACK',run:()=>go('#/prowl/'+thief)},30000);
         }
+        losses.add(me.playerId,'−'+shards(n),thief);
       }
       // a kin sold to a depot (from another client) leaves no wreck: it is not lost
       if (e.type === 'EventFleetDepotShipOut') {
@@ -102,10 +122,21 @@ export function startAlarms(go: (path: string) => void) {
       }
       if (e.type === 'EventRaid') {
         const d = detail(e.data, 'eventRaidDetail');
-        if (d?.planetId === me.planetId && d?.fleetId && d.fleetId !== me.fleetId) {
+        if (d?.planetId === me.planetId && typeof d.fleetId==='string' && d.fleetId !== me.fleetId) {
+          const outcome=defense(e.data,me.planetId,d.fleetId);
+          if(!outcome)continue;
           const owner = [...empire.players.values()].find((p) => p.fleetId === d.fleetId)?.playerId || roster.roster?.chiefs.find((c) => c.fleetId === d.fleetId)?.id;
-          shout('prowlers', `PROWLERS! · ${owner ? nameOf(owner) : 'AT YOUR DEN'}`, 'enemy', owner ? { label: 'DEFEND', run: () => go(`#/prowl/${owner}`) } : { label: 'DEN', run: () => go('#/den') }, 30000);
-          losses.add(me.playerId, 'PROWLED', owner || null);
+          if(outcome!=='arrived') {
+            if(owner)rememberEncounters(me.playerId,[{rival:owner,height:tx.height,kind:outcome,shards:0}]);
+            if(!owner || owner!==facing)shout('defended',outcome==='held'?'DEN DEFENDED!':'PROWLERS LEFT','player',
+              {label:'REPORT',run:()=>go('#/homecoming/'+(owner || 'rivals'))});
+            continue;
+          }
+          // The home Den has a persistent, live Defend action of its own.
+          if(!/^#\/den(?:\/daily)?$/.test(location.hash)) {
+            shout('prowlers', `PROWLERS! · ${owner ? nameOf(owner) : 'AT YOUR DEN'}`, 'enemy',
+              owner ? { label: 'DEFEND', run: () => go(`#/prowl/${owner}`) } : { label: 'DEN', run: () => go('#/den') }, 30000);
+          }
           audio.zap();
         }
       }
@@ -126,18 +157,29 @@ export function startAlarms(go: (path: string) => void) {
 
 /* ── while you were away ─────────────────────────────────────────── */
 
-interface Snap { at: number; alpha: string; ore: number; kin: string[]; king: boolean }
-const snapKey = (pid: string) => `furrency.away.${pid}`;
-// All the alpha the chief can spend, so gathering it from their own addresses into the vault isn't news.
-const take = (p: PlayerState): Snap => ({ at: Date.now(), alpha: spendableAlpha(p).toString(), ore: p.ore, kin: [...p.structs.values()].filter((s) => !s.destroyed && s.built).map((s) => s.id), king: [...p.structs.values()].some((s) => s.typeId === 1 && !s.destroyed) });
-
 export function watchAway() {
-  let told = '';
-  let saved = 0;
+  let active='',saved=0,awaiting=0;
   let prev: { pid: string; kin: Map<string, number> } | null = null;
+  let last:Checkpoint|null=null;
+  function leave() {
+    if(active && last && !awaiting)saveVisit(active,last,false);
+    prev=null;awaiting=Date.now();
+  }
+  function resume() {
+    const p=empire.commander;
+    if(awaiting && wallet.unlocked && p)void empire.refresh(p.playerId);
+  }
+  document.addEventListener('visibilitychange',()=>document.hidden?leave():resume());
+  window.addEventListener('pagehide',leave);
+  window.addEventListener('pageshow',e=>{if(e.persisted)resume();});
   empire.onChange(() => {
     const p = empire.commander;
-    if (!p || !wallet.unlocked) return;
+    if (!p || !wallet.unlocked || document.hidden || p.readAt<awaiting) return;
+    const now=checkpoint(p,Date.now());
+    if(!now)return;
+    const returning=!!awaiting || active!==p.playerId;
+    awaiting=0;
+    last=now;
     // a kin gone between two reads, with no blow heard and not released by us: say so
     const kin = new Map([...p.structs.values()].filter((s) => !s.destroyed && s.built).map((s) => [s.id, s.typeId] as [string, number]));
     if (prev && prev.pid === p.playerId) {
@@ -151,24 +193,25 @@ export function watchAway() {
       }
     }
     prev = { pid: p.playerId, kin };
-    if (told !== p.playerId) {
-      told = p.playerId;
-      let was: Snap | null = null;
-      try { was = JSON.parse(localStorage.getItem(snapKey(p.playerId)) || 'null'); } catch { was = null; }
-      if (was && Date.now() - was.at > 2 * 60_000) {
-        const now = take(p), bits: string[] = [];
-        const da = BigInt(now.alpha) - BigInt(was.alpha);
-        if (da > 0n) bits.push(`+${fmtAlpha(da)} α`);
-        if (da < 0n) bits.push(`−${fmtAlpha(-da)} α`);
-        if (now.ore !== was.ore) bits.push(`${now.ore > was.ore ? '+' : '−'}${shards(Math.abs(now.ore - was.ore))}`);
-        const lost = was.kin.filter((id) => !now.kin.includes(id) && !fellSeen.has(id)).length;
-        if (lost) losses.add(p.playerId, `−${lost} KIN`, null);
-        if (lost) bits.push(`−${lost} KIN`);
-        if (was.king && !now.king) bits.push('KING DOWN');
-        if (bits.length) toast(`AWAY · ${bits.join(' · ')}`, lost || !now.king ? 'warn' : 'player', 12000);
-      }
+    if(returning || now.at-saved>20000) {
+      saved=now.at;
+      active=p.playerId;
+      const letter=saveVisit(active,now,returning);
+      if(!letter)return;
+      const bits:string[]=[];
+      const da=BigInt(letter.alpha||0);
+      if(da)bits.push((da>0?'+':'−')+fmtAlpha(da>0?da:-da)+' α');
+      if(letter.ore)bits.push((letter.ore>0?'+':'−')+shards(Math.abs(letter.ore)));
+      const lost=letter.missing.filter(f=>!fellSeen.has(f.id)).length;
+      if(lost)losses.add(active,`−${lost} KIN`,null);
+      if(letter.missing.length)bits.push('PACK CHANGED');
+      if(letter.arrived.length)bits.push('NEW KIN');
+      if(location.hash.startsWith('#/homecoming') || location.hash.startsWith('#/prowl') ||
+        matchMedia('(max-height: 480px), (max-width: 760px)').matches)return;
+      const owner=active;
+      toast(bits.length ? bits.join(' · ') : 'WELCOME BACK!',lost?'warn':'player',10000,
+        {label:'READ MAIL',run:()=>{if(wallet.active?.playerId===owner)location.hash='#/homecoming';}});
     }
-    if (Date.now() - saved > 20_000) { saved = Date.now(); try { localStorage.setItem(snapKey(p.playerId), JSON.stringify(take(p))); } catch { /* fine */ } }
   });
 }
 

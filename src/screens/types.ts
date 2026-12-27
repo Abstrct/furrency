@@ -1,4 +1,6 @@
 export interface Ctx {
+  /** Previous mounted screen in this tab. Absent on a reload or deep link. */
+  from?: string;
   /** The route this screen answers ("#/den"). */
   route: string;
   /** The part after the route ("#/prowl/1-1000" → "1-1000"). */

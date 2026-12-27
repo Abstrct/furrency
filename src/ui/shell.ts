@@ -63,6 +63,7 @@ export function mountShell(app: HTMLElement, pact: () => void, explore: () => vo
       h('span',null,'PASSPORT',h('small',null,'YOUR TRAVEL STAMPS'))),
     h('a', { class: 'more-item', href: '#/chief' }, glyph('shirt', 24, '#ff91ca'), h('span', null, 'MY CHIEF', h('small', null, 'LOOKS & OUTFITS'))),
     h('a', { class: 'more-item', href: '#/book' }, glyph('book', 24, 'var(--yellow)'), h('span', null, 'COMICS', h('small', null, 'YOUR STORY'))),
+    h('a', { class: 'more-item', href: '#/homecoming' }, glyph('den', 24, 'var(--cyan)'), h('span', null, 'HOMECOMING', h('small', null, 'PACK NEWS & RIVALS'))),
     h('a', { class: 'more-item', href: '#/arcade' }, glyph('arcade', 24, 'var(--cyan)'), h('span', null, 'ARCADE', h('small', null, 'SOLO & CHALLENGES'))),
     h('a', { class: 'more-item more-glow', href: '#/glow' }, glyph('glow', 24, 'var(--green)'), h('span', null, 'GLOW')),
     h('a', { class: 'more-item', href: '#/glyphs' }, glyph('glyph', 22, '#B89BFF'), h('span', null, 'GLYPHS', h('small', null, 'HOW TO PLAY'))),

@@ -43,6 +43,7 @@ const MAKERS: Record<string, () => Promise<(ctx: Ctx) => Screen>> = {
   '': () => import('./screens/gate').then((m) => m.gate),
   rush: () => import('./screens/rush').then((m) => m.rush),
   den: () => import('./screens/den').then((m) => m.den),
+  homecoming: () => import('./screens/homecoming').then((m) => m.homecoming),
   hunt: () => import('./screens/hunt').then((m) => m.hunt),
   practice: () => import('./screens/practice').then((m) => m.practice),
   rehearsal: () => import('./screens/rehearsal').then((m) => m.rehearsal),
@@ -139,12 +140,13 @@ async function route() {
     await new Promise((res) => setTimeout(res, 125));
     if (my !== routing) return;
   }
+  const from=document.body.dataset.route;
   current?.leave();
   shell.slot.textContent = '';
   document.body.dataset.route = r.name || 'gate';
   // peeking at another chief's den is part of the hunt
   shell.setRoute(r.name === 'den' && r.param && r.param!=='daily' ? 'hunt' : r.name);
-  current = make(context(r.path,r.param));
+  current = make({...context(r.path,r.param),from});
   shell.slot.append(current.el);
   current.enter?.();
   // a new place takes the keyboard's focus, so Tab starts inside it

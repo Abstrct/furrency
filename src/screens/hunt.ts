@@ -21,6 +21,7 @@ import { beastName, beatsAsTime, clanColor, clanName, short } from '../lore';
 import { audio } from '../core/audio';
 import { betterPick, inspectDen, quietLoot, scoutPool, stillThere, trailOrder, type PickedDen } from './hunt-trail';
 
+import { encounters, tally } from '../game/encounters';
 import './hunt.css';
 
 const PAGE = 40;
@@ -486,6 +487,9 @@ export function hunt(ctx: Ctx): Screen {
     again.className = 'cbtn small cyan hunt-again';
     again.append('NEXT');
     again.disabled = surprise.disabled;
+    const meetings=me && wallet.unlocked && wallet.active?.playerId===me.playerId && !d.mine
+      ? encounters(me.playerId).filter(x=>x.rival===d.id):[];
+    const record=tally(meetings);
     card.append(
       h('div', { class: 'hunt-identity' },
         button('Close', 'close', () => choose(null)),
@@ -517,6 +521,8 @@ export function hunt(ctx: Ctx): Screen {
         h('a', { class: 'cbtn small', href: '#/den/' + d.id }, glyph('eye', 18), 'PEEK'),
         d.mine ? h('a', { class: 'cbtn small yellow', href: '#/den' }, glyph('den', 18), 'DEN') : matchup(d.id, f),
         !d.mine && !again.disabled ? again : null),
+      meetings.length ? h('a',{class:'hunt-rehearse',href:'#/homecoming/'+d.id},glyph('book',16),
+        'OUR HISTORY · '+record.wins+' W · '+record.losses+' L') : '',
       recall && lead ? h('button', { type: 'button', class: 'hunt-recall',
         onclick: () => {
           if (!lead || lead.id !== recall.id || !stillThere(lead, roster.get(recall.id), empire.commander, Date.now()) || freshness()) { paint(); return; }

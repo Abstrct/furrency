@@ -59,6 +59,9 @@ export function buildBlock(p: PlayerState, t?: StructType): string | null {
   const f = p.fleet;
   if (!f || f.status === 'away') return 'PACK AWAY';
   const cmd = f.commandStruct ? p.structs.get(f.commandStruct) : undefined;
+  // A King in transit can appear in a slot before the command assignment.
+  if ((!cmd || cmd.destroyed || !cmd.online) &&
+      [...p.structs.values()].some(s=>s.typeId===1 && !s.destroyed && !s.built)) return 'KING ON THE WAY';
   if (!cmd || cmd.destroyed) return 'NO KING';
   if (!cmd.online) return 'KING NAPS';
   if (t && p.load + p.structsLoad + BigInt(t.buildDraw) > p.capacity + p.connectionCapacity) return `LOW GLOW · ${formatDraw(t.buildDraw)}`;

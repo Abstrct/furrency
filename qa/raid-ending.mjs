@@ -53,6 +53,10 @@ async function scenes({me,rival,paw,job,load,txq,empire}) {
   };
   window.turn=phase=>{
     paw.playerId=me.playerId;
+    Object.assign(live,{height:260,state:'live'});
+    Object.assign(rival.fleet,{status:'onStation',locationId:rival.planetId});
+    Object.assign(rival,{target:null,readHeight:260});
+    me.structs.get('5-11').destroyed=false;
     rival.name=phase==='empty'?'PinklewhiskerPenguinTheMagnificent':'Prickle';
     Object.assign(me,{ore:phase==='loot'?4:0,readHeight:phase==='loot'?200:255,readAt:Date.now()});
     Object.assign(me.fleet,{status:'onStation',locationId:me.planetId});
@@ -79,7 +83,36 @@ async function scenes({me,rival,paw,job,load,txq,empire}) {
       me.readHeight=260;
     }
     txq.jobs=phase==='active'||phase==='late'?[move(200),shot(211)]:jobs;
+    if(phase==='defend'){
+      txq.jobs=[];
+      Object.assign(rival.fleet,{status:'away',locationId:me.planetId});
+      rival.target=me.planet;
+    }
     wallet.emit();empire.emit();txq.emitLocal();
+  };
+  window.leaveDen=height=>{
+    Object.assign(rival.fleet,{status:'onStation',locationId:rival.planetId});
+    Object.assign(rival,{target:null,readHeight:height});
+    empire.emit();
+  };
+  window.defend=mode=>{
+    const raid=(status,fleetId=rival.fleetId,planetId=me.planetId)=>({type:'EventRaid',data:{eventRaidDetail:{fleetId,planetId,status}}});
+    const stolen=(thiefPlayerId=rival.playerId,victimPlayerId=me.playerId,amount='2')=>
+      ({type:'EventOreTheft',data:{eventOreTheftDetail:{thiefPlayerId,victimPlayerId,amount}}});
+    const cases={
+      stolen:[stolen()],held:[raid(1)],withdrew:[{type:'EventRaid',data:raid(5).data.eventRaidDetail}],
+      foreign:[stolen('1-77')],victim:[stolen(undefined,'1-33')],invalid:[stolen(undefined,undefined,'-1')],
+      conflict:[stolen(),raid(1)],other:[raid(1,'9-77')],elsewhere:[raid(5,undefined,'2-77')],
+      clash:[raid(1),raid(5)],arrived:[raid(0)],empty:[raid(3)],down:[raid(1)],old:[stolen()],
+    };
+    if(mode==='down')live.state='down';
+    if(mode==='stolen')me.structs.get('5-11').destroyed=true;
+    announce({height:mode==='old'?260:268,events:cases[mode],hash:'fixture-'+mode});
+    live.state='live';
+  };
+  window.theftAlerts=()=>{
+    splash('SNATCHED!','−2 SHARDS · PRICKLE','ember');
+    toast('−2 SHARDS · PRICKLE','enemy',30000,{label:'PAY BACK',run:()=>{}});
   };
   window.complete=mode=>{
     const height=mode==='stale'?258:mode==='current'?265:264;
@@ -211,6 +244,48 @@ try {
         assert(!await p.eval('!!'+q('.strike .prize')),'Profile switch kept old result');
       }
       let minimum=Infinity;
+      if(width===320||width===1280){
+        await row('late');
+        await p.eval('defend("stolen");defend("held")');
+        assert(!await p.eval('!!'+q('.prize')),'No defense witnessed');
+        await row('defend');
+        await p.eval('reply(true)');
+        assert(!await p.eval('!!'+q('.prize')),'An old outbound callback replaced the defense');
+        for(const mode of ['old','down','clash','foreign','victim','invalid','other','elsewhere','conflict','arrived','empty']){
+          await p.eval('defend('+JSON.stringify(mode)+')');
+          assert(!await p.eval('!!'+q('.prize')),'Incorrect defense for '+mode);
+        }
+        await p.eval('leaveDen(267);defend("held")');
+        assert(!await p.eval('!!'+q('.prize')),'Unrelated block after a silent departure');
+      }
+      for(const [mode,label] of [['stolen','−2 SHARDS'],['held','DEN HELD'],['withdrew','RIVAL LEFT']]){
+        await row('defend');
+        if(mode==='withdrew')await p.eval('leaveDen(268)'); // same-block refresh race
+        await p.eval('defend('+JSON.stringify(mode)+');leaveDen(268)');
+        await wait(q('.raid-finish.'+mode));
+        assert.equal(await p.eval(q('.raid-stamp strong')+'.textContent'),label);
+        assert.deepEqual(await p.eval('[...document.querySelectorAll(".raid-choices > *")].map(a=>a.getAttribute("href"))'),
+          ['#/den','#/homecoming/1-22','#/homecoming/stars']);
+        if(mode==='stolen'){
+          await p.eval('theftAlerts()');
+          await wait(q('#signs .sign.on .sign-b'));
+        }
+        minimum=Math.min(minimum,await fit());
+        await shot(mode);
+        await p.eval('document.querySelector("#signs").replaceChildren();document.querySelector(".splash.ember")?.remove()');
+        if(width===320 || width===1280) {
+          const page=mode==='stolen'?'#/den':mode==='held'?'#/homecoming/1-22':'#/homecoming/stars';
+          const tab=mode==='held'?'rivals':'stars';
+          await tap('.raid-choices [href="'+page+'"]');
+          await wait(q(mode==='stolen'?'.den-view':'.homecoming [data-key="'+tab+'"][aria-pressed="true"]'));
+        }else if(mode==='stolen') {
+          await p.eval('turn("defend");defend("held")');
+          assert(!await p.eval('!!'+q('.raid-finish')),'A new defense inherited a stale result');
+        }else if(mode==='held'){
+          await p.eval('refreshPanel("switch")');
+          assert(!await p.eval('!!'+q('.raid-finish')),'Switched Paw inherited a defense');
+        }
+      }
       for(const [phase,label] of [['empty','EMPTY DEN'],['defeat','RAID LOST'],['retreat','RETREATED'],['loot','+4 SHARDS']]){
         await row(phase);
         await wait(q('.raid-finish.'+phase));
@@ -274,7 +349,7 @@ try {
           if(phase==='defeat'){
             await tap('#signs .sign:last-child .sign-b');
             assert.equal(await p.eval('!!window.payBack'),true);
-            await p.eval('document.querySelector("#signs").replaceChildren()');
+            await p.eval('document.querySelector("#signs").replaceChildren();document.querySelector(".splash.ember")?.remove()');
             await p.emulateMedia({'prefers-reduced-motion':'reduce'});
           }
         }
@@ -286,10 +361,19 @@ try {
           await shot('daily');
         }
       }
+      if(width===320 || width===1280) {
+        await row('retreat');
+        await wait(q('.raid-finish.retreat'));
+        await p.eval('location.hash="#/hunt/1-22"');
+        await wait(q('.hunt-game')+' && !'+q('.wipe'));
+        await p.eval('location.hash="#/prowl/1-22"');
+        await wait(q('.raid-preview:not([hidden])')+' && !'+q('.wipe'));
+        assert(!await p.eval('!!'+q('.raid-finish')),'A new preview reopened the last result');
+      }
       assert.equal(await p.eval('orders'),0);
       assert.deepEqual(p.exceptions,[]);
       assert(!p.requests.some(r=>r.method!=='GET'||r.url.includes('/__relay/')||!r.url.startsWith(base.origin+'/')));
-      console.log(width+'×'+height,'· four outcomes, double fall, actionable alerts, scoped log, home and Daily. Smallest button',minimum+'px');
+      console.log(width+'×'+height,'· four raids, three defenses, double fall, actionable alerts, scoped log, home and Daily. Smallest button',minimum+'px');
     }catch(e){
       await shot('error').catch(()=>{});
       console.error(width,e.message,await p.eval('document.body.innerText.slice(-700)').catch(()=>''),p.exceptions.slice(0,2));
