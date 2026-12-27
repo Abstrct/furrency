@@ -1,5 +1,5 @@
 import { deepStrictEqual as equal } from 'node:assert';
-import { raidResult, recentRaid, raidEnding, recentEnding } from '../src/game/raid-result';
+import { raidResult, recentRaid, raidEnding, recentEnding, liveEnding, raidHistory, packPosition } from '../src/game/raid-result';
 
 const thiefPlayerId = '1-10', victimPlayerId = '1-20', fleetId = '9-3', planetId = '2-4';
 const read = (...events: Parameters<typeof raidResult>[0]) =>
@@ -70,3 +70,113 @@ equal(restoreEnd([{ ...job, events: [raid(win)] }]), { kind: 'won', seized: 0, h
 equal(restoreEnd([{ ...job, events: [] }]), null);
 equal(restoreEnd([{ ...job, updatedAt: 100 }]), null);
 console.log('raid-result: empty win, defeat, retreat and unresolved orders passed');
+
+// The live result, a restored receipt and the recap must agree about this
+// very trip even when an older reply arrives after a more recent dispatch.
+const now = Date.now();
+const ours = 'example', home = '2-10';
+const p = { playerId: thiefPlayerId, fleetId, planetId: home, address: ours, account: 0,
+  fleet: { id: fleetId, owner: thiefPlayerId, status: 'away', locationId: planetId } as NonNullable<Parameters<typeof liveEnding>[2]['fleet']>,
+  target: null, readAt: now, readHeight: 250 };
+const f = { playerId: victimPlayerId, planetId };
+type Receipt = Parameters<typeof recentEnding>[0][number];
+function row(msg: string, height: number, value: Record<string,unknown>, events: Receipt['events'] = []): Receipt {
+  const createdAt = now - 10_000 + height;
+  return { playerId:p.playerId, account:p.account, signer:p.address, status:'success', height, events,
+    createdAt, updatedAt:createdAt+1, msgs:[{typeUrl:'/game.Msg'+msg,value:{creator:ours,...value}}] };
+}
+const travel = (height:number, destinationLocationId = planetId) => row('FleetMove',height,{fleetId,destinationLocationId});
+const leave = travel(100);
+const collected = row('PlanetRaidComplete',250,{fleetId},[raid(win),theft(loot)]);
+const empty = row('PlanetRaidComplete',250,{fleetId},[raid(win)]);
+const lost = raid({...win,status:1});
+const taken = {kind:'won' as const, seized:7, height:250};
+const homeward = {...travel(250,home),events:[back]};
+const returned = {kind:'retreat' as const,height:250};
+const restoreFresh = (...history:Receipt[]) =>
+  recentEnding(history,p.playerId,f.playerId,p.fleetId,f.planetId,now,p);
+equal(restoreFresh(leave,collected),taken);
+equal(restoreFresh(collected,leave),taken);
+equal(restoreFresh(leave,homeward),returned);
+equal(restoreFresh(leave,{...travel(250,'2-999'),events:[back]}),null);
+equal(restoreFresh(leave,{...collected,playerId:'1-999'}),null);
+equal(restoreFresh(leave,{...collected,account:1}),null);
+equal(restoreFresh(leave,{...collected,signer:'different'}),null);
+equal(restoreFresh(leave,row('PlanetRaidComplete',250,{fleetId,creator:'different'},[raid(win)])),null);
+equal(restoreFresh(leave,row('PlanetRaidComplete',250,{fleetId:'9-99'},[raid(win)])),null);
+equal(restoreFresh(leave,{...collected,unknown:{next:10,every:5}}),null);
+equal(restoreFresh(leave,collected,{...travel(300),status:'pending',height:undefined}),null);
+equal(restoreFresh(leave,travel(300),{...collected,updatedAt:now}),null);
+equal(restoreFresh(leave,{...collected,updatedAt:now,createdAt:now-1},travel(300)),null);
+equal(restoreFresh(leave,{...empty,events:[theft({...loot,thiefPlayerId:'1-91'}),raid(win)]}),null);
+for (const events of [[back,lost], [raid(win),back], [back,theft(loot)], [lost,theft(loot)], [raid(win),wrongVictim],
+  [raid({...win,status:'ongoing'}),theft(loot)], [raid(win),theft({})], [raid(win),theft({...loot,amount:0.5})]]) {
+  equal(raidEnding(events,250,p.playerId,f.playerId,p.fleetId,f.planetId),null);
+}
+const station = {...p,fleet:{...p.fleet,status:'onStation',locationId:home}};
+const events = collected.events!;
+equal(liveEnding(events,250,p,f,[leave],249),taken);
+equal(liveEnding(events,250,p,f,[leave],250),null);
+equal(liveEnding(events,250,p,f,[leave],251),null);
+equal(liveEnding(events,250,p,f,[leave,travel(290)],175),null);
+equal(liveEnding(events,250,station,f,[leave],175),null);
+equal(liveEnding(events,250,station,f,[leave,collected],175,collected),taken);
+equal(liveEnding(events,250,station,f,[leave,empty],175,collected),null);
+equal(liveEnding(events,250,station,f,[leave,collected],175,{...collected,signer:'alien'}),null);
+equal(liveEnding(events,250,{...p,fleet:{...p.fleet,locationId:'2-33'}},f,[leave],175),null);
+equal(liveEnding(events,250,{...p,fleet:{...p.fleet,owner:'1-30'}},f,[leave],175),null);
+equal(liveEnding(events,250,{...p,target:{Planet:{owner:f.playerId},planetAttributes:{blockStartRaid:'280'}} as NonNullable<Parameters<typeof liveEnding>[2]['target']>},f,[leave],175),null);
+equal(liveEnding([lost],250,p,f,[leave],175),{kind:'defeat',height:250});
+equal(liveEnding([back],250,station,f,[homeward,leave],175,homeward),returned);
+equal(packPosition(p,taken,now),'away');
+equal(packPosition(station,taken,now),'home');
+equal(packPosition({...station,readHeight:249},taken,now),'checking');
+equal(packPosition({...station,fleet:null},taken,now),'checking');
+equal(packPosition({...station,readAt:now-120001},taken,now),'checking');
+equal(packPosition({...station,readAt:now+10},taken,now),'checking');
+equal(packPosition({...station,fleet:{...station.fleet,status:'unknown'}},taken,now),'checking');
+equal(packPosition({...station,fleet:{...station.fleet,id:'9-17'}},taken,now),'checking');
+equal(packPosition({...station,fleet:{...station.fleet,locationId:planetId}},taken,now),'checking');
+
+const hit = (height:number, who=p.playerId, target=f.playerId) => row('StructAttack',height,{operatingStructId:'5-11'},[
+  {type:'EventAttack',data:{eventAttackDetail:{attackerStructId:'5-11',attackerPlayerId:who,
+    eventAttackShotDetail:[{targetStructId:'5-20',targetPlayerId:target},{targetStructId:'5-7',targetPlayerId:'1-65'}]}}},
+]);
+const countered = hit(250);
+countered.events!.push(lost);
+equal(restoreFresh(leave,countered),{kind:'defeat',height:250});
+const shows = (rows:Receipt[]) => raidHistory(rows,p,f,returned).map(e=>e.height);
+const guarded = hit(171);
+guarded.events!.push(raid({...win,status:6}));
+const tripRows = [homeward,hit(116),guarded,hit(205),hit(211,'1-44'),hit(213,p.playerId,'1-44'),
+  {...hit(200),status:'failed' as const},hit(116),hit(87),travel(42),travel(96,home),leave,hit(282),
+  {...hit(145),playerId:'1-54'}, {...hit(181),signer:'other'}, {...hit(204),account:1}];
+equal(shows(tripRows),[116,171,205]);
+equal(shows([...tripRows].reverse()),[116,171,205]);
+equal(raidHistory([leave,hit(116)],p,f,taken),[{height:116,data:{attackerStructId:'5-11',attackerPlayerId:p.playerId,
+  eventAttackShotDetail:[{targetStructId:'5-20',targetPlayerId:f.playerId}]}}]);
+equal(shows([hit(110),homeward]),[]);
+equal(shows([leave,hit(110),travel(225,'2-80'),homeward]),[]);
+equal(shows([leave,hit(111),{...collected,height:185},homeward]),[]);
+equal(shows([leave,hit(111),{...countered,height:155},homeward]),[]);
+equal(shows([leave,hit(111),{...countered,height:155},travel(190),hit(191),homeward]),[191]);
+console.log('raid-result: scoped return log, replay limits, identity, late receipts and pack position passed');
+
+// Claims have priority and can be pruned at the front before the listener runs.
+// A genuine callback can bridge this gap but cannot supersede another journey.
+const priority = {...collected,id:'howl-1'};
+const evictedFrom = [travel(100), hit(107)];
+equal(liveEnding(events,250,station,f,evictedFrom,179,priority),taken);
+equal(evictedFrom.length,2);
+equal(liveEnding(events,250,station,f,[...evictedFrom,empty],179,priority),null);
+equal(liveEnding(events,250,station,f,[...evictedFrom,{...priority,status:'pending'}],179,priority),null);
+equal(liveEnding(events,250,station,f,[...evictedFrom,travel(290)],179,priority),null);
+equal(liveEnding(events,250,station,f,evictedFrom,179,{...priority,events:[]}),null);
+equal(liveEnding(events,250,station,f,evictedFrom,179,{...priority,status:'failed'}),null);
+equal(liveEnding(events,250,station,f,evictedFrom,179,{...priority,account:3}),null);
+equal(liveEnding(events,250,station,f,evictedFrom,179,{...priority,updatedAt:now-700_000,createdAt:now-700_001}),null);
+equal(packPosition({...station,readAt:now-10000},taken,now,[collected]),'checking');
+equal(packPosition(station,taken,now,[collected]),'home');
+equal(recentEnding([priority],p.playerId,f.playerId,p.fleetId,f.planetId,now,
+  {...p,fleet:{...p.fleet,locationId:'2-38'}}),null);
+console.log('raid-result: priority claim callback after pruning and delayed updates passed');

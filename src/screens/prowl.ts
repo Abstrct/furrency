@@ -3,8 +3,13 @@
  * (MsgPlanetRaidComplete) is sung by the howl engine once their king no longer guards the den.
  * Always on screen: what wins (fell their king, then snatch), what this blow will likely do, and what
  * every blow did, as the chain tells it. A wise blow is picked for you until you pick. */
-import { h, clear, toast, keepFocus, stable, confirmBox } from '../core/dom';
-import { leaveDen } from '../ui/alarms';
+import { h, clear, toast, keepFocus, stable } from '../core/dom';
+import { leader } from '../core/leader';
+import { requestRetreat, submittingClaim } from '../ui/retreat';
+import { atDen, clearSky, orderContext, readyToLeave, riskAtHome, pulseGap, pile } from '../game/raid-brief';
+import { raidOrders, raidStage, raidWaitLabel, raidWaitText } from '../game/raid-orders';
+import { briefing, choicePanel, settingsNote } from './prowl-brief';
+import { raidCard } from './raid-ending';
 import type { Ctx, Screen } from './types';
 import { mountStage } from '../art/stage';
 import { ProwlScene, type Fighter } from '../scenes/prowl';
@@ -16,16 +21,16 @@ import { act, actionBlock } from '../game/actions';
 import { wallet } from '../wallet/wallet';
 import { txq, type TxJob } from '../wallet/queue';
 import { live } from '../chain/live';
-import { raidEnding, recentEnding, type RaidEnding } from '../game/raid-result';
-import { onBookChange, readBook } from '../game/book';
-import { currentRaid, denRisk, fleetUnknown, raidReadiness, raidCaution, raidWait, scoutStamp, tacticalChoices } from '../game/tactics';
+import { liveEnding, recentEnding, type RaidEnding } from '../game/raid-result';
+import { onBookChange } from '../game/book';
+import { currentRaid, denRisk, fleetUnknown, raidReadiness, raidCaution, scoutStamp, tacticalChoices } from '../game/tactics';
 import { scoutPath } from '../game/scout-path';
 import { howlEtaWord, howlProgress } from '../pow/howl';
 import { pow } from '../pow/pow';
 import { claimJob, releaseClaim } from '../core/claims';
 import { typeOf, type Ambit } from '../data/catalogue';
 import { REALM_NAME, beastName, tag, shards } from '../lore';
-import { playerName, raidersAt, realmOf, skyFull } from '../realm';
+import { playerName, raidersAt, realmOf } from '../realm';
 import { alive, forecast, guardsOf, inRealm, isWyrm, moves, pct, reach, readBlow, tellBlow, wardKeeper, wisest, wyrmOf, type Blow, type Forecast, type Move } from '../game/war';
 import { audio } from '../core/audio';
 
@@ -40,7 +45,20 @@ export function prowl(ctx: Ctx): Screen {
   const welcome = h('section', { class: 'prowl-start', hidden: true });
   const el = h('div', { class: 'screen prowl-view' }, canvas, warbarEl, strikeEl, fray, welcome);
   const tactics = h('dialog', { class: 'tactic-sheet', 'aria-label': 'Compare moves' });
-  el.append(tactics);
+  const map=briefing(), choice=choicePanel(()=>{
+    if(left)return;
+    note='REPORT CHANGED';
+    laterOnTrip(()=>{if(note==='REPORT CHANGED'){note='';paint();}},2600);
+    queueMicrotask(paint);
+  });
+  el.append(tactics,map.el,choice.el);
+  let arena=false, revision=0, raidFloor=0, openedAtBlock=0, tacticalSnapshot='';
+  const timers=new Set<number>();
+  function laterOnTrip(callback:()=>void,ms:number) {
+    const trip=revision;
+    const timer=window.setTimeout(()=>{timers.delete(timer);if(!left && trip===revision)callback();},ms);
+    timers.add(timer);
+  }
   let introMode = '';
   function intro(p: PlayerState | null) {
     const mode = p ? 'scout' : wallet.active?.playerId ? 'waiting' : 'guest';
@@ -51,7 +69,7 @@ export function prowl(ctx: Ctx): Screen {
       h('div', { class: 'prowl-brief' },
         h('h1', null, 'PROWL'),
         h('p', null, mode === 'waiting' ? 'Looking for your pack…' :
-          'Find a den with shards. Pounce on its king, then hold the sky while your pack howls to snatch the loot.'),
+          'Find a Den with shards. If the king is away, skip the fight. Hold the sky while your pack howls to snatch the loot.'),
         h('div', { class: 'row center' },
           h('a', { class: 'cbtn yellow', href: path.link('practice') }, glyph('pounce', 20), 'PRACTICE RAID'),
           h('a', { class: 'cbtn cyan', href: path.link('hunt') }, glyph('hunt', 20), path.target ? 'REPORT' : 'FIND PREY')),
@@ -61,19 +79,20 @@ export function prowl(ctx: Ctx): Screen {
   }
 
   const scene = new ProwlScene();
-  const stage = mountStage(canvas, scene, 'prowl');
+  let stage:ReturnType<typeof mountStage>|undefined;
   scene.onPick = (id, side) => { if (side === 'ours') chooseStriker(id); else chooseMark(id); audio.click(); };
 
   let targetPid = path.target;
   let atk: string | null = null, mark: string | null = null, chose = false;
   let fightOn = false, fightNote = '', note = '', autoBusy = false, unheard: string | null = null;
+  let armedSnapshot='',autoScope='';
   let guarding = false, guardAttempted = false, armed: { key: string; until: number } | null = null;
   const watched = new Set<string>();
   const fallen = new Set<string>();
   const toldKeys = new Set<string>();
   const told: { blow: Blow; ours: boolean }[] = [];
   const offs: (() => unknown)[] = [];
-  const claims = new Set<string>();
+  const claims = new Map<string,()=>void>();
   let left = false;
   let rechecking = false;
   let checkedTrip = '', ending: RaidEnding | null = null;
@@ -84,7 +103,7 @@ export function prowl(ctx: Ctx): Screen {
     lost: live.state === 'down', readAt: f.readAt, now: Date.now(), maxAge: 300_000 });
   async function recheck() {
     if (rechecking) return;
-    rechecking = true; paint();
+    rechecking = true; note=''; paint();
     try {
       if (targetPid) await empire.refresh(targetPid);
       const p = me();
@@ -99,15 +118,19 @@ export function prowl(ctx: Ctx): Screen {
     if (!targetPid && p?.planet && Date.now() - raidLook > 5000) {
       raidLook = Date.now();
       const r = await raidersAt(p.planet).catch(() => []);
-      if (left) return;
+      if (left || me()?.playerId!==p.playerId || p.fleet?.status==='away') return;
       if (r.length && !targetPid) { targetPid = r[0].owner; paint(); return; }
     }
     if (targetPid && !watched.has(targetPid) && !wallet.byPlayer(targetPid)) { watched.add(targetPid); empire.watch(targetPid); }
   }
 
   const ourKin = (p: PlayerState | null) => (p ? [...p.structs.values()].filter((s) => alive(s) && s.type!.category === 'fleet') : []);
-  const abroad = () => { const p = me(), f = foe(); return !!(p && f && p.fleet?.status === 'away' && p.fleet.locationId === f.planetId); };
-  const defending = () => { const p = me(), f = foe(); return !!(p && f && f.fleet?.status === 'away' && f.fleet.locationId === p.planetId && p.fleet?.status !== 'away'); };
+  const abroad = () => atDen(me(),foe());
+  const defending = () => atDen(foe(),me()) && me()?.fleet?.status!=='away';
+  const identityOf=(p:PlayerState|null,f:PlayerState|null)=>p && f?.planetId ?
+    [p.playerId,p.account,p.fleetId,p.planetId,f.playerId,f.planetId,f.fleetId].join('/'):'';
+  const scope=(p:PlayerState,f:PlayerState)=>[identityOf(p,f),p.fleet?.locationId,p.fleet?.commandStruct,
+    f.fleet?.locationId,f.fleet?.commandStruct,location.hash].join('/');
   function theirKin(f: PlayerState | null) {
     if (!f) return [];
     if (defending()) return [...f.structs.values()].filter((s) => alive(s) && s.type!.category === 'fleet');
@@ -115,7 +138,11 @@ export function prowl(ctx: Ctx): Screen {
     return [...f.structs.values()].filter((s) => alive(s) && (s.type!.category === 'planet' || home));
   }
   const inFight = () => abroad() || defending();
-  const wardOpen = () => abroad() && !wardKeeper(foe());
+  const wardOpen = () => clearSky(me(),foe());
+  const device=()=>({unlocked:wallet.unlocked,leader:leader.isLeader,paused:txq.paused});
+  const orders=(p:PlayerState)=>raidOrders(txq.jobs,p,foe());
+  const waiting=(p:PlayerState)=>!!(orders(p).blocking || submittingClaim(p) || guarding || unheard);
+  const expected=()=>{const p=me(),f=foe();return p&&f?orderContext(p,f):'';};
   const snatch = (p: PlayerState, f: PlayerState) => pow.active.find(t => t.kind === 'raid' && t.playerId === p.playerId && t.planetId === f.planetId);
   let keepFighting = false;
   const allMoves = (): Move[] => moves(ourKin(me()), theirKin(foe()), me(), foe());
@@ -138,12 +165,16 @@ export function prowl(ctx: Ctx): Screen {
     }
   }
   function chooseMark(id: string) {
+    if(fightOn || choice.el.open) return;
+    armed=null;
     const list = allMoves().filter((m) => m.t.id === id);
     if (atk && !list.some((m) => m.a.id === atk)) { if (list[0]) atk = list[0].a.id; }
     else if (!atk && list[0]) atk = list[0].a.id;
     mark = id; chose = true; note = ''; paint();
   }
   function chooseStriker(id: string) {
+    if(fightOn || choice.el.open) return;
+    armed=null;
     atk = id; chose = true; note = '';
     const p = me(), f = foe(), a = p?.structs.get(id), t = f?.structs.get(mark || '');
     if (a && (!t || !reach(a, t).weapon)) { const best = allMoves().find((m) => m.a.id === id); if (best) mark = best.t.id; }
@@ -152,6 +183,7 @@ export function prowl(ctx: Ctx): Screen {
 
   function compare() {
     if (left || fightOn || ending || pendingStrike()) return;
+    tacticalSnapshot=expected();
     const choices = tacticalChoices(allMoves());
     const p = me(), f = foe();
     if (!p || !f || (!choices.length && inFight())) { toast('No shots in reach.', 'warn'); return; }
@@ -159,6 +191,7 @@ export function prowl(ctx: Ctx): Screen {
     const select = (m: Move) => {
       tactics.close();
       if (left || fightOn || ending || pendingStrike() || p.playerId !== me()?.playerId || f.playerId !== foe()?.playerId) return;
+      if(tacticalSnapshot!==expected()) return;
       const legal = allMoves().some(x => x.a.id === m.a.id && x.t.id === m.t.id);
       if (!legal) { toast('That pairing changed. Check tactics again.', 'warn'); return; }
       atk = m.a.id; mark = m.t.id; chose = true; note = ''; armed = null; paint();
@@ -166,7 +199,8 @@ export function prowl(ctx: Ctx): Screen {
     const fighter = (unit: OwnedStruct, enemy: boolean) => h('span', { class: 'tactic-kin' },
       kinIcon(unit.typeId, 44, { still: true, crown: isWyrm(unit), enemy }), h('span', null,
         h('b', null, beastName(unit.typeId)), h('small', null, inRealm(unit.ambit), ' · ', unit.health, ' HP')));
-    const route = !choices.length ? 'TRIP PREVIEW' : choices.some(m => m.goal) ? 'KING & GUARDS' : 'IN REACH';
+    const openRoute=!inFight() && readyToLeave(p,f)==='open';
+    const route = openRoute?'OPTIONAL HITS':!choices.length ? 'TRIP PREVIEW' : choices.some(m => m.goal) ? 'KING & GUARDS' : 'IN REACH';
     const a = p.structs.get(atk || ''), t = f.structs.get(mark || '');
     const jump = a && t && !choices.length ? reach(a, t).soar : undefined;
     const cost = raidReadiness(p, f) === 'open' ? 'No king on guard. You can snatch without a pounce if the sky stays open.' :
@@ -176,6 +210,7 @@ export function prowl(ctx: Ctx): Screen {
     tactics.replaceChildren(h('header', null,
       h('h2', null, 'TACTICS'), h('span', null, route),
       h('button', { type: 'button', class: 'ibtn', 'aria-label': 'Close tactics', onclick: () => tactics.close() }, glyph('close', 20))),
+      openRoute?h('p',{class:'tactic-home'},cost):'',
       h('p', null, age(f) ? age(f) + ' · ' : '', choices.length ? 'Choose a preview. ' : '', inFight() ? 'Pounce separately to attack.' : 'Your pack stays put.'),
       h('div', { class: 'tactic-pulse' }, glyph('pulse', 24),
         h('b', null, empire.charge(p).toLocaleString(), ' PULSE'),
@@ -187,7 +222,8 @@ export function prowl(ctx: Ctx): Screen {
           guard ? h('span', { class: 'tactic-block' }, glyph('guard', 15), beastName(guard.typeId), ' TAKES THE HIT · ', guard.health, ' HP') :
             !backMax ? h('span', { class: 'tactic-block safe' }, glyph('pounce', 15), 'NO COUNTER') : null,
           h('span', { class: 'tactic-stats' }, metric('DAMAGE', dmg.min === dmg.max ? dmg.max : dmg.min + '–' + dmg.max),
-            metric('FELL', pct(fell)), metric('BACK', backMax), metric('RISK', pct(lost)), metric('PULSE', arm.charge)));
+            metric('FELL', pct(fell)), metric('BACK', backMax), metric('RISK', pct(lost)), metric('PULSE', arm.charge)),
+          h('span',{class:'tactic-gap'},pulseGap(arm.charge,empire.charge(p))));
       })),
       choices.length ? h('p', null, 'Fell is your chance to drop whoever takes the hit. Back is the most damage you could take. Risk is your chance of falling.') : '',
       !inFight() ? h('p', { class: 'tactic-home' }, 'Send Pack starts the trip. ', denRisk(p)) : '',
@@ -199,54 +235,75 @@ export function prowl(ctx: Ctx): Screen {
   }
 
   /* ── deeds ── */
-  const pendingStrike = (): TxJob | undefined => { const p = me(); return p ? txq.active.find((j) => j.playerId === p.playerId && j.msgs.some((m) => /MsgStructAttack$/.test(m.typeUrl))) : undefined; };
-  const say = (t: string) => { note = t; toast(t, 'warn', 5000); paint(); };
-  // Confirmed travel can precede a matching fleet snapshot by a few beats.
-  let arrivedAt: string | null = null;
-  const traveling = (p: PlayerState) => arrivedAt || txq.active.find(j => j.playerId === p.playerId && j.msgs.some(m => m.typeUrl.endsWith('MsgFleetMove')));
-  function waitingToMove(p: PlayerState) {
-    const trip = traveling(p);
-    return trip && typeof trip !== 'string' && ['queued', 'waiting'].includes(trip.status) ? raidWait(trip.waitReason) : '';
+  const pendingStrike = () => {const p=me();return p?orders(p).attack:undefined;};
+  const say = (t:string)=>{note=t;paint();};
+  // Retire each per-order listener as soon as it settles. A long Auto
+  // session shouldn't retain earlier reports until the player leaves.
+  function track(job:TxJob, settled:(result:TxJob)=>void) {
+    const id=job.id,trip=revision;
+    claimJob(id);
+    const off=txq.onSettled(result=>{
+      if(result.id!==id)return;
+      off();claims.delete(id);releaseClaim(id);
+      if(!left && trip===revision)settled(result);
+    });
+    claims.set(id,off);
+  }
+  function releaseOrders() {
+    claims.forEach((off,id)=>{off();releaseClaim(id);});
+    claims.clear();
+  }
+
+  /** The question records only what the player saw. Take the actual
+   * objects from the active report immediately before issuing an order. */
+  function review(kind:string,title:string,words:string[],label:string,run:(p:PlayerState,f:PlayerState)=>void) {
+    const p=me(),f=foe();
+    if(left || !p || !f || ending || waiting(p) || identityOf(p,f)!==checkedTrip) return;
+    if(!wallet.unlocked){ctx.pact();return;}
+    note='';
+    const snapshot=expected(), trip=revision, route=location.hash;
+    const selected=atk, target=mark, settings=settingsNote();
+    const valid=()=>{
+      const current=me();
+      return !!(!left && !ending && trip===revision && current && wallet.unlocked &&
+        wallet.active?.playerId===current.playerId && !waiting(current) && location.hash===route &&
+        expected()===snapshot && atk===selected && mark===target && (kind!=='send'||settings===settingsNote()));
+    };
+    choice.ask(kind,title,words,label,valid,()=>{ if(valid()) run(me()!,foe()!); });
   }
   function prowlOut() {
-    const p = me(), f = foe();
-    if (!p || !f || traveling(p) || guarding) return;
-    const full = skyFull(f.planet, p);
-    if (full) { say(full); return; }
-    if (!wallet.unlocked) { say('PAW LOCKED'); return; }
-    const k = wyrmOf(p);
-    if (!k || !alive(k)) { note = 'NO KING'; toast('NO KING · CALL ONE', 'warn', 7000, { label: 'DEN', run: () => ctx.go('#/den') }); paint(); return; }
-    if (!k.online) { say('KING NAPS'); return; }
-    void leaveDen(p).then((go) => { if (go) send(p, f.planetId); });
+    const p=me(),f=foe();
+    if(!p || !f || inFight() || identityOf(p,f)!==checkedTrip)return;
+    const ready=readyToLeave(p,f);
+    if(ready!=='open' && ready!=='guarded')return;
+    const warning=f.ore?pile(f.ore)+' spotted. The hoard can change.':'No shards spotted here.';
+    review('send','Send pack?',[
+      playerName(f)+' · '+(ready==='open'?'No king on guard. Skip the fight if the sky stays open.':'A king guards this Den. You may have to fight.'),
+      (age(f)?age(f)+' · ':'')+warning, riskAtHome(p.ore),settingsNote(),
+    ],'Send pack',(fresh,rival)=>{
+      if(inFight() || readyToLeave(fresh,rival)!==ready)return;
+      try {
+        movePack(fresh,rival.planetId);
+        audio.pop();
+      } catch(e){say((e as Error).message);}
+    });
   }
-  function send(p: PlayerState, planetId: string) {
-    if (left || me()?.playerId !== p.playerId || traveling(p)) return;
-    try { movePack(p, planetId); scene.fx.word('PROWL!', canvas.clientWidth * 0.5, canvas.clientHeight * 0.45, '#FFE53B', 72, '#FF2E88'); audio.pop(); } catch (e) { say((e as Error).message); }
-  }
-  function movePack(p: PlayerState, destination: string) {
-    const job = act.fleetMove(p, destination);
-    note = ''; fightOn = false; fightNote = '';
-    const off = txq.onSettled(j => {
-      if (j.id !== job.id) return;
-      off();
-      if (j.status === 'success') {
-        arrivedAt = destination;
-        void empire.refresh(p.playerId);
-        // Liveness fallback for missed world updates.
-        setTimeout(() => { if (arrivedAt === destination && !left) { arrivedAt = null; paint(); } }, 12000);
-      } else if (j.status === 'failed') note = j.error || 'NOPE';
+  function movePack(p:PlayerState,destination:string) {
+    const job=act.fleetMove(p,destination);
+    note='';fightOn=false;fightNote='';armed=null;
+    track(job,j=>{
+      if(j.status==='success')void empire.refresh(p.playerId);
+      else if(j.status==='failed' && !j.unknown)note='TRIP FAILED · CHECK AND RETRY';
       paint();
     });
-    offs.push(off);
     paint();
   }
-  async function goHome() {
-    const p = me();
-    if (!p || traveling(p)) return;
-    if (wardOpen() && !await confirmBox('LEAVE THE LOOT?', 'Going home now ends this raid.', 'RETREAT', 'enemy', { stay: 'KEEP SNATCHING', safeFirst: true })) return;
-    const current = me();
-    if (left || ending || current?.playerId !== p.playerId || !abroad() || traveling(current)) return;
-    try { movePack(current, current.planetId); audio.pop(); } catch (e) { say((e as Error).message); }
+  function goHome() {
+    const p=me(), trip=revision;
+    if(!p || !abroad() || ending || waiting(p) || identityOf(p,foe())!==checkedTrip)return;
+    fightOn=false;armed=null;fightNote='';paint();
+    void requestRetreat(p,()=>!left && !ending && revision===trip && abroad() && !orders(p).blocking?me():null,
+      fresh=>{try{movePack(fresh,fresh.planetId);audio.pop();}catch(e){say((e as Error).message);}});
   }
   function guardFor(p: PlayerState, w: OwnedStruct): OwnedStruct | null {
     if (guardsOf(w, p).length) return null;
@@ -254,19 +311,31 @@ export function prowl(ctx: Ctx): Screen {
     free.sort((a, b) => Number(b.ambit === w.ambit) - Number(a.ambit === w.ambit) || b.health - a.health);
     return free[0] || null;
   }
+  function offerGuard(g:OwnedStruct,w:OwnedStruct) {
+    const p=me();if(!p || fightOn)return;
+    const cost=g.type?.defendChangeCharge??0;
+    review('guard','Guard the king?',[
+      beastName(g.typeId)+' will guard '+beastName(w.typeId)+'. This is a live order even before you travel.',
+      g.ambit===w.ambit?'The guard can take a hit meant for your king.':'They are in different zones. The guard may miss the hit.',
+      cost+' Pulse · '+pulseGap(cost,empire.charge(p))+'.',
+    ],'Guard king',fresh=>{
+      const king=wyrmOf(fresh),guard=king && guardFor(fresh,king);
+      if(king?.id===w.id && guard?.id===g.id && king.online && alive(king))guardKing(guard,king);
+    });
+  }
   function guardKing(g: OwnedStruct, w: OwnedStruct) {
     const p = me(); if (!p) return;
     if (!wallet.unlocked) { say('PAW LOCKED'); return; }
     try {
+      if(waiting(p) || actionBlock(p)) {say(actionBlock(p)||'WAIT FOR THE PACK');return;}
       const job = act.defend(p, g, w.id);
-      guarding = true; paint();
-      const off = txq.onSettled(j => {
-        if (j.id !== job.id) return;
-        off(); guarding = false; guardAttempted = true;
-        if (j.status === 'failed') say(j.error || 'NOPE');
+      guarding=true;paint();
+      track(job,j => {
+        guarding = false; guardAttempted = j.status==='success';
+        if (j.status!=='success') fightOn=false;
+        if (j.status==='failed' && !j.unknown) say('GUARD FAILED · CHECK AND RETRY');
         void empire.refresh(p.playerId); paint();
       });
-      offs.push(off);
     } catch (e) { say((e as Error).message); }
   }
   function leap(a: OwnedStruct, to: Ambit) {
@@ -277,9 +346,10 @@ export function prowl(ctx: Ctx): Screen {
   function pounce() {
     const p = me(), f = foe();
     const a = p?.structs.get(atk || ''), t = f?.structs.get(mark || '');
-    if (!p) return;
-    if (!a || !alive(a)) { say('PICK YOUR KIN'); return; }
-    if (!t || !alive(t)) { say('PICK PREY'); return; }
+    if (!p || !f || left || ending || identityOf(p,f)!==checkedTrip || !inFight() || waiting(p) ||
+      !a || !t || !ourKin(p).includes(a) || !theirKin(f).includes(t)) return;
+    if (!alive(a)) { say('PICK YOUR KIN'); return; }
+    if (!alive(t)) { say('PICK PREY'); return; }
     if (!wallet.unlocked) { say('PAW LOCKED'); return; }
     const block = actionBlock(p); if (block) { say(block); return; }
     if (!a.online) { say('ASLEEP'); return; }
@@ -287,62 +357,87 @@ export function prowl(ctx: Ctx): Screen {
     if (!r.weapon) { if (r.soar) leap(a, r.soar); else say(r.why); return; }
     const fc = forecast(a, t, r.weapon, f);
     const key = `${a.id}>${t.id}`;
-    if (fc && isWyrm(a) && fc.lost >= 0.995 && !fightOn && armed?.key !== key) { armed = { key, until: Date.now() + 5000 }; setTimeout(() => { if (armed?.key === key) { armed = null; paint(); } }, 5000); paint(); return; }
+    if (fightOn && (!fc || !r.weapon || (isWyrm(a)?fc.lost!==0:fc.lost>=.5) || fc.arm.charge>empire.charge(p))) return;
+    if (fc && isWyrm(a) && fc.lost >= 0.995 && !fightOn && (armed?.key!==key || armed.until<Date.now() || armedSnapshot!==expected())) {
+      armedSnapshot=expected();
+      const attempt=armed={key,until:Date.now()+5000};
+      laterOnTrip(()=>{if(armed===attempt){armed=null;paint();}},5000);
+      paint();return;
+    }
     armed = null; note = '';
     try {
       const job = act.attack(p, a, [t.id], r.weapon);
-      claimJob(job.id); claims.add(job.id);
       unheard = job.id;
       audio.zap();
-      const off = txq.onSettled((j) => {
-        if (j.id !== job.id) return;
-        off(); claims.delete(j.id);
+      track(job,j => {
         if (unheard === j.id) unheard = null;
         if (j.status === 'success') hear(j.events || [], j.hash || j.id, j.height);
-        else if (j.status === 'failed') { if (fightOn) { fightOn = false; fightNote = 'STOP · REFUSED'; } say(j.error || 'NOPE'); audio.thud(); }
+        else if (j.status === 'failed') {
+          fightOn=false;
+          if(!j.unknown){say('POUNCE FAILED · CHECK AND RETRY');audio.thud();}
+        }
         paint();
       });
-      offs.push(off);
       chose = true;
       paint();
     } catch (e) { say((e as Error).message); }
   }
-  function press() {
-    const p = me(), f = foe();
-    if (!p || !f || ending || traveling(p) || (wardOpen() && !keepFighting)) return;
-    if (!inFight()) {
-      prowlOut(); return;
-    }
-    const job = pendingStrike();
-    // a second press while the first blow waits takes it back; while it is already on its way, presses do
-    // nothing (mashing once queued three blows and cost a king four fur)
-    const now = Date.now();
-    if (now - lastPress < 400) return;
-    lastPress = now;
-    if (job && ['queued', 'waiting'].includes(job.status)) { txq.cancel(job.id); if (fightOn) { fightOn = false; fightNote = 'STOP'; } paint(); return; }
-    if (job || unheard) { toast('POUNCING…', 'warn', 1500); return; }
-    pounce();
-  }
   let lastPress = 0;
+  function press(cancel?:TxJob) {
+    const p=me(),f=foe(),now=Date.now();
+    if(!p || !f || left || ending || !inFight() || identityOf(p,f)!==checkedTrip || now-lastPress<400)return;
+    // Only an explicit Cancel on this exact unsent order can withdraw it.
+    if(cancel) {
+      if(pendingStrike()!==cancel || orders(p).blocking!==cancel || raidStage(cancel)!=='queued')return;
+      lastPress=now;fightOn=false;fightNote='';
+      txq.cancel(cancel.id);paint();return;
+    }
+    if(waiting(p) || fightOn || wardOpen() && !keepFighting)return;
+    lastPress=now;pounce();
+  }
 
-  /* ── fight on: the wisest safe blow each time pulse fills ── */
+  function toggleAuto() {
+    if(fightOn){fightOn=false;fightNote='Stopped · queued moves stay in line';paint();return;}
+    if(!inFight() || wardOpen())return;
+    if(!leader.isLeader || txq.paused){say(txq.paused?'QUEUE PAUSED':'AUTO NEEDS THE WORKING TAB');return;}
+    review('auto','Start Auto?',[
+      'Auto may order a guard and choose a new Pounce each time Pulse fills.',
+      'It avoids a predicted fall for your king. Other Kin may risk a fall below 50%. A rival can still strike back.',
+      'Stop Auto prevents new orders. Check the queue for moves already sent.',
+    ],'Start Auto',(p,f)=>{
+      if(!inFight() || wardOpen() || !leader.isLeader || txq.paused)return;
+      autoScope=scope(p,f);
+      fightOn=true;armed=null;chose=false;fightNote='';paint();
+    });
+  }
+
   function fightTick() {
-    if (!fightOn || autoBusy || left || ending) return;
-    const p = me(); if (!p) return;
-    const stop = (why: string) => { fightOn = false; fightNote = why; queueMicrotask(paint); };
-    if (!inFight()) { stop(''); return; }
-    if (abroad() && !wardKeeper(foe())) { stop('KING DOWN · HOLD SKY'); return; }
-    if (traveling(p) || pendingStrike() || unheard || guarding) return;
-    const w = wyrmOf(p);
-    const g = w && alive(w) && !guardAttempted ? guardFor(p, w) : null;
-    if (g && w) { autoBusy = true; toast(`AUTO · GUARD KING · ${beastName(g.typeId)}`, 'player', 4000); queueMicrotask(() => { try { guardKing(g, w); } finally { autoBusy = false; } }); return; }
-    const m = suggestion(allMoves().filter(x => isWyrm(x.a) ? x.f.lost === 0 : x.f.lost < 0.5));
-    if (!m) { stop('NO SAFE BLOW'); return; }
-    if (w && alive(w) && w.health <= 2 && abroad() && !(isWyrm(m.t) && m.f.fellMark >= 0.995)) { stop('KING LOW'); return; }
-    if (atk !== m.a.id || mark !== m.t.id) { atk = m.a.id; mark = m.t.id; chose = false; }
-    if (empire.charge(p) < m.f.arm.charge) return;
-    autoBusy = true;
-    queueMicrotask(() => { try { note = ''; pounce(); chose = false; if (note && !pendingStrike()) { fightOn = false; fightNote = `STOP · ${tag(note)}`; paint(); } } finally { autoBusy = false; } });
+    if(!fightOn || autoBusy || left || ending)return;
+    const p=me(),f=foe();
+    const stop=(why:string)=>{fightOn=false;fightNote=why;};
+    if(!p || !f || autoScope!==scope(p,f) || !inFight() || !wallet.unlocked || !leader.isLeader || txq.paused){
+      stop('AUTO STOPPED');return;
+    }
+    if(abroad() && !wardKeeper(f)){stop('');return;}
+    if(waiting(p))return;
+    const king=wyrmOf(p);
+    if(!king || !alive(king) || !king.online){stop('CHECK KING');return;}
+    const guard=!guardAttempted?guardFor(p,king):null;
+    if(guard) {
+      autoBusy=true;
+      try {guardKing(guard,king);} finally {autoBusy=false;}
+      return;
+    }
+    const m=suggestion(allMoves().filter(x=>isWyrm(x.a)?x.f.lost===0:x.f.lost<.5));
+    if(!m){stop('NO LOW-RISK BLOW');return;}
+    if(king.health<=2 && abroad() && !(isWyrm(m.t) && m.f.fellMark>=.995)){stop('KING LOW');return;}
+    atk=m.a.id;mark=m.t.id;chose=false;
+    if(empire.charge(p)<m.f.arm.charge)return;
+    autoBusy=true;
+    try {
+      note='';pounce();chose=false;
+      if(note && !pendingStrike())stop('STOP · '+tag(note));
+    }finally{autoBusy=false;}
   }
 
   /* ── the chain's word on every blow ── */
@@ -371,11 +466,13 @@ export function prowl(ctx: Ctx): Screen {
       const sig = `${height || key}:${bw.attackerId}>${bw.shots.map((s) => `${s.targetId}:${s.targetHpAfter}:${s.evaded}:${s.damage}`).join(',')}:${bw.attackerHpAfter}`;
       if (toldKeys.has(sig)) return;
       const p = me(), f = foe();
-      const party = new Set([p?.playerId, f?.playerId].filter(Boolean) as string[]);
-      if (!party.has(bw.attackerOwner) && !bw.shots.some((s) => party.has(s.targetOwner))) return;
+      if(!p || !f || ending || !inFight())return;
+      const attacker=bw.attackerOwner || ownerOf(bw.attackerId);
+      const other=attacker===p.playerId?f.playerId:attacker===f.playerId?p.playerId:null;
+      if(!other || !bw.shots.some(s=>(s.targetOwner || ownerOf(s.targetId))===other))return;
       toldKeys.add(sig);
       applyBlow(bw, height);
-      const ours = !!p && bw.attackerOwner === p.playerId;
+      const ours = attacker===p.playerId;
       told.unshift({ blow: bw, ours });
       if (told.length > 12) told.length = 12;
       show(bw, ours);
@@ -386,14 +483,14 @@ export function prowl(ctx: Ctx): Screen {
    * and answer, the recoil and spire, and only then the attacker's fall. */
   function show(bw: Blow, ours: boolean) {
     if (!bw.shots.length) return;
-    const fell = (id: string) => { if (fallen.has(id)) return; fallen.add(id); scene.fall(id); audio.thud(); stage.shake(18); };
+    const fell = (id: string) => { if (fallen.has(id)) return; fallen.add(id); scene.fall(id); audio.thud(); stage?.shake(18); };
     const back = (from: string, dmg: number) => scene.blow(from, bw.attackerId, { ours: !ours, dmg });
     let at = 0;
-    const later = (f: () => void, step: number) => { setTimeout(() => { if (!left) f(); }, at); at += step; };
+    const later = (f: () => void, step: number) => { laterOnTrip(f,at); at += step; };
     for (const sh of bw.shots) {
       later(() => scene.blow(bw.attackerId, sh.blockerId || sh.targetId, { ours, miss: sh.evaded, dmg: sh.damage, blocked: !!sh.blockerId, word: sh.evadedBy ? `${sh.evadedBy}!` : 'MISS' }), 280);
       later(() => {
-        if (!sh.evaded) { audio.pow(); stage.shake(sh.damage >= 2 ? 14 : 8); }
+        if (!sh.evaded) { audio.pow(); stage?.shake(sh.damage >= 2 ? 14 : 8); }
         if (sh.blockerFelled && sh.blockerId) fell(sh.blockerId);
         if (sh.targetFelled) fell(sh.targetId);
       }, 300);
@@ -406,29 +503,34 @@ export function prowl(ctx: Ctx): Screen {
     const p = me(), f = foe();
     const theirKing = wyrmOf(f)?.id, myKing = wyrmOf(p)?.id;
     const felled = (id?: string) => !!id && bw.shots.some((sh) => sh.targetFelled && sh.targetId === id);
-    if (felled(theirKing)) setTimeout(() => { if (left) return; scene.fx.word(defending() ? 'SAVED!' : 'KING DOWN!', canvas.clientWidth * 0.5, canvas.clientHeight * 0.35, '#FFE53B', Math.min(90, canvas.clientWidth / 6), '#FF2E88'); audio.howl(0.12); }, 700);
-    if (felled(myKing) || (bw.attackerFelled && bw.attackerId === myKing)) setTimeout(() => !left && scene.fx.word('YOUR KING!', canvas.clientWidth * 0.5, canvas.clientHeight * 0.35, '#FFF8E7', Math.min(80, canvas.clientWidth / 6), '#0A0612'), 700);
+    if (felled(theirKing)) laterOnTrip(() => { if (left) return; scene.fx.word(defending() ? 'SAVED!' : 'KING DOWN!', canvas.clientWidth * 0.5, canvas.clientHeight * 0.35, '#FFE53B', Math.min(90, canvas.clientWidth / 6), '#FF2E88'); audio.howl(0.12); }, 700);
+    if (felled(myKing) || (bw.attackerFelled && bw.attackerId === myKing)) laterOnTrip(() => !left && scene.fx.word('YOUR KING!', canvas.clientWidth * 0.5, canvas.clientHeight * 0.35, '#FFF8E7', Math.min(80, canvas.clientWidth / 6), '#0A0612'), 700);
     // the canonical state once the show is over, never the animation's arithmetic
-    setTimeout(() => { if (p) void empire.refresh(p.playerId); if (f && f.playerId !== p?.playerId) void empire.refresh(f.playerId); }, at);
+    laterOnTrip(() => { if (p) void empire.refresh(p.playerId); if (f && f.playerId !== p?.playerId) void empire.refresh(f.playerId); }, at);
   }
-  function finish(events: readonly { type: string; data?: unknown }[], height: number) {
+  function finish(events: readonly { type: string; data?: unknown }[], height: number, source?:TxJob) {
     const p = me(), f = foe();
     if (!p || !f || ending || !height) return;
-    const result = raidEnding(events, height, p.playerId, f.playerId, p.fleetId, f.planetId);
+    const result=liveEnding(events,height,p,f,txq.jobs,source?raidFloor:Math.max(raidFloor,openedAtBlock),source);
     if (!result) return;
-    ending = result;
-    fightOn = false; fightNote = ''; note = ''; arrivedAt = null;
+    ending=result;raidFloor=result.height;
+    fightOn=false;fightNote='';note='';armed=null;choice.close();
     const burst = result.kind === 'retreat' ? 'RETREAT!' : result.kind === 'defeat' ? 'OUCH!' : result.kind === 'won' && result.seized ? 'SNATCH!' : 'CLEAR!';
-    scene.fx.word(burst, canvas.clientWidth * 0.5, canvas.clientHeight * 0.4, '#FFE53B', Math.min(96, canvas.clientWidth / 5), '#FF2E88');
-    if (result.kind === 'won' && result.seized) scene.fx.fly('shard', canvas.clientWidth * 0.75, canvas.clientHeight * 0.5, canvas.clientWidth * 0.25, canvas.clientHeight * 0.5, 12);
     paint();
+    if(!canvas.hidden && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const w=canvas.clientWidth,h=canvas.clientHeight;
+      const space=strikeEl.getBoundingClientRect().top-canvas.getBoundingClientRect().top;
+      const middle=space<h*.24?h*.45:space*.68;
+      scene.fx.word(burst,w*.5,middle,'#FFE53B',Math.min(86,w/6,middle/2.8),'#FF2E88');
+      if(result.kind==='won' && result.seized)scene.fx.fly('shard',w*.75,middle,w*.25,middle,12);
+    }
   }
   const offTx = live.onTx(tx => {
     if (tx.events.some(e => e.type === 'EventAttack')) hear(tx.events, tx.hash || String(tx.height), tx.height);
     if (tx.events.some(e => e.type === 'EventOreTheft' || e.type === 'EventRaid')) finish(tx.events, tx.height);
   });
   offs.push(txq.onSettled(j => {
-    if (j.status === 'success' && j.height && j.playerId === me()?.playerId && j.msgs.some(m => /Msg(PlanetRaidComplete|FleetMove)$/.test(m.typeUrl))) finish(j.events || [], j.height);
+    if (j.status === 'success' && j.height && j.playerId === me()?.playerId && j.msgs.some(m => /Msg(PlanetRaidComplete|FleetMove|StructAttack)$/.test(m.typeUrl))) finish(j.events || [], j.height,j);
   }));
 
   /* ── painting ── */
@@ -477,39 +579,66 @@ export function prowl(ctx: Ctx): Screen {
       h('span', { class: 'chip', style: chipStyle }, line));
     if (path.village) warbar.append(h('a', { class: 'prowl-village', href: '#/lantern',
       'aria-label': 'View the village without moving your pack' }, 'VILLAGE'));
-    if (btn) warbar.append(h('button', { type: 'button', disabled: !!(p && btn[1] === goHome && (traveling(p) || f && snatch(p, f)?.status === 'submitting')), class: `cbtn small ${btn[2]}`, onclick: btn[1] }, btn[0]));
-    const w = myK;
-    const g = w && alive(w) && w.online && p && !ending && !traveling(p) && !guardAttempted && (at === 2 || at === 1) && f ? guardFor(p, w) : null;
-    if (g && w) warbar.append(h('button', { type: 'button', class: 'cbtn small cyan', disabled: guarding, title: beastName(g.typeId) + ' guards the king', onclick: () => guardKing(g, w) }, glyph('guard', 16, '#0A0612'), guarding ? '…' : innerWidth < 720 ? 'GUARD KING' : `GUARD KING · ${beastName(g.typeId)}`));
+    if(arena && p && f && !inFight() && !ending) {
+      warbar.append(h('button',{type:'button',class:'rp-summary',onclick:()=>{arena=false;paint();}},'Preview'));
+    }
+    if(btn) warbar.append(h('button',{
+      type:'button',disabled:!!(p && btn[1]===goHome && waiting(p)),
+      class:'cbtn small '+btn[2]+(btn[1]===goHome?' rp-retreat':''),
+      onclick:btn[1],
+    },btn[0]));
+    const w=myK;
+    const g=w && alive(w) && w.online && p && !ending && !waiting(p) && !guardAttempted && at===2 && f && !fightOn?guardFor(p,w):null;
+    if(g && w) warbar.append(h('button',{type:'button',class:'cbtn small cyan rp-ward',
+      title:beastName(g.typeId)+' guards the king','aria-haspopup':'dialog',onclick:()=>offerGuard(g,w)},
+      glyph('guard',16),'Guard',h('span',null,beastName(g.typeId))));
   }
 
-  // Use the same confirmed shots as the live battle, including after a reload. Only
-  // this trip's own attacks count. A review must never replay damage or issue orders.
-  function endLabel(result: RaidEnding) {
-    if (result.kind === 'retreat') return 'TURNED BACK';
-    if (result.kind !== 'won') return 'KING DOWN';
-    const n = result.seized;
-    return n ? '+' + n.toLocaleString() + (n === 1 ? ' SHARD' : ' SHARDS') : 'EMPTY DEN';
+  function waitingPanel(strike:HTMLElement,job:TxJob) {
+    const label=raidWaitLabel(job,device());
+    const which=job.msgs.some(m=>m.typeUrl.endsWith('MsgStructAttack'))?'Pounce':
+      job.msgs.some(m=>m.typeUrl.endsWith('MsgPlanetRaidComplete'))?'Snatch':
+      job.msgs.some(m=>m.typeUrl.endsWith('MsgFleetMove'))?'Trip':
+      job.msgs.some(m=>m.typeUrl.endsWith('MsgStructMove'))?'Leap':'Guard';
+    const controls=h('div',{class:'raid-links'},
+      h('button',{type:'button',class:'raid-check',disabled:rechecking,onclick:recheck},rechecking?'Checking…':'Check report'));
+    if(!wallet.unlocked)controls.append(h('button',{type:'button',onclick:()=>ctx.pact()},'Open Paw'));
+    if(which==='Pounce' && raidStage(job)==='queued' && job===pendingStrike())
+      controls.append(h('button',{type:'button',class:'raid-cancel',onclick:()=>{
+        press(job);
+      }},'Cancel Pounce'));
+    if(fightOn)controls.append(h('button',{type:'button',class:'raid-auto',onclick:toggleAuto},'Stop Auto'));
+    strike.append(h('section',{class:'raid-banner raid-status',role:'status'},
+      h('strong',null,which+' · '+label),h('span',null,raidWaitText(job,device())),controls));
   }
-  async function review(p: PlayerState, f: PlayerState) {
-    if (!ending) return;
-    const height = ending.height;
-    const jobs = txq.jobs.filter(j => j.playerId === p.playerId && j.status === 'success' && j.height && j.height <= height);
-    const departure = jobs.reduce((at, j) => j.msgs.some(m => m.typeUrl.endsWith('MsgFleetMove')) ? Math.max(at, j.height!) : at, 0);
-    const lines: string[] = [];
-    if (departure) for (const j of jobs.sort((a, b) => a.height! - b.height!)) {
-      if (j.height! < departure) continue;
-      for (const e of j.events || []) {
-        if (e.type !== 'EventAttack') continue;
-        const blow = readBlow(e.data, j.id, typeOf);
-        if (!blow || blow.attackerOwner !== p.playerId || !blow.shots.some(sh => sh.targetOwner === f.playerId)) continue;
-        const { head, bits } = tellBlow(blow, (_, id) => beastName(id));
-        lines.push([head, ...bits.map(b => b.text)].join(' · '));
-      }
+
+  function holdSky(p:PlayerState,f:PlayerState,strike:HTMLElement) {
+    const task=snatch(p,f);
+    const incomplete=!wardOpen() && !task;
+    const submitting=submittingClaim(p);
+    const queued=f.planet?.Planet.locationListStart && f.planet.Planet.locationListStart!==p.fleetId;
+    const action=(name:string,fn:()=>void)=>h('button',{type:'button',onclick:fn},name);
+    const tools=h('div',{class:'raid-links'},action(rechecking?'Checking…':'Check report',recheck));
+    const howling=!!task && task.status==='hashing' && pow.settings.enabled && leader.isLeader;
+    let label='Checking the sky',hint='Keep the working tab open. Wait for confirmation before counting any loot.';
+    if(submitting) {label='Claiming…';hint='Wait for the receipt. Your pack stays here until the claim settles.';}
+    else if(incomplete)hint='The king’s status is missing. Check the report before choosing a target.';
+    else if(!wallet.unlocked){label='Paw locked';hint='Unlock your Paw to finish the raid.';tools.append(action('Open Paw',()=>ctx.pact()));}
+    else if(!leader.isLeader){label='Another tab';hint='A different tab is working. Keep that tab open until the result arrives.';}
+    else if(txq.paused){label='Queue paused';hint='Resume the queue to send a finished claim.';}
+    else if(!task && queued){label='In line';hint='Another pack is first. Stay here for your turn.';}
+    else if(!pow.settings.enabled){label='Howl paused';hint='Turn Howl on to work on the snatch. Check auto claim before you leave.';}
+    else if(!pow.settings.autoSubmit){label='Auto claim off';hint='A finished Howl will wait. Review auto claim to let your Paw send it.';}
+    else if(task?.refusedAt!=null || task?.status==='failed'){label='Claim unconfirmed';hint='Howl is checking the next beats. Keep this tab open.';}
+    else if(task){label=task.waits || (howling?'Howling · '+(howlEtaWord(task)||'Working'):'Waiting to snatch');}
+    if(!submitting) {
+      tools.append(action('Howl settings',ctx.howl));
+      if(!incomplete && theirKin(f).length) tools.append(action('Other targets',()=>{keepFighting=true;paint();}));
     }
-    lines.push(playerName(f) + ' · ' + endLabel(ending) + ' · #' + height.toLocaleString());
-    const again = await confirmBox('RAID LOG', lines, 'VIEW MATCHUP', 'player', { stay: 'DONE', safeFirst: true });
-    if (again && !left && ending?.height === height) { ending = null; chose = false; paint(); }
+    strike.append(h('section',{class:'raid-banner raid-status raid-hold',role:'status'},
+      h('strong',null,glyph('snatch',24),label),
+      howling && !submitting && h('progress',{value:String(Math.round(howlProgress(task)*100)),max:'100','aria-label':'Estimated snatch progress'}),
+      h('span',null,note.startsWith('TRIP FAILED')?'Retreat failed. Check the report before trying again.':hint),tools));
   }
 
   function paintStrike(p: PlayerState | null, a: OwnedStruct | undefined, t: OwnedStruct | undefined, fc: Forecast | null, canCompare: boolean, strike: HTMLElement) {
@@ -517,55 +646,17 @@ export function prowl(ctx: Ctx): Screen {
     const f = foe();
     if (!p || !f) return;
     if (ending) {
-      const { height, kind } = ending;
-      const win = kind === 'won' ? ending : null;
-      const loot = !!win?.seized;
-      const next = kind === 'retreat' ? 'Check your pack in the Den or practice without risking Kin.' :
-        kind === 'defeat' ? 'Visit your Den to check on Sun Lion and rebuild.' :
-        loot ? 'Shards can be stolen. Check Forge Badger in Daily.' :
-        'A clean win. Zero shards. Try the Shard filter in Hunt.';
-      const home = p.fleet && p.fleet.status !== 'away' && p.fleet.locationId === p.planetId;
-      const position = home ? 'Pack home' : 'Checking pack…';
-      const icon = loot ? glyph('shard', 36, '#FF4480') : glyph(win ? 'ribbon' : kind === 'retreat' ? 'home' : 'king', 34, '#82faff');
-      // A live result can beat our local settlement. Link only to a saved issue.
-      const printed = win && readBook(p.playerId).some(m => m.kind === 'raid' && m.height === height && m.seized === win.seized);
-      strike.append(h('section', { class: 'raid-banner prize ' + (win && !loot ? 'empty' : kind), role: 'status' },
-        h('strong', null, icon, endLabel(ending)),
-        h('div', { class: 'raid-after' },
-          h('span', null, playerName(f) + ' · ' + position + ' · #' + height.toLocaleString()),
-          h('p', null, next)),
-        h('div', { class: 'row center raid-choices' },
-          h('a', { class: 'cbtn ' + (win && !loot ? 'cyan' : 'yellow'), href: '#/den' }, glyph('den', 20), 'MY DEN'),
-          printed ? h('a', { class: 'cbtn pink', href: '#/book/raid-' + height }, glyph('book', 19), 'READ COMIC') : null,
-          win ? h('a', { class: 'cbtn ' + (loot ? 'cyan' : 'yellow'), href: path.link('hunt', null) }, glyph('hunt', 20), 'HUNT') :
-            h('a', { class: 'cbtn cyan', href: path.link('practice', targetPid) }, glyph('pounce', 18), 'PRACTICE'),
-          h('button', { class: 'raid-link', type: 'button', onclick: () => review(p, f) }, 'RAID LOG'))));
+      const height=ending.height, trip=revision;
+      strike.append(raidCard(ending,p,f,path,()=>{
+        if(!left && revision===trip && ending?.height===height && me()?.playerId===p.playerId && foe()?.playerId===f.playerId) {
+          ending=null;chose=false;paint();
+        }
+      }));
       return;
     }
-    if (wardOpen() && !keepFighting) {
-      const task = snatch(p, f);
-      const incomplete = !task && (!f.planet || fleetUnknown(f));
-      const off = !pow.settings.enabled, manual = !pow.settings.autoSubmit;
-      const sending = task?.status === 'submitting';
-      const queued = f.planet?.Planet.locationListStart && f.planet.Planet.locationListStart !== p.fleetId;
-      const wait = waitingToMove(p);
-      const retrying = task?.refusedAt != null || task?.status === 'failed';
-      const status = wait ? 'RETURN QUEUED' : traveling(p) ? 'RETURNING…' : sending ? 'CLAIMING…' : off ? 'HOWL OFF' : manual ? 'AUTO CLAIM OFF'
-        : retrying ? 'CLAIM UNCONFIRMED' : task ? 'SNATCH · ' + (task.waits || howlEtaWord(task) || 'WAIT') : queued ? 'IN LINE' : 'CHECKING THE SKY…';
-      const hint = wait || (traveling(p) ? 'Your pack is heading home.' : off || manual ? 'Enable Howl and auto claim to finish the raid.'
-        : retrying && !sending ? 'Howl is checking the next beats before trying again. Keep this tab open.'
-        : incomplete ? 'Some den or pack details are missing. Check again before choosing a target.'
-        : !task && queued ? 'Another pack is first. Wait here for your turn.' : 'Keep this tab open. Wait for the world to confirm the claim.');
-      const pct = Math.round(howlProgress(task) * 100);
-      strike.append(h('section', { class: 'raid-banner', role: 'status' },
-        h('strong', null, glyph('snatch', 28, '#FFE53B'), status),
-        task && !off ? h('progress', { value: String(pct), max: '100', 'aria-label': 'Snatch' }) : null,
-        h('span', null, hint),
-        incomplete && !traveling(p) ? h('button', { type: 'button', class: 'cbtn small cyan', disabled: rechecking, onclick: recheck }, rechecking ? 'CHECKING…' : 'RETRY') : null,
-        (off || manual) && !sending ? h('button', { type: 'button', class: 'cbtn small yellow', onclick: () => { pow.save({ enabled: true, autoSubmit: true }); paint(); } }, 'ENABLE HOWL + AUTO CLAIM') : null,
-        !sending && !traveling(p) && theirKin(f).length ? h('button', { type: 'button', class: 'raid-link', onclick: () => { keepFighting = true; paint(); } }, 'OTHER TARGETS') : null));
-      return;
-    }
+    const blocked=orders(p).blocking;
+    if(blocked){waitingPanel(strike,blocked);return;}
+    if(abroad() && !wardKeeper(f) && (!keepFighting || submittingClaim(p))) {holdSky(p,f,strike);return;}
     const r = a && t ? reach(a, t) : null;
     if (a && t) {
       // the striker and the mark are buttons too: each press steps to the next (a keyboard path to the canvas)
@@ -596,38 +687,32 @@ export function prowl(ctx: Ctx): Screen {
     }, glyph('hunt', 17), 'TACTICS', !inFight() ? h('small', null, 'COST & RISK') : null));
     if (options.childNodes.length) strike.append(options);
     // the big button
-    const job = pendingStrike();
     const ch = empire.charge(p);
     const cost = fc?.arm.charge ?? 0;
     let word = 'POUNCE', sub = cost ? `PULSE ${Math.min(ch, cost)}/${cost}` : '', color = 'yellow', fill = cost ? Math.min(1, ch / cost) : 1;
-    const wait = waitingToMove(p);
-    if (!inFight()) {
-      const risk = raidCaution(p, a, fc);
-      const hint = readiness === 'unknown' ? 'Some den or pack details are missing. Retry to check them.'
-        : readiness === 'elsewhere' ? 'Sending your pack here leaves its current target.'
-        : readiness === 'full' ? 'Another pack holds the sky. Wait for a spot.'
-        : needKing ? 'Wake or call a king in your den.'
-        : readiness === 'open' && !p.ore ? 'No king on guard. Hold the sky to snatch.' : risk;
-      strike.append(h('span', { class: 'raid-hint' + (hint === risk && (p.ore || fc?.lost) ? ' caution' : '') }, hint));
-      if (traveling(p) || guarding) { word = guarding ? 'GUARDING…' : wait ? 'PACK QUEUED' : 'TRAVELING…'; sub = wait; color = 'paper'; fill = 0; }
-      else if (needKing) { word = 'GO TO DEN'; sub = ''; color = 'yellow'; fill = 1; }
-      else if (skyFull(f.planet, p)) { word = skyFull(f.planet, p)!; sub = 'PACK THERE · WAIT'; color = 'paper'; fill = 0; }
-      else { word = 'SEND PACK'; sub = f.ore ? shards(f.ore) : 'NO SHARDS'; color = 'pink'; fill = 1; }
-    } else if (job && ['queued', 'waiting'].includes(job.status)) { word = 'CANCEL'; sub = raidWait(job.waitReason); color = 'paper'; }
-    else if (job) { word = 'POUNCING…'; color = 'orange'; }
-    else if (r && !r.weapon && r.soar && a) { word = `LEAP ${REALM_NAME[realmOf({ ...a, ambit: r.soar } as OwnedStruct)]}`; color = 'cyan'; sub = `${a.type!.moveCharge} PULSE`; }
-    if (inFight() && traveling(p)) { word = wait ? 'RETURN QUEUED' : 'RETURNING…'; sub = wait; color = 'paper'; fill = 0; }
+    if(!inFight()) {
+      const risk=raidCaution(p,a,fc);
+      strike.append(h('span',{class:'raid-hint'},readiness==='open'?'Open sky. No Pounce needed.':risk));
+      word='RAID PREVIEW';sub='';color='cyan';fill=1;
+    } else if(r && !r.weapon && r.soar && a) {
+      word='LEAP '+REALM_NAME[realmOf({...a,ambit:r.soar} as OwnedStruct)];
+      color='cyan';sub=a.type!.moveCharge+' PULSE';
+    }
     if (armed && armed.key === `${atk}>${mark}`) { word = 'SURE? AGAIN'; color = 'pink'; }
-    const btn = word === 'GO TO DEN' ? h('a', { class: 'cbtn big yellow', href: '#/den' }, glyph('den', 28), word) :
-      h('button', { type: 'button', 'data-key': 'big', class: `cbtn big ${color}`, style: { position: 'relative', overflow: 'hidden' }, onclick: press, disabled: !inFight() ? !!(guarding || traveling(p) || skyFull(f.planet, p)) : !!(traveling(p) || job && word !== 'CANCEL') },
-      h('span', { style: { position: 'absolute', left: '0', bottom: '0', height: '8px', width: `${fill * 100}%`, background: 'var(--ink)' } }),
-      glyph(word === 'SEND PACK' ? 'prowl' : word.startsWith('SKY') || word === 'CANCEL' ? 'wait' : word.startsWith('GUARD') ? 'guard' : word.startsWith('LEAP') ? 'leap' : 'pounce', 36, color === 'pink' ? '#FFF8E7' : '#0A0612'),
-      h('span', null, word), sub ? h('span', { class: 'cost' }, sub) : null);
-    const row = h('div', { class: 'row center prowl-actions' }, btn);
-    if (wardOpen()) row.append(h('button', { type: 'button', class: 'cbtn cyan', onclick: () => { keepFighting = false; paint(); } }, 'SNATCH'));
-    else if (inFight()) row.append(h('button', { type: 'button', class: `cbtn ${fightOn ? 'green' : 'ink'}`, title: 'Auto chooses its own safe targets and strikes for you', 'aria-pressed': String(fightOn), onclick: () => { fightOn = !fightOn; fightNote = ''; if (fightOn) chose = false; paint(); } }, glyph('dice', 22, fightOn ? '#0A0612' : '#FFF8E7'), fightOn ? 'AUTO ON' : 'AUTO'));
+    const btn=h('button',{type:'button','data-key':'big',class:'cbtn big '+color,
+      style:{position:'relative',overflow:'hidden'},
+      onclick:inFight()?()=>press():()=>{arena=false;paint();},
+      disabled:inFight() && !!(fightOn || waiting(p) || !a || !t || !r?.weapon && !r?.soar)},
+      h('span',{style:{position:'absolute',left:'0',bottom:'0',height:'7px',width:(fill*100)+'%',background:'var(--ink)'}}),
+      glyph(!inFight()?'eye':word.startsWith('LEAP')?'leap':'pounce',32,color==='pink'?'#FFF8E7':'#0A0612'),
+      h('span',null,word),sub?h('span',{class:'cost'},sub):null);
+    const row=h('div',{class:'row center prowl-actions'},btn);
+    if(wardOpen()) row.append(h('button',{type:'button',class:'cbtn cyan',onclick:()=>{keepFighting=false;paint();}},'SNATCH'));
+    else if(inFight()) row.append(h('button',{type:'button',class:'cbtn raid-auto '+(fightOn?'green':'ink'),
+      title:fightOn?'Stop future automatic orders':'Review automatic combat orders',
+      'aria-pressed':String(fightOn),onclick:toggleAuto},glyph('dice',22),fightOn?'STOP AUTO':'AUTO'));
     strike.append(row);
-    if (note) strike.append(h('span', { class: 'refusal', title: tag(note) }, tag(note) === 'NOPE' && /^[A-Z ·]+$/.test(note) ? note : tag(note)));
+    if (note && inFight()) strike.append(h('span', { class: 'refusal', title: tag(note) }, tag(note) === 'NOPE' && /^[A-Z ·]+$/.test(note) ? note : tag(note)));
     if (fightNote) strike.append(h('span', { class: 'chip', style: { background: 'var(--ink)', color: 'var(--yellow)' } }, fightNote));
   }
 
@@ -644,27 +729,57 @@ export function prowl(ctx: Ctx): Screen {
   function paintNow() {
     void resolveTarget();
     const p = me(), f = foe();
-    if (arrivedAt && (p?.fleet?.locationId === arrivedAt || (p?.planetId === arrivedAt && p.fleet?.status !== 'away'))) arrivedAt = null;
-    if (p && f?.planetId && checkedTrip !== p.playerId + '/' + f.playerId) {
-      checkedTrip = p.playerId + '/' + f.playerId;
-      ending = !inFight() ? recentEnding(txq.jobs, p.playerId, f.playerId, p.fleetId, f.planetId) : null;
+    const identity=identityOf(p,f);
+    if(identity!==checkedTrip) {
+      revision++;checkedTrip=identity;
+      scene.fx.bits.length=0;
+      arena=false;fightOn=false;note=fightNote='';guarding=guardAttempted=false;
+      atk=mark=unheard=null;armed=null;chose=keepFighting=false;lastPress=0;
+      told.length=0;toldKeys.clear();fallen.clear();paintFray();choice.close();
+      releaseOrders();
+      ending=p && f && !inFight()?recentEnding(txq.jobs,p.playerId,f.playerId,p.fleetId,f.planetId,Date.now(),p):null;
+      raidFloor=ending?.height||0;
+      openedAtBlock=Math.max(p?.readHeight||0,live.height||0);
     }
-    if (!p) { ending = null; checkedTrip = ''; }
-    if (!wardOpen()) keepFighting = false;
-    else fightOn = false;
-    const starting = !ending && (!p || !targetPid);
-    welcome.hidden = !starting;
-    canvas.hidden = warbarEl.hidden = strikeEl.hidden = starting;
-    if (starting) { if (tactics.open) tactics.close(); intro(p); return; }
-    if (introMode) { introMode = ''; welcome.replaceChildren(); }
+    if(!wardOpen())keepFighting=false;
+    if(fightOn && (!p || !f || autoScope!==scope(p,f) || !inFight() || wardOpen() || ending || !wallet.unlocked || !leader.isLeader || txq.paused)){
+      fightOn=false;fightNote='AUTO STOPPED';
+    }
+    if(inFight() || ending)arena=false;
+    if(armed && (armed.until<Date.now() || armed.key!==atk+'>'+mark || !inFight() || !wallet.unlocked ||
+      !p || waiting(p) || armedSnapshot!==expected())) armed=null;
+    choice.check();
+    const starting=!ending && (!p || !targetPid);
+    const preview=!!(!starting && p && f && !arena && !inFight() && !ending);
+    welcome.hidden=!starting;
+    canvas.hidden=warbarEl.hidden=strikeEl.hidden=starting || preview;
+    if(canvas.hidden && stage) {
+      stage.dispose();stage=undefined;canvas.width=canvas.height=1;
+      scene.fx.bits.length=0;
+    } else if(!canvas.hidden && !stage) stage=mountStage(canvas,scene,'prowl');
+    map.el.hidden=!preview;
+    if ((preview || starting) && strikeEl.childNodes.length) clear(strikeEl);
+    fray.hidden=starting || preview || !told.length || !!ending;
+    if(starting){ if(tactics.open)tactics.close(); intro(p);return; }
+    if(introMode){introMode='';welcome.replaceChildren();}
     const resting = ending || (wardOpen() && !keepFighting);
     const list = resting ? [] : allMoves();
-    if (tactics.open && (resting || !f)) tactics.close();
+    if(tactics.open && (resting || !f || expected()!==tacticalSnapshot || p && waiting(p)))tactics.close();
     if (resting) { atk = mark = null; chose = false; }
     else settle(list);
     const a = p?.structs.get(atk || ''), t = f?.structs.get(mark || '');
     const r = a && t ? reach(a, t) : null;
     const fc = a && t && r?.weapon ? forecast(a, t, r.weapon, f) : null;
+    if(preview && p && f) {
+      const w=wyrmOf(p);
+      const g=w && alive(w) && w.online && !guardAttempted && !waiting(p) && p.fleet?.status!=='away' && f.playerId!==p.playerId?guardFor(p,w):null;
+      map.show({p,f,a,t,fc,pulse:empire.charge(p),stamp:age(f),refreshing:rechecking,check:recheck,
+        practice:path.link('practice',targetPid),report:path.link('hunt',targetPid),village:path.village,current:currentRaid(p,path.village),
+        send:prowlOut,guard:g && w?()=>offerGuard(g,w):undefined,
+        tactics:compare,arena:()=>{arena=true;paint();},howl:ctx.howl,unlock:()=>ctx.pact(),
+        device:device(),job:orders(p).blocking,message:note && /^(TRIP FAILED|GUARD FAILED|REPORT CHANGED)/.test(note)?note:note?tag(note):''});
+      return;
+    }
     const task = p && f && !ending ? snatch(p, f) : undefined;
     scene.set({
       ours: fighters(ourKin(p), p, false), theirs: fighters(theirKin(f), f, true, a),
@@ -685,14 +800,19 @@ export function prowl(ctx: Ctx): Screen {
   };
   const fit = new ResizeObserver(resize);
   [warbarEl, strikeEl, canvas].forEach((part) => fit.observe(part));
+  let preferences=settingsNote();
   window.addEventListener('offline', paint);
   window.addEventListener('online', paint);
   offs.push(() => window.removeEventListener('offline', paint), () => window.removeEventListener('online', paint),
     onBookChange(() => { if (ending) paint(); }), empire.onChange(paint), wallet.onChange(paint), txq.onChange(() => paint()),
-    live.onBlock(() => { fightTick(); paint(); }), pow.onChange(() => { if (abroad()) paint(); }), offTx, live.onState(paint));
+    live.onBlock(()=>{fightTick();paint();}),pow.onChange(()=>{
+      const next=settingsNote();
+      if(abroad() || preferences!==next){preferences=next;paint();}
+    }),
+    leader.onChange(paint),offTx,live.onState(paint));
 
   return {
     el, title: 'PROWL',
-    leave: () => { left = true; tactics.close(); fit.disconnect(); offs.forEach((f) => f()); claims.forEach(releaseClaim); for (const w of watched) empire.unwatch(w); stage.dispose(); },
+    leave: () => { left=true;fightOn=false;revision++;choice.close();map.stop();timers.forEach(clearTimeout);tactics.close();fit.disconnect(); offs.forEach((f) => f()); releaseOrders(); for (const w of watched) empire.unwatch(w); stage?.dispose(); },
   };
 }

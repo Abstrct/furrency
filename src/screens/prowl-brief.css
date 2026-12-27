@@ -1,0 +1,178 @@
+/* The preview is a folding scout map. Only the live battle needs an
+   animated stage. On a small phone keep the plan and the sky in view. */
+.raid-preview {
+  position:absolute; inset:0; container:sortie / size;
+  background:var(--dots) 0 0 / 11px 11px,radial-gradient(ellipse at 20% 76%,#293060,transparent 75%),
+    radial-gradient(ellipse at 80% 32%,#522751,transparent 70%),#120d2a;
+}
+.rp-grid {
+  height:100%; margin:auto; width:min(100%,1600px); padding:clamp(12px,2.45cqh,32px);
+  display:grid; grid-template-rows:auto minmax(0,1fr); grid-template-columns:minmax(0,1.34fr) minmax(0,1fr);
+  grid-template-areas:"header header" "sky panel"; gap:clamp(10px,2.45cqh,32px);
+}
+.rp-head,.rp-actions,.rp-tools,.rp-facts,.rp-risk,.rp-names,.rp-choice>div,.raid-links {
+  display:flex; align-items:center; justify-content:space-between; gap:clamp(5px,1.25cqh,16px);
+}
+.rp-head { grid-area:header; }
+.rp-head strong,.rp-plan h1,.rp-choice h2 {
+  font:clamp(33px,min(6cqw,7.4cqh),70px)/1 Comic,var(--boom); letter-spacing:.028em; transform:rotate(-1.5deg);
+  -webkit-text-stroke:.09em var(--ink); paint-order:stroke fill; text-shadow:0 .065em var(--pink),0 .12em var(--ink); margin:0;
+}
+.rp-grid :is(a,button),.rp-choice button,.raid-links button,.warbar .rp-summary {
+  font:clamp(19px,min(2.2cqw,3.4cqh),26px)/1 var(--boom); padding:5px 12px;
+  display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:clamp(42px,7.6cqh,66px);
+  border-radius:13px; border:2px solid #63578c; box-shadow:0 3px var(--ink);
+  color:var(--paper); background:linear-gradient(#433464,#2b254e); text-decoration:none; touch-action:manipulation;
+}
+.rp-grid :is(a,button):active,.rp-choice button:active { transform:translateY(2px); }
+.rp-grid button:disabled { opacity:.73; cursor:wait; }
+.rp-grid .rp-head a { padding-inline:clamp(10px,2cqw,26px); }
+.rp-head a svg,.rp-grid .tactic-open,.rp-grid .rp-stamp,.rp-grid .rp-field { color:var(--cyan); }
+.rp-grid .tactic-open { max-width:none; flex-wrap:nowrap; }
+.rp-art,.rp-panel { border:3px solid var(--ink); box-shadow:0 4px var(--ink),0 0 0 1px #8677b1; border-radius:24px; }
+.rp-art { grid-area:sky; position:relative; overflow:hidden; background:#2e2761; }
+.rp-sky { position:absolute; inset:0; width:100%; height:100%; }
+.rp-names { position:absolute; inset:4% 3% auto; pointer-events:none; }
+.rp-names b {
+  max-width:48%; padding:.21em .58em .26em; color:var(--cyan); background:var(--ink); border:2px solid currentColor;
+  font:clamp(18px,min(2.5cqw,4cqh),35px)/1 var(--boom); text-overflow:ellipsis; overflow:hidden;
+  white-space:nowrap; letter-spacing:.035em; border-radius:9px; transform:rotate(-3deg);
+}
+.rp-names b:last-child { color:#ff93ae; transform:rotate(3deg); }
+.rp-panel {
+  grid-area:panel; display:flex; flex-direction:column; justify-content:space-evenly;
+  gap:clamp(8px,1.7cqh,22px); padding:clamp(10px,2.6cqh,32px);
+  background:radial-gradient(circle at 42% 4%,#392862,transparent 68%),#1b1637; overflow:auto; scroll-padding:9px;
+}
+.rp-panel>* { flex-shrink:0; }
+.rp-panel>:first-child { margin-top:auto; }
+.rp-panel>:last-child { margin-bottom:auto; }
+.rp-facts span { display:flex; align-items:center; gap:5px; font:clamp(17px,min(2.2cqw,3.25cqh),27px)/1 var(--boom); color:#ff97b7; }
+.rp-facts .rp-stamp { font:900 clamp(12px,min(1.35cqw,2cqh),17px)/1 var(--ui); padding:4px 1px; min-height:38px; background:none; border:0; box-shadow:none; }
+.rp-plan h1 { color:var(--yellow); margin-bottom:.22em; font-size:clamp(34px,min(5cqw,8cqh),80px); }
+.rp-plan b { font:clamp(19px,min(2.7cqw,4cqh),31px)/1.06 var(--boom); color:#98f6ff; }
+.rp-plan p,.rp-risk,.rp-choice p { font:800 clamp(15px,min(1.86cqw,2.7cqh),22px)/1.25 var(--ui); margin:6px 0 0; }
+.rp-risk { margin:0; padding:10px; background:#41223c; border:1px solid #df755a; border-radius:10px; color:#ffe4ac;
+  font-size:clamp(14px,min(1.62cqw,2.5cqh),19px); justify-content:flex-start; }
+.rp-risk svg { flex-shrink:0; }
+.rp-tools button { flex:1; padding-inline:4px; gap:4px; font-size:clamp(16px,min(1.85cqw,3.1cqh),23px); }
+.rp-tools .rp-howl { flex:1.6; }
+.rp-actions .rp-go,.rp-choice .rp-confirm { flex:1; font-size:clamp(21px,min(2.85cqw,4.6cqh),38px);
+  background:var(--yellow); color:var(--ink); border-color:var(--ink); text-transform:uppercase;
+  box-shadow:inset 0 -4px #f29427,inset 0 3px #fff69b,0 4px var(--ink); padding-bottom:8px; }
+.rp-actions :is(button,a) { min-height:clamp(48px,9cqh,81px); }
+.rp-actions .rp-go small { background:var(--ink); color:var(--paper); border-radius:5px; font:900 12px/1.2 var(--ui); padding:4px; }
+.rp-note { position:absolute; bottom:3%; left:50%; max-width:94%; width:max-content;
+  text-align:center; padding:4px 9px; color:var(--yellow); font:17px var(--boom);
+  background:var(--ink); border-radius:8px; border:1px solid currentColor; pointer-events:none; transform:translateX(-50%); }
+.rp-note:empty { display:none; }
+/* Local failures already have an explanation next to the relevant choice.
+   Clear the floating copy when a newer action or result has taken its place. */
+body[data-route=prowl]:has(.raid-finish, .raid-status, .prowl-view .refusal, .rp-note:not(:empty)) .deed[data-trip] { display:none; }
+@media (max-height:440px) and (orientation:landscape) {
+  .prowl-view .rp-choice { padding:10px 15px; width:min(96vw,610px); }
+  .prowl-view .rp-choice h2 { display:inline-block; margin:0 0 2px 14px; font-size:27px; }
+  .prowl-view .rp-choice>small { font-size:15px; }
+  .prowl-view .rp-choice>div { margin-top:10px; }
+  .prowl-view .rp-choice p { font-size:14px; margin-top:6px; }
+}
+.rp-choice { overflow:auto; max-height:94dvh; width:min(94vw,474px); padding:clamp(14px,3vw,28px);
+  border:3px solid var(--ink); border-radius:20px; background:linear-gradient(#382959,#16142f);
+  color:var(--paper); box-shadow:0 6px var(--ink),0 0 0 1px #806795; }
+.rp-choice::backdrop { background:#0a021ccb; }
+.rp-choice>small { color:var(--cyan); font:19px var(--boom); letter-spacing:.05em; text-transform:uppercase; }
+.rp-choice h2 { color:var(--yellow); margin:6px 0 15px; font-size:clamp(32px,7vw,45px); overflow-wrap:anywhere; }
+.rp-choice p { font:800 16px/1.28 var(--ui); margin-top:10px; overflow-wrap:anywhere; }
+.rp-choice>div { margin-top:19px; }
+.rp-choice button,.rp-choice .rp-confirm { min-height:48px; font-size:21px; padding-inline:6px; }
+.raid-links { justify-content:center; flex-wrap:wrap; gap:6px; }
+.raid-links button,.warbar .rp-summary { min-height:38px; padding:4px 9px; font-size:17px; }
+.prowl-view .raid-status { max-width:500px; }
+.prowl-view .raid-status strong { font-size:clamp(18px,3.5vh,34px); }
+.prowl-view .warbar .rp-summary { background:#28224c; color:var(--cyan); border-color:var(--cyan); }
+.prowl-view .warbar .rp-ward,.prowl-view .warbar .rp-retreat { min-height:38px; }
+@media(hover:hover) {
+  .rp-grid :is(button,a):hover,.rp-choice button:hover,.raid-links button:hover { filter:brightness(1.14); border-color:var(--paper); }
+}
+@container sortie (width < 890px) or (height < 560px) {
+  .rp-grid { padding:9px; gap:9px; }
+  .rp-panel { padding:9px; gap:7px; }
+  .rp-grid :is(.rp-art,.rp-panel) { border-radius:15px; }
+  .rp-panel svg { width:17px; height:17px; }
+  .rp-grid :is(button,a) { padding-inline:6px; gap:4px; }
+  .rp-actions .rp-go small { font-size:11px; }
+  .rp-risk { padding:6px 8px; }
+}
+@container sortie ((width < 760px) and (height >= 440px)) or (aspect-ratio <= 1/1) {
+  .rp-grid { grid-template-areas:"header" "sky" "panel"; grid-template-columns:1fr; grid-template-rows:auto minmax(0,1fr) minmax(0,1.1fr); }
+  .rp-head strong { font-size:clamp(23px,7.1cqw,49px); }
+  .rp-grid .rp-head a { padding-inline:6px; font-size:clamp(16px,4.5cqw,23px); }
+  .rp-names b { font-size:clamp(16px,4cqw,28px); }
+  .rp-panel { gap:clamp(5px,1.1cqh,12px); padding:clamp(8px,1.6cqh,18px); }
+  .rp-plan h1 { font-size:clamp(30px,8.5cqw,62px); }
+  .rp-plan b { font-size:clamp(19px,5.8cqw,32px); }
+  .rp-plan p { font-size:clamp(14px,4cqw,22px); }
+  .rp-tools button { font-size:clamp(16px,4.5cqw,24px); }
+  .rp-actions .rp-go { font-size:clamp(21px,6.2cqw,35px); }
+  .rp-risk { font-size:clamp(13px,3.7cqw,19px); }
+  .rp-facts span { font-size:clamp(17px,5cqw,27px); }
+  .rp-grid :is(button,a) { min-height:clamp(38px,6.4cqh,54px); }
+  .rp-actions :is(button,a) { min-height:clamp(42px,7.8cqh,62px); }
+}
+@container sortie (height < 615px) {
+  .rp-grid { padding:6px 6px 8px; gap:6px; }
+  .rp-panel { gap:5px; padding:5px 8px 9px; }
+  .rp-plan p { font-size:13px; line-height:1.15; margin-top:4px; }
+  .rp-plan h1 { font-size:28px; }
+  .rp-plan b { font-size:17px; }
+  .rp-grid :is(a,button) { min-height:34px; }
+  .rp-facts .rp-stamp { min-height:26px; }
+  .rp-actions :is(a,button) { min-height:40px; }
+  .rp-risk { font-size:12px; padding:4px 6px; }
+  .rp-names b { font-size:15px; border-width:1px; }
+}
+@container sortie (height < 615px) and (aspect-ratio <= 1/1) {
+  .rp-grid { grid-template-rows:auto minmax(0,1fr) 239px; }
+  .rp-plan h1 { display:inline-block; margin:0 8px 3px 0; font-size:26px; }
+  .rp-plan b { font-size:15px; }
+}
+@container sortie (height < 440px) and (aspect-ratio > 1/1) {
+  .rp-grid { grid-template-columns:minmax(0,.87fr) minmax(0,1fr); grid-template-areas:"header panel" "sky panel"; }
+  .rp-head { gap:3px; }
+  .rp-head strong { font-size:clamp(18px,4cqw,32px); }
+  .rp-grid .rp-head a { padding:2px 4px; font-size:16px; }
+  .rp-grid :is(.rp-tools,.rp-head,.rp-actions) svg { display:none; }
+  .rp-tools button { font-size:14px; padding-inline:2px; }
+  .rp-panel { gap:4px; }
+  .rp-plan h1 { font-size:clamp(23px,5cqw,37px); margin-bottom:4px; }
+  .rp-plan p { font-size:12px; }
+  .rp-risk { padding:3px; }
+  .rp-risk svg { display:none; }
+  .rp-facts span,.rp-actions button { font-size:16px; }
+  .rp-facts span { font-size:14px; }
+  .rp-facts .rp-stamp { font-size:11px; padding:2px; }
+  .rp-actions .rp-go { font-size:18px; }
+  .rp-actions .rp-go small { font-size:10px; }
+}
+@container sortie (width < 550px) and (height < 440px) and (aspect-ratio > 1/1) {
+  .rp-head strong { max-width:77px; text-align:center; }
+  .rp-actions .rp-go small,.rp-facts svg { display:none; }
+}
+@container sortie (width <= 355px) {
+  .rp-grid .rp-head a { padding:2px 5px; }
+  .rp-grid .rp-tools svg { display:none; }
+  .rp-tools button { padding-inline:2px; }
+  .rp-actions .rp-go small { display:none; }
+}
+@media (max-height:440px) and (orientation:landscape) {
+  .prowl-view .strike:has(.raid-status) { flex-flow:row wrap; }
+  .prowl-view .raid-status { max-width:100%; }
+  .raid-status .raid-links { grid-column:1/-1; }
+}
+@media (max-width:720px), (max-height:570px) {
+  .prowl-view .warbar .rp-ward svg,.prowl-view .warbar .rp-ward span { display:none; }
+  .prowl-view .warbar .rp-ward,.prowl-view .warbar .rp-retreat,.prowl-view .warbar .rp-summary { font-size:14px; min-height:34px; }
+  .prowl-view .raid-status { padding:7px; }
+  .rp-choice button,.rp-choice .rp-confirm { font-size:18px; }
+  .rp-choice p { font-size:15px; }
+}

@@ -1,0 +1,284 @@
+// node qa/first-prowl.mjs [loopback Vite dev URL]. Every order ends at
+// an in-memory spy. All reports, beats, receipts and profiles are fixtures.
+import assert from 'node:assert/strict';
+import { mkdir } from 'node:fs/promises';
+import { join } from 'node:path';
+import { launchChrome, sleep } from './lib/cdp.mjs';
+import { fixtures } from './lib/chiefs.mjs';
+
+async function trial({me,rival,paw,job,load,typeOf,txq,empire}) {
+  const {live}=await load('chain/live'), {wallet}=await load('wallet/wallet');
+  const {leader}=await load('core/leader'), {pow}=await load('pow/pow');
+  const {roster}=await load('net/roster');
+  const intercept=(api,key)=>{
+    const callbacks=new Set();
+    if(key==='onSettled')window.settlements=callbacks;
+    api[key]=f=>{callbacks.add(f);return ()=>callbacks.delete(f);};
+    return data=>[...callbacks].forEach(f=>f(data));
+  };
+  // Future view listeners only. The real queue worker and ledger stay idle.
+  const settle=intercept(txq,'onSettled'), tick=intercept(live,'onBlock');
+  const notify=intercept(live,'onTx');
+  const out=[];
+  txq.wake=pow.schedule=pow.submit=()=>{};
+  txq.step=async()=>false;
+  txq.checkPending=txq.recheckUnknown=async()=>{};
+  txq.enqueue=(msg,o)=>{
+    if(o.playerId!==me.playerId || msg instanceof Array || !wallet.unlocked)throw Error('Wrong Paw');
+    const name=msg.typeUrl.split('Msg').pop();
+    const j=job(name,'queued',{id:'trial-'+out.length,createdAt:Date.now(),...o,msgs:[msg]});
+    out.push(j);txq.jobs.push(j);txq.emitLocal();
+    return j;
+  };
+  function update(status,fields={},done=false) {
+    const j=out.at(-1);
+    Object.assign(j,{status,updatedAt:Date.now(),unknown:false},fields);
+    if(done)settle(j);
+    txq.emitLocal();
+  }
+  txq.cancel=id=>{
+    if(out.at(-1).id!==id)throw Error('Wrong job');
+    update('cancelled',{},true);
+  };
+  const kin=(id,t)=>({id,typeId:t,type:typeOf(t),health:6,online:true,built:true,ambit:'land',defenders:[]});
+  me.structs.set('5-37',kin('5-37',8)); me.ore=3;
+  rival.structs.set('5-66',kin('5-66',14));
+  const away=(who,to)=>{
+    who.fleet.status=to?'away':'onStation';
+    who.fleet.locationId=to || who.planetId;
+    who.target=to===rival.planetId?rival.planet:null;
+  };
+  const report=(present=false,visiting=false,h=me.readHeight)=>{
+    away(me,visiting?rival.planetId:'');
+    away(rival,present?'':'2-333');
+    for(const owner of [me,rival])Object.assign(owner,{readHeight:h,readAt:Date.now()});
+    empire.emit();
+  };
+  const other={...me,name:'Peach',playerId:'1-44',planetId:'2-44',fleetId:'9-44',ore:0,
+    planet:{Planet:{owner:'1-44',id:'2-44'}},structs:new Map([['5-44',kin('5-44',1)]]),
+    fleet:{...me.fleet,commandStruct:'5-44',locationId:'2-44'}};
+  const swap=(change=true)=>{paw.playerId=change?other.playerId:me.playerId;wallet.emit();empire.emit();};
+  const win=()=>{
+    notify({hash:'test',height:201,events:[
+      {type:'EventRaid',data:{fleetId:me.fleetId,planetId:rival.planetId,status:3}},
+      {type:'EventOreTheft',data:{thiefPlayerId:me.playerId,victimPlayerId:rival.playerId,amount:'4'}},
+    ]});
+    me.ore+=4;rival.ore=0;report(false,false,202);
+  };
+  const beat=()=>{live.height=me.readHeight+1;tick({height:live.height});};
+  const person={id:rival.playerId,name:rival.name,planetId:rival.planetId,guildId:'0-12'};
+  const start=()=>{
+    show('chief');show('den');empire.players.set(other.playerId,other);
+    leader.isLeader=true;
+    roster.take({at:Date.now(),source:'chain',chiefs:[{...person,fleetId:rival.fleetId,ore:4,lastAction:33}]});
+    report();
+  };
+  Object.assign(window,{me,rival,leader,pow,txq,empire,out,start,swap,report,win,update,beat});
+}
+
+const app=new URL(process.argv[2]||'http://127.0.0.1:5193/');
+assert(app.protocol==='http:' && ['localhost','127.0.0.1'].includes(app.hostname),'Loopback only');
+const shots=process.env.PROWL_SHOTS;
+if(shots)await mkdir(shots,{recursive:true});
+const sizes=[[320,568],[568,320],[390,844],[768,1024],[1340,830]];
+const browser=await launchChrome({gpu:true,extraArgs:[
+  '--disable-background-networking','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost',
+]});
+try {
+  for (const [width,height] of sizes) {
+    const p=await browser.newPage({isolated:true,width,height}),mobile=width<800;
+    const resize=(w,h)=>p.setViewport(w,h,{mobile,scale:width===390?2:1});
+    await resize(width,height);
+    if(width===320 || width===768)await p.emulateMedia({'prefers-reduced-motion':'reduce'});
+    await p.send('Network.setBlockedURLs',{urls:['https://*','wss://*','*/__relay/*']});
+    await p.send('Page.addScriptToEvaluateOnNewDocument',{source:`
+      window.WebSocket = class extends EventTarget { close(){} send(){} };
+      const read = window.fetch;
+      window.fetch = (input, opts) => {
+        const r = new Request(input, opts);
+        if (new URL(r.url).origin !== location.origin || r.method !== 'GET' || r.url.includes('/__relay/'))
+          return Promise.reject(new Error('Offline fixture'));
+        return read(r);
+      };
+    `});
+    const wait=expr=>p.waitFor(expr,{timeout:12000,every:40});
+    const q=sel=>'document.querySelector('+JSON.stringify(sel)+')';
+    const check=words=>wait('document.body.innerText.toUpperCase().includes('+JSON.stringify(words.toUpperCase())+')');
+    const shot=async name=>{if(shots)await p.screenshot(join(shots,width+'-'+name+'.png'));};
+    const ready=sel=>wait(q(sel)+' && !document.querySelector(".wipe")');
+    const tab=async sel=>{
+      for(let n=0;n<65;n++) {
+        if(await p.eval('document.activeElement==='+q(sel)))return;
+        await p.key('Tab');
+      }
+      throw Error('Tab unreachable '+sel);
+    };
+    const tap=async sel=>{
+      await ready(sel);
+      if(!mobile)await tab(sel);
+      const [x,y,visible]=await p.eval(`
+        const el=${q(sel)};
+        el.scrollIntoView({block:'center',behavior:'instant'});
+        const b=el.getBoundingClientRect(),x=b.left+b.width/2,y=b.top+b.height/2;
+        return [x,y,el.contains(document.elementFromPoint(x,y)) && !el.disabled];
+      `);
+      assert(visible,sel+' covered or disabled at '+width);
+      if(mobile) {
+        await p.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y,id:1}]});
+        await p.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+      } else await p.key('Enter');
+      await sleep(85);
+    };
+    const noMore=async n=>assert.equal(await p.eval('out.length'),n,'Order count');
+    const confirm=async(sel,kind)=>{
+      await tap(sel);
+      await ready('.rp-choice[open][data-action="'+kind+'"]');
+      assert(await p.eval('document.querySelector(".rp-confirm").getBoundingClientRect().bottom<=innerHeight'),'Hidden decision '+kind);
+      assert(await p.eval('document.activeElement.matches(".rp-cancel")'),'Unsafe default '+kind);
+    };
+    const send='.rp-dispatch',yes='.rp-choice[open] .rp-confirm',back='.rp-cancel';
+    const auto='.raid-auto', guard='.rp-guard', strike='.prowl-actions .big';
+    try {
+      await p.goto(app+'#/den');
+      await ready('.den-drill');
+      await p.eval('document.fonts.ready.then(()=>true)');
+      await p.eval('('+fixtures.toString()+')('+trial.toString()+')');
+      await p.eval('location.hash="#/prowl/1-22"');
+      await ready('.prowl-start:not([hidden])');
+      assert(!await p.eval('!!'+q(send)));
+      await p.eval('location.hash="#/den"');await ready('.den-drill');
+      await p.eval('start()');
+      await tap('.den-trip-open');
+      const startHunt=Date.now();
+      await tap('.den-trip-actions [href="#/hunt/shards"]');
+      await ready('.hunt-scout:not(:disabled)');
+      const huntMs=Date.now()-startHunt;
+      await tap('.hunt-scout:not(:disabled)');
+      const link='.hunt-report .hunt-actions [href*="/prowl/"]';
+      await tap(link);await ready(send);
+      await check('No Pounce needed');
+      if(width===768)await p.eval('rival.name="Cloudberry Marmalade of the Sunbeam Valley";empire.emit()');
+      const fit=async()=>assert(await p.eval(`
+        const b=${q(send)}.getBoundingClientRect(),panel=${q('.rp-panel')};
+        return panel.scrollWidth<=panel.clientWidth+1 && b.bottom<=panel.getBoundingClientRect().bottom+1 &&
+          document.documentElement.scrollWidth<=innerWidth && Math.min(...[...panel.querySelectorAll('button')].map(b=>b.offsetHeight))>=26;
+      `),'Clipped preview');
+      await sleep(240);await fit();await shot('open');
+      if(width===390) {
+        await resize(height,width);await sleep(260);await fit();await shot('turned');
+        await resize(width,height);await sleep(290);await fit();
+      }
+      const settings=await p.eval('JSON.stringify(pow.settings)');
+      const listeners=await p.eval('settlements.size');
+      await tap('.rp-howl');await ready('.howl:not([hidden])');
+      await tap('.howl .x');assert.equal(await p.eval('JSON.stringify(pow.settings)'),settings);
+      await tap('.rp-practice');await ready('.drill-top');
+      await tap('.drill-links [href="#/hunt/1-22"]');await tap(link);await ready(send);
+      await tap('.rp-field');await tap('.rp-summary');
+      await confirm(send,'send');await shot('review');
+      await tap(back);await noMore(0);
+      await confirm(send,'send');
+      await p.eval('const old=document.querySelector(".rp-confirm");report(true);old.click()');
+      await wait('!'+q('.rp-choice[open]'));await check('King on guard');
+      await fit();await shot('guarded');
+      await tap('.tactic-open');await ready('.tactic-choice');await shot('odds');
+      await tap('.tactic-choice');await noMore(0);
+      await confirm(guard,'guard');await check('Pulse');await p.key('Escape');
+      await confirm(guard,'guard');
+      await p.eval('const old=document.querySelector(".rp-confirm");swap();old.click()');
+      await check('Peach');await noMore(0);
+      await p.eval('swap(false);rival.readAt-=420000;empire.emit()');
+      await check('STALE');
+      const reads=await p.eval('reads');
+      await tap('.rp-stamp');await wait('reads>'+reads);await noMore(0);
+      await p.eval('report(true)');
+      if(width===390)await p.send('Emulation.setCPUThrottlingRate',{rate:4});
+      const ms=await p.eval(`
+        const start=performance.now();report(false);
+        await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+        return Math.round(performance.now()-start);
+      `);
+      const idle=await p.eval(`
+        const canvas=${q('.rp-sky')},st=${q('.prowl-view .stage')};
+        window.usedSky=canvas;
+        let n=0;
+        const ctx=CanvasRenderingContext2D.prototype,old=ctx.setTransform;
+        ctx.setTransform=function(...args){if(this.canvas===canvas || this.canvas===st)n++;return old.apply(this,args)};
+        const readCount=reads;
+        await new Promise(r=>setTimeout(r,420));
+        ctx.setTransform=old;
+        return [n,reads-readCount];
+      `);
+      assert.deepEqual(idle,[0,0]);
+      if(width===390)await p.send('Emulation.setCPUThrottlingRate',{rate:1});
+      await confirm(send,'send');
+      await p.eval('const old=document.querySelector(".rp-confirm");window.locked=true;empire.emit();old.click()');
+      await noMore(0);
+      await p.eval('locked=false;empire.emit()');
+      await confirm(send,'send');
+      await p.eval('window.oldConfirm=document.querySelector(".rp-confirm")');
+      await tap(yes);await p.eval('oldConfirm.click();oldConfirm.click()');await noMore(1);
+      assert.equal(await p.eval('out[0].msgs[0].value.destinationLocationId'),'2-22');
+      await p.eval('update("signing")');await check('Paw signing');
+      await p.eval('update("pending")');await check('Order sent');
+      await p.eval('update("failed",{unknown:true,error:"Internal"},true)');
+      await check('Unconfirmed');await shot('uncertain');
+      assert(!await p.eval('!!'+q(send)));await noMore(1);
+      await p.eval('update("success",{height:180},true)');await check('Updating');
+      await p.eval('report(false,true,181);pow.settings.enabled=false;empire.emit()');
+      await check('Howl paused');await shot('paused');
+      await p.eval('pow.settings.enabled=true;pow.settings.autoSubmit=false;empire.emit()');await check('Auto claim off');
+      await p.eval('pow.settings.autoSubmit=true;leader.isLeader=false;empire.emit()');await check('Another tab');
+      await p.eval('leader.isLeader=true;txq.paused=true;empire.emit()');await check('Queue paused');
+      await p.eval('txq.paused=false;locked=true;empire.emit()');await check('Paw locked');
+      await p.eval('locked=false;report(true,true)');
+      await ready(strike);await shot('battle');await tap('.rp-retreat');
+      await ready('.raid-retreat[open]');assert(await p.eval('document.activeElement.matches("[data-dismiss]")'));
+      await tap('.raid-retreat [data-dismiss]');await noMore(1);
+      await confirm(auto,'auto');await tap(back);await p.eval('beat()');await noMore(1);
+      await confirm(auto,'auto');await tap(yes);
+      await tap(auto+'[aria-pressed="true"]');await p.eval('beat()');await noMore(1);
+      await confirm(auto,'auto');await tap(yes);
+      await p.eval('const id=rival.fleetId;rival.fleetId="9-66";beat();rival.fleetId=id;empire.emit()');
+      await noMore(1);await ready(auto+'[aria-pressed="false"]');
+      await tap('.rp-ward');await tap(yes);await noMore(2);
+      assert(await p.eval('out.at(-1).msgs[0].typeUrl.endsWith("MsgStructDefenseSet")'));
+      await p.eval('update("failed",{error:"raw refusal"},true)');await check('Guard failed');
+      await confirm(auto,'auto');await tap(yes);await p.eval('beat();beat()');await noMore(3);
+      await tap('.raid-status .raid-auto');
+      assert.equal(await p.eval('out.at(-1).status'),'queued');
+      await p.eval('update("success",{height:182},true);report(true,true,183);beat()');
+      await noMore(3);
+      await p.eval('window.oldHit=document.querySelector(".prowl-actions .big")');
+      await tap(strike);await p.eval('oldHit.click();oldHit.click()');await noMore(4);await shot('queued');
+      await sleep(430);await p.eval('oldHit.click()');
+      assert.equal(await p.eval('out.at(-1).status'),'queued','Old pounce control withdrew the move');
+      await p.eval('window.oldStop=document.querySelector(".raid-cancel")');
+      await tap('.raid-cancel');
+      assert.equal(await p.eval('out.at(-1).status'),'cancelled');
+      await sleep(430);await tap(strike);await noMore(5);
+      await p.eval('update("pending");oldStop.click();oldHit.click()');await check('Order sent');
+      assert(!await p.eval('!!'+q('.raid-cancel')));
+      await p.eval('update("failed",{unknown:true},true)');await check('Unconfirmed');
+      await tap('.raid-check');await noMore(5);
+      await p.eval('update("success",{height:191},true);report(false,true,192)');
+      await ready('.raid-hold');await shot('hold');
+      assert.equal(await p.eval('settlements.size'),listeners,'Settled listeners retained');
+      await p.eval('win()');await ready('.prize.loot');await check('+4 shards');await shot('loot');
+      await wait('!document.querySelector(".deed.failed") || !document.querySelector(".deed.failed").offsetWidth');
+      await tap('.prize [href="#/den/daily"]');await ready('.den-shift[open]');
+      assert(await p.eval('!!document.querySelector(\'[aria-current="page"][href="#/den"]\')'),'Daily belongs to the Den');
+      await p.eval('beat()');await noMore(5);
+      assert(await p.eval('!usedSky.isConnected && usedSky.width===0 && !orders'));
+      assert(!p.requests.some(r=>r.method==='POST'));
+      assert.deepEqual(p.exceptions,[]);
+      console.log(width+'×'+height,mobile?'touch':'keyboard',width===390?'4× CPU':'1× CPU','Hunt '+huntMs+'ms, update '+ms+'ms, idle '+idle.join('/')+' canvas/read, 5 intercepted orders, Daily OK');
+    } catch(e) {
+      await shot('error').catch(()=>{});
+      console.error(width,e,await p.eval('location.hash+" "+document.body.innerText.slice(-600)').catch(()=>''),p.exceptions.slice(0,1));
+      process.exitCode=1;
+      break;
+    } finally { await p.close(); }
+  }
+} finally { await browser.close(); }
+process.exit(process.exitCode??0);

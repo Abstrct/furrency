@@ -370,6 +370,28 @@
 .den-view .omen > span { white-space: normal; overflow-wrap: anywhere; flex: 1; }
 .den-view .omen > svg { flex: none; }
 .den-view .omen .cbtn { padding: 3px 9px; border-radius: 6px; border: none; font-size: 17px; min-height: 38px; box-shadow: none; }
+.den-view .den-raid {
+  flex: none; padding: 2px 4px; gap: 6px;
+  background: var(--dots) 0 0/9px 9px, linear-gradient(110deg,#fff7c2,#68f2ea 54%,#43d8f5);
+}
+.den-raid-link {
+  display: flex; gap: 8px; align-items: center; min-height: 46px; min-width: 0; flex: 1;
+  padding-right: 2px; color: var(--ink); text-decoration: none; border-radius: 5px;
+}
+.den-raid-link:focus-visible { outline: 3px solid #6b218c; outline-offset: -2px; }
+.den-raid-link canvas, .den-raid-link svg { flex: none; }
+.den-raid-link span { display: grid; gap: 1px; min-width: 0; flex: 1; }
+.den-raid-link strong { font: 21px/1 var(--boom); }
+.den-raid-link small { font: 17px/1 var(--title); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #35204e; }
+.den-view .den-raid .cbtn { flex: none; min-height: 42px; min-width: 65px; }
+.den-view .dock .den-home:disabled { cursor: wait; }
+@container (width < 445px) or (height < 355px) {
+  .den-raid-link { gap: 4px; }
+  .den-raid-link small { font-size: 15px; }
+  .den-raid-link strong { font-size: 19px; }
+  .den-raid-link canvas { width: 35px!important; height: auto!important; }
+  .den-view .den-raid .cbtn { min-width: 56px; }
+}
 .den-view .dock { gap: 10px; }
 .den-view .dock .cbtn { min-height: 50px; border-radius: 10px; font-size: 22px; rotate: none; min-width: 89px; }
 
@@ -490,7 +512,7 @@
   .den-view .den-join .den-drill svg { display: none; }
 }
 /* The ticket and the guided first turn carry their own queue feedback. */
-body[data-route=den]:has(.den-landing:not([hidden]),.den-trip-open) .deed:not(.failed) { display: none; }
+body[data-route=den]:has(.den-landing:not([hidden]),.den-trip-open,.den-raid-check) .deed:not(.failed) { display: none; }
 body[data-route=den] .sign:not(:has(.sign-b)) { pointer-events: none; }
 
 /* Keep Daily outside the scrolling roster, including on a full island. */

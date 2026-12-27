@@ -96,10 +96,14 @@ export function skyFull(isle: PlanetFull | null | undefined, rider?: { planetId:
   return num(isle.Planet.locationListCount) >= cap ? skyHolds(cap) : null;
 }
 
-/** The dice only scout. Prefer the current filter's shard holders and, among
- * those, quieter dens. An idle chief can still have a king and guards. */
-export function scoutRival<T extends { id: string; ore: number; nap: number; mine: boolean }>(rows: T[], selected: string | null): T | undefined {
-  const rivals = rows.filter((d) => !d.mine && d.id !== selected);
+/** The dice only scout. Exhaust unvisited dens in this search before a
+ * repeat. Within each pass, try quieter shard holders first. */
+export function scoutRival<T extends { id: string; ore: number; nap: number; mine: boolean }>(
+  rows: readonly T[], selected: string | null, seen?: ReadonlySet<string>,
+): T | undefined {
+  const eligible = rows.filter((d) => !d.mine && d.id !== selected);
+  const unseen = seen?.size && eligible.filter(d => !seen.has(d.id));
+  const rivals = unseen && unseen.length ? unseen : eligible;
   const rich = rivals.filter((d) => d.ore > 0);
   const quiet = rich.filter((d) => d.nap > 600);
   const pool = quiet.length ? quiet : rich.length ? rich : rivals;

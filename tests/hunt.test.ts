@@ -4,6 +4,10 @@ import { ok, done } from './check';
 import { omenSight, scoutRival } from '../src/realm';
 import { roster } from '../src/net/roster';
 import { clan } from '../src/net/clan';
+import { typeOf } from '../src/data/catalogue';
+import type { PlayerState } from '../src/game/empire';
+import { denStatus, FullSkies, reportAge } from '../src/game/hunt-guide';
+import { scoutPath } from '../src/game/scout-path';
 
 const calls: string[] = [];
 let failure: 'none' | 'stalled' | 'missing' | 'down' = 'none';
@@ -82,4 +86,53 @@ const pool = [own, empty, quiet, rival];
 ok(scoutRival(pool, null) === quiet, 'scouting favors a quiet rival with loot');
 ok(scoutRival(pool, quiet.id) === rival, 'scout again skips the open report and prioritizes loot');
 ok(scoutRival([own, empty], null) === empty && !scoutRival([own], null), 'a quiet chart remains explorable without targeting yourself');
+
+const guide = scoutPath('shards');
+ok(guide.shards && !guide.target && guide.link('hunt') === '#/hunt/shards', 'the guide opens a filter, never a target');
+ok(guide.link('prowl') === '#/prowl' && guide.link('practice') === '#/practice' &&
+  guide.link('hunt','1-20') === '#/hunt/1-20' && guide.link('hunt',null,false) === '#/hunt', 'only a bare Hunt carries the guide filter');
+ok(!scoutPath().shards && !scoutPath('shards~1-1').target &&
+  scoutPath('lantern~1-20').link('hunt') === '#/hunt/lantern~1-20', 'ordinary and village bookmarks stay independent');
+
+const seen = new Set<string>();
+let pick: typeof rival | undefined;
+const chart = [...pool,...Array.from({length:49},(_,i)=>({...rival,id:'1-'+i}))];
+for (let i=0; i<chart.length-1; i++) {
+  pick = scoutRival(chart, pick?.id || null, seen);
+  if (pick) seen.add(pick.id);
+}
+ok(seen.size===chart.length-1 && !seen.has(own.id) && pick===empty, 'Scout crosses page boundaries without repeating, favoring shards and excluding home');
+ok(scoutRival(chart,empty.id,seen)===quiet, 'a complete pass starts again with the best remaining match');
+ok(!scoutRival([own,quiet],quiet.id,seen), 'an exhausted filter does not silently widen the search');
+
+const king = {id:'5-22',type:typeOf(1),built:true,online:true};
+const foe = { playerId:'1-22',planetId:'2-22',fleetId:'9-22',readAt:100_000,
+  planet:{Planet:{id:'2-22',owner:'1-22'}},fleet:{commandStruct:king.id},
+  structs:new Map([[king.id,king]]) } as unknown as PlayerState;
+const mine = { ...foe,playerId:'1-11',planetId:'2-11',fleet:null };
+ok(denStatus(undefined,mine)==='unknown' && denStatus({...foe,fleet:null},null)==='unknown' &&
+  denStatus({...foe,structs:new Map()},null)==='unknown' && denStatus({...foe,planet:null},null)==='unknown',
+  'no scout report, missing king or incomplete fleet is never a free shot');
+ok(denStatus(foe,mine)==='guarded', 'a missing report about my own pack does not erase a confirmed guard');
+ok(denStatus({...foe,playerId:'1-77'},null)==='unknown' && denStatus({...foe,planetId:'2-77'},mine)==='unknown',
+  'a mismatched owner or destination needs another look');
+king.online=false;
+ok(denStatus(foe,mine)==='open', 'a sleeping guard leaves a den open');
+king.online=true;
+foe.planet!.Planet.locationListCount='1';
+const full = new FullSkies();
+full.record(foe,mine);
+ok(denStatus(foe,null)==='full' && full.has(foe.playerId,foe.planetId,159_999) &&
+  !full.has(foe.playerId,foe.planetId,160_000) && !full.has(foe.playerId,'2-23',110_000),
+  'a full sky stays out of the dice for one minute at most, without following a Chief to a new den');
+const visitor = {...mine,fleet:{...foe.fleet!,status:'away',locationId:foe.planetId}};
+full.record(foe,visitor);
+ok(denStatus(foe,visitor)==='guarded' && !full.has(foe.playerId,foe.planetId,110_000),
+  'the pack already there has a spot, and a fresh report clears the warning');
+full.record(foe,mine);
+ok(!full.expire(150_000) && full.expire(160_000) && !full.expire(180_000), 'an expired warning triggers a single chart refresh');
+ok(reportAge(undefined,120_000)==='AGE UNKNOWN' && reportAge(123_000,120_000)==='AGE UNKNOWN' &&
+  reportAge(100_000,101_000)==='JUST NOW' && reportAge(100_000,130_000)==='30s AGO' &&
+  reportAge(100_000,220_000)==='2m AGO' && reportAge(100_000,3_700_000)==='1h AGO' &&
+  reportAge(100_000,86_500_000)==='1d AGO', 'report ages distinguish a current read, old snapshot and missing time');
 done('hunt');

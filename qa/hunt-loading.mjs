@@ -40,12 +40,12 @@ function simulatePages(offline) {
 const browser = await launchChrome({gpu:true,extraArgs:[
   '--disable-background-networking','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1',
 ]});
-async function phone(width, height, offline = false) {
+async function phone(width, height, offline = false, start = '#/hunt') {
   const p = await browser.newPage({ isolated: true, width, height });
-  await p.setViewport(width, height, { mobile: true, scale: 2 });
+  await p.setViewport(width, height, { mobile: width < 800, scale: width < 800 ? 2 : 1 });
   await p.send('Network.setBlockedURLs', { urls: ['https://*', 'wss://*', '*/__relay/*'] });
   await p.send('Page.addScriptToEvaluateOnNewDocument', { source: `(${simulatePages.toString()})(${offline});` });
-  await p.goto(app + '#/hunt');
+  await p.goto(app + start);
   return p;
 }
 try {
@@ -89,6 +89,42 @@ try {
   assert.equal(p.exceptions.length, 0);
   await p.close();
   console.log('hunt: first page, search, late shard values and complete offline cache passed');
+
+  // Separate front-end latency from roster arrival. The second page and all
+  // shard counts are held until after the first rival is already selectable.
+  for(const [width,height] of [[320,568],[568,320],[390,844],[768,1024],[1340,830]]) {
+    const page=await phone(width,height,false,'#/practice');
+    await page.waitFor('!document.querySelector("#boot") && !!document.querySelector(".drill-links a")');
+    await page.eval('document.fonts.ready.then(()=>true)');
+    if(width===390)await page.send('Emulation.setCPUThrottlingRate',{rate:4});
+    const ms=await page.eval(`
+      const start=performance.now();
+      document.querySelector('.drill-links [href="#/hunt"]').click();
+      return new Promise((resolve,reject)=>{
+        const view=()=>{
+          if(performance.now()-start>11000){reject(Error('First row stalled'));return;}
+          if(document.querySelector('.hunt-scout:not(:disabled)') && document.querySelector('.hunt-list .prey')){
+            requestAnimationFrame(()=>resolve(Math.round(performance.now()-start)));return;
+          }
+          requestAnimationFrame(view);
+        };
+        view();
+      });
+    `);
+    await page.waitFor('!document.querySelector(".wipe")');
+    await page.clickSel('.hunt-scout');
+    await page.waitFor('location.hash==="#/hunt/1-41" && document.querySelector(".hunt-report .hunt-rehearse")');
+    await page.eval('window.finishScouting()');
+    await page.waitFor('document.querySelector(".hunt-count").textContent==="2 DENS"');
+    assert.equal(await page.eval('location.hash'),'#/hunt/1-41');
+    await page.clickSel('.hunt-report .hunt-rehearse');
+    await page.waitFor('document.querySelector(".drill-links [href*=hunt]")');
+    assert.equal(await page.eval('location.hash'),'#/practice/1-41');
+    assert.equal(page.exceptions.length,0);
+    assert(!page.requests.some(r=>r.method==='POST'));
+    await page.close();
+    console.log(width+'×'+height, width===390?'4× CPU':'1× CPU', 'Practice to first visible rival '+ms+' ms, held second page, retained guest selection passed');
+  }
 
   // An uncached guest can retry or head into solo practice even on a short chart.
   for (const [width, height] of [[320,568],[568,320]]) {

@@ -36,6 +36,9 @@ import { arrivalCard, checkDen, firstDen } from '../ui/arrival';
 import { denFrame } from '../scenes/den-layout';
 import { dailyReport, freshDay, linkReady, payout, steps } from './den-shift';
 import { dayLeft, outstanding, glowGap } from '../game/shift-status';
+import { raidOrders, raidWaitLabel, raidWaitText, tripDestination, type RaidOrders } from '../game/raid-orders';
+import { requestRetreat, submittingClaim } from '../ui/retreat';
+import { leader } from '../core/leader';
 
 const flag = (k: string) => { try { return !!localStorage.getItem(k); } catch { return false; } };
 const mark = (key: string) => { try { localStorage.setItem(key, '1'); } catch { /* private browsing */ } };
@@ -61,9 +64,11 @@ const SHOWCASE: [number, GlyphName, string][] = [
 ];
 
 export function den(ctx: Ctx): Screen {
-  const watching = ctx.param && !wallet.byPlayer(ctx.param) ? ctx.param : null;
+  const denId = ctx.param === 'daily' ? undefined : ctx.param;
+  let dailyFor = ctx.param === 'daily' ? wallet.active?.playerId : undefined;
+  const watching = denId && !wallet.byPlayer(denId) ? denId : null;
   if (watching) empire.watch(watching);
-  const player = (): PlayerState | null => (watching ? empire.players.get(watching) ?? null : ctx.param ? empire.players.get(ctx.param) ?? null : empire.commander);
+  const player = (): PlayerState | null => denId ? empire.players.get(denId) ?? null : empire.commander;
   const mine = () => { const p = player(); return !watching && !!p && empire.commands(p.playerId); };
 
   let sel: string | null = null, summary = false;
@@ -123,7 +128,7 @@ export function den(ctx: Ctx): Screen {
 
   const guest = () => landing.hidden && !player() && !watching && !wallet.active?.playerId;
   function paintLanding(p: PlayerState | null) {
-    const state = !watching && !p?.planetId && (!ctx.param || ctx.param === wallet.active?.playerId) ? firstDen() : null;
+    const state = !watching && !p?.planetId && (!denId || denId === wallet.active?.playerId) ? firstDen() : null;
     if (!state?.progress || (p && !state.join && !state.seek)) {
       landing.hidden = true;
       if (landing.childNodes.length) clear(landing);
@@ -621,17 +626,70 @@ export function den(ctx: Ctx): Screen {
       h('p', { class: 'den-trip-intro' }, glyph('king', 26),
         'Sun Lion says, “Have a look in Hunt. I’ll stand guard… from here.”'),
       h('ol', null,
-        step(3, '1 · Find a shard', 'In Hunt, filter by Shard. Look for “No king on guard”. Plan Raid previews the matchup.'),
+        step(3, '1 · Find a shard', 'Scout Now opens Hunt with the Shard filter on. Look for OPEN · No king on guard. Plan Raid previews the matchup.'),
         step(1, '2 · Compare the cost', 'Tap Tactics to preview Pulse and risk. Send Pack takes your king away, exposing shards at home.'),
         step(8, '3 · Watch their king', 'King on guard? Check your odds and Pounce. Leap changes zones. Pulse refills as you wait.'),
         step(14, '4 · Stay for the snatch', 'No king on guard? Keep this tab open with Howl and auto claim on. Wait for the result.')),
       h('p', { class: 'den-trip-foot' }, 'Friendship and arcade scores never change live loot.'),
       h('div', { class: 'den-trip-actions' },
-        h('a', { class: 'cbtn yellow', href: '#/hunt' }, glyph('hunt', 21), 'SCOUT NOW'),
+        h('a', { class: 'cbtn yellow', href: '#/hunt/shards' }, glyph('hunt', 21), 'SCOUT NOW'),
         h('a', { class: 'cbtn paper', href: '#/practice/den' }, glyph('pounce', 21), 'PRACTICE')));
     const veil = dialog('FIRST PROWL', 'var(--yellow)', [guide]);
     veil.classList.add('den-trip-dialog');
     briefing = { chief, veil };
+  }
+
+  function homeButton(p:PlayerState, dock:boolean, held=false) {
+    const chief=p.playerId;
+    return h('button', {type:'button', class:'den-home cbtn '+(dock?'orange':'small ink'),
+      'aria-label':held?'Pack home unavailable while an order is pending':'Call pack home',
+      'aria-haspopup':'dialog', disabled:held, onclick:()=>{
+        const pack=player();
+        if (gone || pack?.playerId!==chief || !mine()) return;
+        if (!wallet.unlocked) { toast('PAW LOCKED','warn',5000,{label:'UNLOCK',run:()=>ctx.pact()}); return; }
+        void requestRetreat(pack,()=>gone || !mine()?null:player(),
+          fresh=>deed(fresh,()=>act.fleetMove(fresh,fresh.planetId),false));
+      }},dock && glyph('home',30,'#0A0612'),'HOME',dock && h('small',null,held?'WAIT':'PACK'));
+  }
+
+  let checking:string|undefined;
+  async function checkPack(chief:string) {
+    if (checking===chief || gone || !mine() || player()?.playerId!==chief) return;
+    checking=chief;
+    paint();
+    try { await empire.refresh(chief); }
+    finally {
+      if (checking===chief) checking=undefined;
+      if (!gone && player()?.playerId===chief) paint();
+    }
+  }
+
+  // Use the confirmed location while away. During an outbound order the
+  // destination may only be known to the queue and the existing scout list.
+  // A missing report never triggers a roster search or an automatic order.
+  function raidBanner(p:PlayerState,orders:RaidOrders) {
+    const chief=p.playerId, waiting=orders.blocking;
+    const destination=p.fleet?.status==='away' ? p.fleet.locationId : orders.trip && tripDestination(orders.trip);
+    const owner=destination && destination!==p.planetId && (
+      (p.target?.Planet.id===destination && p.target.Planet.owner) ||
+      [...empire.players.values()].find(r=>r.planetId===destination)?.playerId ||
+      roster.roster?.chiefs.find(r=>r.planetId===destination)?.id);
+    const rival=owner && /^1-\d+$/.test(owner) && owner!==chief ? owner : '';
+    const name=rival && worldLabel(roster.get(rival)?.name || empire.players.get(rival)?.name);
+    const held=!!waiting || submittingClaim(p);
+    const device={unlocked:wallet.unlocked,leader:leader.isLeader,paused:txq.paused};
+    const action=orders.claim?'SNATCH':orders.trip?tripDestination(orders.trip)===p.planetId?'HOME':'PACK':
+      orders.attack?'POUNCE':orders.guard?'GUARD':orders.leap?'LEAP':'SNATCH';
+    const status=waiting?raidWaitLabel(waiting,device):'SENDING';
+    const line=held?action+' · '+status:name?'PACK AT '+name.toUpperCase():'PACK AWAY';
+    const help=waiting?raidWaitText(waiting,device):held?'Your Howl is sending a snatch.':'Your pack is on a raid.';
+    return h('div',{class:'omen den-raid',style:{'--c':'var(--cyan)'}},
+      h('a',{class:'den-raid-link',href:'#/prowl'+(rival?'/'+rival:''),title:help,
+          'aria-label':(held?'View raid':'Resume raid')+' · '+line+'. '+help},
+        kinIcon(1,42,{crown:true,still:true,seedFrom:'trip'}),
+        h('span',null,h('strong',null,held?'VIEW RAID':'RESUME RAID'),h('small',null,line)),glyph('go',18)),
+      held?h('button',{type:'button',class:'den-raid-check cbtn small ink',disabled:checking===chief,
+        'aria-label':'Check pack report again',onclick:()=>checkPack(chief)},checking===chief?'WAIT':'CHECK'):homeButton(p,false));
   }
 
   function paintOmens(p: PlayerState | null, omens: HTMLElement = omensEl) {
@@ -707,22 +765,25 @@ export function den(ctx: Ctx): Screen {
       }
       const mole = m ? idle('mine') : undefined;
       if (mole) { const d = due(mole, 'DIG'); add(d.late ? 0 : 1, 'var(--orange)', 'dig', d.text, wake(mole)); }
-      if (p.fleet?.status === 'away') add(1, 'var(--cyan)', 'prowl', m ? 'PACK AWAY' : 'PACK AWAY · OPEN', m ? ['HOME', () => deed(p, () => act.fleetMove(p, p.planetId), false)] : undefined);
+      if (!m && p.fleet?.status === 'away') add(1, 'var(--cyan)', 'prowl', 'PACK AWAY · OPEN');
       const ground = num(p.planet?.gridAttributes?.ore);
       if (!p.planetId || (p.planet && ground <= 0 && p.ore === 0)) add(2, 'var(--cyan)', 'roam', p.planetId ? 'DEN EMPTY' : 'NO DEN', m ? ['ROAM', () => deed(p, () => exploreConfirmed(p), false)] : undefined);
       else if (m && linkReady() && ground > 0 && !owned(p, 14) && !calling(p, 14) && !buildBlock(p))
         add(2, 'var(--green)', 'dig', '3 DAILY DIGS → SHARD', ['+ DIG MOLE', () => callDialog(p, undefined, 14)]);
       if (m) {
+        const orders=raidOrders(txq.jobs,p);
+        const trip=p.fleet?.status==='away' || orders.trip || orders.claim || submittingClaim(p);
+        if (trip) omens.append(raidBanner(p,orders));
         const done = [...p.structs.values()].find((s) => s.typeId === 14 && !s.destroyed && dayOf(s)?.next === null);
         if (done) add(3, 'var(--cyan)', 'dig', `DIG ${stepsOf(done)} DONE · NEXT 00:00 UTC`, ['DAILY', report.open]);
-        if (!hasProwled(p) && ready && p.planetId && !raiders.length && !lost.length &&
+        if (!hasProwled(p) && !trip && ready && p.planetId && !raiders.length && !lost.length &&
             !skippedTrips.has(p.playerId) && !flag(skipKey(p.playerId))) {
           const chief = p.playerId;
           invited = chief;
           omens.append(h('div', { class: 'path' },
             h('button', { type: 'button', class: 'den-trip-open', 'aria-haspopup': 'dialog', 'aria-label': 'First prowl guide',
               onclick: () => firstTrip(chief) }, glyph('book', 18), 'FIRST PROWL'),
-            h('a', { class: 'den-trip-line', href: '#/hunt', 'aria-label': 'Sun Lion says, scout for shards in Hunt' },
+            h('a', { class: 'den-trip-line', href: '#/hunt/shards', 'aria-label': 'Sun Lion says, scout for shards in Hunt' },
               kinIcon(1, 40, { crown: true, still: true }), h('span', null, '“Scout in Hunt. I’ll guard!”'), glyph('go', 16)),
             h('button', { type: 'button', class: 'den-trip-hide', 'aria-label': 'Dismiss first prowl tip',
               onclick: () => dismissTrip(chief) }, glyph('close', 16))));
@@ -734,7 +795,8 @@ export function den(ctx: Ctx): Screen {
       briefing = null;
     }
     list.sort((a, b) => a.rank - b.rank);
-    for (const o of list.slice(0, 2)) omens.append(h('div', { class: 'omen', style: { '--c': o.c } }, glyph(o.g, 24, '#0A0612'), h('span', null, o.text), o.act ? h('button', { type: 'button', class: 'cbtn small ink', onclick: o.act[1] }, o.act[0]) : null));
+    const take=omens.querySelector('.den-raid')?1:2;
+    for (const o of list.slice(0, take)) omens.append(h('div', { class: 'omen', style: { '--c': o.c } }, glyph(o.g, 24, '#0A0612'), h('span', null, o.text), o.act ? h('button', { type: 'button', class: 'cbtn small ink', onclick: o.act[1] }, o.act[0]) : null));
   }
 
   function paintDock(p: PlayerState | null, dock: HTMLElement = dockEl) {
@@ -750,7 +812,7 @@ export function den(ctx: Ctx): Screen {
       b('call', 'CALL', 'NEW KIN', 'pink', () => callDialog(p)),
       b('glow', 'GLOW', 'POWER', 'cyan', '#/glow'),
       b('hunt', 'HUNT', 'PREY', 'yellow', '#/hunt'),
-      p.fleet?.status === 'away' ? b('home', 'HOME', 'PACK', 'orange', () => deed(p, () => act.fleetMove(p, p.planetId), false)) : b('prowl', 'PROWL', 'FIGHT', 'orange', '#/prowl'),
+      p.fleet?.status === 'away' ? homeButton(p,true,!!raidOrders(txq.jobs,p).blocking || submittingClaim(p)) : b('prowl', 'PROWL', 'FIGHT', 'orange', '#/prowl'),
       b('roam', 'ROAM', 'NEW DEN', 'paper', () => deed(p, () => exploreConfirmed(p), false)));
   }
 
@@ -930,7 +992,7 @@ export function den(ctx: Ctx): Screen {
   // a mole's or badger's day changes what the cards and signs say, not only the scene; hash counts don't
   let dayWas = '';
   function paintDay() {
-    const now = [linkReady(), ...[...(player()?.structs.values() ?? [])].map((s) => {
+    const now = [linkReady(), mine() && submittingClaim(livePlayer), ...[...(player()?.structs.values() ?? [])].map((s) => {
       const d = dayOf(s);
       return d ? [s.id,d.state,d.done,d.required,d.deadline,pow.rig(s.id)?.activation].join() : '';
     })].join();
@@ -945,6 +1007,14 @@ export function den(ctx: Ctx): Screen {
   }
   let stopHome = watchHome(shownFor, updateHome);
   let hatched = false, gone = false;
+  function showDaily() {
+    if (!dailyFor || gone || !el.isConnected) return;
+    if (wallet.active?.playerId!==dailyFor) { dailyFor=undefined; return; }
+    if (player()?.playerId!==dailyFor || !mine() || !landing.hidden) return;
+    dailyFor=undefined;
+    packEl.querySelector<HTMLElement>('.den-daily')?.focus({preventScroll:true});
+    report.open();
+  }
   function paint() {
     if (gone) return;
     const p = player();
@@ -970,6 +1040,7 @@ export function den(ctx: Ctx): Screen {
     const lp = p && landing.hidden ? livePlayer : null;
     report.update();
     keepFocus(el, () => { stable(packEl, (b) => paintPack(lp, b)); stable(cardEl, (b) => paintCard(lp, b)); stable(omensEl, (b) => landing.hidden ? paintOmens(lp, b) : clear(b)); stable(dockEl, (b) => paintDock(lp, b)); });
+    showDaily();
     if (p?.planetId && !hatched && !watching) {
       hatched = true;
       let fresh = false; try { fresh = sessionStorage.getItem('furrency.hatch') === '1'; sessionStorage.removeItem('furrency.hatch'); } catch { /* none */ }
@@ -1031,19 +1102,22 @@ export function den(ctx: Ctx): Screen {
   const offEsc = () => document.removeEventListener('keydown', onEsc);
   let queued = '';
   function paintQueue() {
-    const next = txq.jobs.filter(j=>j.unknown || !['failed','success','cancelled'].includes(j.status)).map((j) => [j.id, j.status, j.waitReason].join('/')).join();
+    const chief=player();
+    const last=chief && mine() && raidOrders(txq.jobs,chief).blocking;
+    const next = txq.jobs.filter(j=>j===last || j.unknown || !['failed','success','cancelled'].includes(j.status)).map((j) => [j.id, j.status, j.waitReason].join('/')).join();
     if (next !== queued) { queued = next; paint(); }
   }
   const visible = () => { if (!document.hidden) paint(); };
   document.addEventListener('visibilitychange',visible);
-  const offAll = [() => document.removeEventListener('visibilitychange',visible), () => geometry.disconnect(), () => stopHome(), offEsc, losses.onChange(paint), empire.onChange(paint), wallet.onChange(paint), enlisting.onChange(paint), live.onState(paint), pow.onChange(paintDay), txq.onChange(paintQueue), offBeat, onLanded, offTx];
+  const offAll = [() => document.removeEventListener('visibilitychange',visible), () => geometry.disconnect(), () => stopHome(), offEsc, losses.onChange(paint), empire.onChange(paint), wallet.onChange(paint), enlisting.onChange(paint), live.onState(paint), pow.onChange(paintDay), txq.onChange(paintQueue), leader.onChange(paint), offBeat, onLanded, offTx];
   paint();
 
   return {
     el, title: watching ? 'PEEK' : 'DEN', enter() {
       resize();
+      showDaily();
       // A call, a join or a return home may have landed during practice.
-      const id = !watching && (ctx.param || wallet.active?.playerId);
+      const id = !watching && (denId || wallet.active?.playerId);
       if (id && empire.commands(id)) void empire.refresh(id);
     },
     leave: () => {

@@ -125,6 +125,11 @@ For deeper checks, run the following commands against a local build or dev serve
 comic and storage fixtures use the dev server to load synthetic state. The arrival check replaces the Paw
 and queue in each disposable tab and fails if an order is attempted. Use a production preview on port 5298
 for timings. Set `CUP_SHOTS`, `PAIR_SHOTS`, `GATE_SHOTS`, `ARRIVAL_SHOTS`, `SHIFT_SHOTS` or `REHEARSAL_SHOTS` to an existing directory to save captures.
+The four raid fixtures run on the dev server. Hunt rotates through eligible rivals. First Prowl plays the trip
+from a guest through the first shard and back to Daily with locked, interrupted and changed reports.
+Raid Home checks the retreat prompts and Raid Ending checks all four outcomes and a scoped journal.
+They use isolated profiles, local reports, intercepted orders and synthetic receipts. Set `HUNT_SHOTS`,
+`PROWL_SHOTS`, `RAID_HOME_SHOTS` or `RAID_SHOTS` to a directory to save the relevant screens.
 The Daily check uses the dev server with synthetic Chiefs, trapped orders and a controlled clock.
 The rehearsal runs against a production preview and verifies all nine steps, both choices on the outing,
 the storage boundary, touch rotation and a keyboard run. Both scripts block outside requests.
@@ -147,6 +152,10 @@ exercises interrupted installation, updates and removal. Give it two builds to c
 ```bash
 node qa/gate.mjs http://127.0.0.1:5193/
 node qa/arrival.mjs http://127.0.0.1:5193/
+node qa/first-hunt.mjs http://127.0.0.1:5193/
+node qa/first-prowl.mjs http://127.0.0.1:5193/
+node qa/raid-home.mjs http://127.0.0.1:5193/
+node qa/raid-ending.mjs http://127.0.0.1:5193/
 node qa/shift.mjs http://127.0.0.1:5193/
 node qa/rehearsal.mjs http://127.0.0.1:5298/
 node qa/ferry.mjs http://127.0.0.1:5298/

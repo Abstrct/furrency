@@ -126,10 +126,11 @@ try {
       await shot('cost');
       await tap('.tactic-choice');
       assert.equal(await p.eval(q('.tactic-sheet')+'.open'),false);
-      for (const [phase,text] of [['failed','SEND PACK'],['unfinished','SEND PACK'],['retreat','RETREAT CONFIRMED'],['defeat','RAID LOST'],['empty','EMPTY DEN'],['loot','+4 SHARDS']]) {
+      for (const [phase,text] of [['failed','SEND PACK'],['unfinished','UPDATING'],['retreat','RETREAT CONFIRMED'],['defeat','RAID LOST'],['empty','EMPTY DEN'],['loot','+4 SHARDS']]) {
         await p.eval('location.hash="#/den"'); await wait(q('.den-view'));
         await show(phase); await prowl(); await check(text);
         await wait('!document.querySelector(".wipe")');
+        if(['retreat','defeat','empty','loot'].includes(phase))await wait(q('.prize.'+phase));
         assert.equal(await p.eval('!!'+q('.prize')), !['failed','unfinished'].includes(phase));
         assert.equal(await p.eval('!!'+q('.raid-choices .pink')), ['empty','loot'].includes(phase));
         await shot(phase);
@@ -140,7 +141,7 @@ try {
       console.log(width+'×'+height,'· guest practice, synthetic clan and Den, refreshed queue, Prowl costs and outcomes passed');
     } catch (e) {
       await shot('error').catch(()=>{});
-      console.error(width,e.message,p.exceptions.slice(0,1));
+      console.error(width,e,await p.eval('document.body.innerText.slice(-330)').catch(()=>''),p.exceptions.slice(0,1));
       process.exitCode=1;
       break;
     } finally { await p.close(); }

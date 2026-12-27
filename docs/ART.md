@@ -2,6 +2,12 @@
 
 The original illustrations were created with the built-in image generation tool and encoded as WebP for the browser. The title lettering in `public/furrency.svg` is hand-built vector art. The game draws its kin, projectiles, targets and effects separately at runtime. The share card and icons use the local brand renderer described in the README.
 
+## First prowl
+
+`src/art/prowl-sky.ts` draws a crossing between two floating islands. The sun behind the trail changes with the defending king. An open Den shows the spotted hoard, a guarded one shows the king and any intercepting defender. A static map keeps the report still while the player reads. The live arena has its own canvas.
+
+`src/art/raid-ending.ts` draws a different keepsake for a captured hoard, an empty Den, a retreat or a fallen king. The accompanying text comes from the confirmed result. Use `PROWL_SHOTS` with `qa/first-prowl.mjs` and `RAID_SHOTS` with `qa/raid-ending.mjs` against the local development server.
+
 ## Midnight Masquerade
 
 `src/art/masquerade.ts` draws the village theatre in Canvas 2D. The six sets use separate palettes and props. The guest performer, a member of the cast, the runaway trunk and the final bow occupy a transparent foreground. The stage redraws the scenery only when switching shows or resizing. `poster` and `album` reuse the same drawing functions for the souvenir ticket and season album at 1800×1200. The playbill remembers costume choices. Printing a season uses the Chief’s current face and colors.

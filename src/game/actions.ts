@@ -135,7 +135,9 @@ export function canRetry(j: TxJob, now = Date.now()): boolean {
     const v = m.value as Record<string, unknown>;
     const named = [v.structId, v.operatingStructId, v.defenderStructId, v.protectedStructId, ...(Array.isArray(v.targetStructId) ? v.targetStructId : [])];
     if (named.some((id) => typeof id === 'string' && fallen(id))) return false;
-    if (m.typeUrl.endsWith('MsgFleetMove') && p?.fleet && p.fleet.locationId === v.destinationLocationId) return false;
+    // Repeat a raid choice only after checking the refreshed pack, target
+    // and forecast on its own screen. The global failure banner has none.
+    if (/Msg(FleetMove|PlanetRaidComplete|StructAttack|StructDefenseSet|StructMove)$/.test(m.typeUrl)) return false;
     if (m.typeUrl.endsWith('MsgPlanetExplore') && p?.planetId) return false;
   }
   return true;

@@ -162,7 +162,8 @@ export function mountShell(app: HTMLElement, pact: () => void, explore: () => vo
         continue;
       }
       const st = j.status === 'success' ? glyph('done', 18, '#7CFF6B') : j.status === 'failed' ? glyph('warn', 18, '#FF2E88') : j.status === 'pending' || j.status === 'signing' ? glyph('howl', 18, '#22E4FF') : glyph('wait', 18, '#FFE53B');
-      deeds.append(h('div', { class: `deed ${j.status === 'signing' ? 'pending' : j.status}`, title: j.error || j.waitReason ? tag(j.error || j.waitReason) : worldLabel(j.label) },
+      const trip=j.playerId===wallet.active?.playerId && j.msgs.some(m=>/Msg(FleetMove|PlanetRaidComplete|StructAttack|StructDefenseSet|StructMove)$/.test(m.typeUrl));
+      deeds.append(h('div', { 'data-trip':trip?'':null, class: `deed ${j.status === 'signing' ? 'pending' : j.status}`, title: j.error || j.waitReason ? tag(j.error || j.waitReason) : worldLabel(j.label) },
         h('span', { class: 'st' }, st), h('span', { class: 'lbl' }, worldLabel(j.label)), j.status === 'failed' ? h('span', { class: 'refusal', style: { fontSize: '15px', padding: '0 6px' } }, tag(j.error)) : j.status === 'waiting' && j.waitReason ? h('small', { class: 'tag', style: { color: '#FFE53B' } }, tag(j.waitReason)) : null));
     } });
   };

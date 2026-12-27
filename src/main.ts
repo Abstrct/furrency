@@ -141,7 +141,7 @@ async function route() {
   shell.slot.textContent = '';
   document.body.dataset.route = r.name || 'gate';
   // peeking at another chief's den is part of the hunt
-  shell.setRoute(r.name === 'den' && r.param ? 'hunt' : r.name);
+  shell.setRoute(r.name === 'den' && r.param && r.param!=='daily' ? 'hunt' : r.name);
   current = make(context(r.path,r.param));
   shell.slot.append(current.el);
   current.enter?.();
@@ -161,6 +161,7 @@ async function route() {
 if (txq.quarantined) toast('Queue records set aside — fate unknown', 'warn', 9000);
 
 txq.onSettled((j) => {
+  const claimed=takeClaim(j.id);
   const urls = j.msgs.map((m) => m.typeUrl).join();
   if (j.source === 'pow' && j.status === 'success') {
     if (/StructBuildComplete/.test(urls)) {
@@ -188,7 +189,7 @@ txq.onSettled((j) => {
   }
   if (j.status === 'success' && document.body.dataset.route === 'prowl' && /StructAttack$/.test(urls)) return;
   if (j.status === 'success') { toast(`${j.label.split(' · ')[0]} · DONE`, 'player', 2200); audio.click(); return; }
-  if (j.status === 'failed' && takeClaim(j.id)) return;
+  if (j.status === 'failed' && claimed) return;
   if (j.unknown) { toast('MOVE UNCONFIRMED · STILL CHECKING', 'warn', 7000); return; }
   if (j.status === 'failed' && j.source === 'pow' && /PlanetRaidComplete$/.test(urls)) return;
   if (j.status === 'failed') { toast(j.error || 'NOPE', 'enemy', 7000, canRetry(j) ? { label: 'AGAIN', run: () => { if (canRetry(j)) txq.retry(j.id); } } : undefined); audio.thud(); }

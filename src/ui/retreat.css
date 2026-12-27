@@ -1,0 +1,26 @@
+.raid-retreat {
+  box-sizing:border-box; margin:auto; padding:0; width:min(420px,94vw); max-height:94dvh;
+  border:3px solid var(--ink); border-radius:18px; color:var(--ink); background:var(--paper);
+  box-shadow:0 6px var(--ink); overflow:auto; text-align:left;
+}
+.raid-retreat::backdrop { background:#0d092ad9; }
+.raid-retreat header {
+  display:flex; align-items:center; gap:13px; padding:10px 16px;
+  background:var(--dots) 0 0/10px 10px,#392762; border-bottom:3px solid var(--ink);
+}
+.raid-retreat header canvas {
+  flex:none; border-radius:50%; border:3px solid var(--ink); background:var(--yellow);
+}
+.raid-retreat h2 { font:clamp(30px,8vw,39px)/1 Comic,var(--boom); color:var(--yellow); text-shadow:0 3px var(--ink); margin:0; }
+.raid-retreat p { margin:14px 18px; font:850 16px/1.35 var(--ui); }
+.raid-retreat p+p { font-weight:700; color:#524767; }
+.raid-retreat footer { display:flex; gap:10px; padding:0 14px 18px; }
+.raid-retreat footer .cbtn { flex:1; padding-inline:4px; font-size:clamp(18px,5vw,22px); }
+.raid-retreat footer .cbtn:focus-visible { outline:3px solid #6348bc; outline-offset:2px; }
+@media (max-height:400px) {
+  .raid-retreat header { padding:4px 12px; }
+  .raid-retreat header canvas { width:48px!important; height:auto!important; }
+  .raid-retreat h2 { font-size:31px; }
+  .raid-retreat p { margin:8px 14px; font-size:14px; }
+  .raid-retreat footer { padding-bottom:12px; }
+}

@@ -443,10 +443,12 @@ class TxQueue {
       if (r === undefined) continue;
       if (!r) { const every = Math.min(600, j.unknown!.every * 2); this.set(j, { unknown: { next: h + every, every } }); continue; }
       const ok = r.code === 0;
-      // A late dig or forge needs the original day's receipt to distinguish a step from a payout.
-      const production = ok && j.msgs.length === 1 && /^MsgStructOre(Miner|Refinery)Complete$/.test(msgName(j.msgs[0]?.typeUrl || ''));
+      // Late Daily and raid outcomes need their original events. A successful
+      // transaction alone cannot tell us whether a payout or a theft occurred.
+      const needsReceipt = ok && j.msgs.length === 1 &&
+        /^Msg(StructOre(Miner|Refinery)Complete|PlanetRaidComplete|FleetMove|StructAttack)$/.test(msgName(j.msgs[0]?.typeUrl || ''));
       this.set(j, { unknown: undefined, status: ok ? 'success' : 'failed', height: r.height, gasUsed: r.gasUsed,
-        ...(production ? { events: readEvents(r) } : {}),
+        ...(needsReceipt ? { events: readEvents(r) } : {}),
         ...(ok ? { error: undefined, code: undefined } : { error: humanError(r.code, '', r.log), code: r.code }) });
       safeEach(this.doneL, (f) => f(j));
     }

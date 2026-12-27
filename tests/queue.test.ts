@@ -123,6 +123,20 @@ for (const [msg, paid, code] of [['OreMinerComplete', false, 0], ['OreRefineryCo
     late.attempts === 1 && JSON.stringify(late.events) === JSON.stringify(events), 'late ' + msg + ' code ' + code + ' keeps only successful work receipts');
 }
 
+for (const [msg,code] of [['PlanetRaidComplete',0],['FleetMove',0],['StructAttack',0],['PlanetRaidComplete',1]] as const) {
+  const data = {fleetId:'9-12',planetId:'2-13',status:msg==='FleetMove'?5:msg==='StructAttack'?1:3};
+  chain.tx = { U4: { height:1005,code,events:[
+    { type:'structs.structs.EventRaid',attributes:[{ key:'eventRaidDetail', value:JSON.stringify(data) }] },
+  ] } };
+  const late = job({ hash:'U4',status:'failed',unknown:{next:2000,every:600},
+    msgs:[{typeUrl:'/structs.structs.Msg'+msg,value:{creator:SIGNER,fleetId:'9-12'}}] });
+  q.jobs=[late];
+  await q.recheckUnknown();
+  ok(!late.unknown && late.attempts===1 && late.height===1005 &&
+    JSON.stringify(late.events)===JSON.stringify(code?undefined:[{type:'EventRaid',data}]),
+    'late '+msg+' code '+code+' preserves a confirmed raid receipt without retrying');
+}
+
 const k = job({ hash: 'U2', status: 'failed', unknown: { next: 1e9, every: 600 }, updatedAt: 0 });
 const doneJobs = Array.from({ length: 250 }, (_, i) => job({ id: 'd' + i, status: 'success' }));
 const kept = prune([k, ...doneJobs]);
