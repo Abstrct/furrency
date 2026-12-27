@@ -537,7 +537,16 @@ export function curling(ctx:Ctx):Screen {
   }
 
   openSession();
-  const resize=new ResizeObserver(()=>{release();draw();});
+  // Changing the canvas backing size can trigger another layout in Firefox.
+  // End a drag immediately, then paint once outside the observer delivery.
+  let resizeFrame=0;
+  const resize=new ResizeObserver(()=>{
+    release();
+    if(!resizeFrame&&!stopped)resizeFrame=requestAnimationFrame(()=>{
+      resizeFrame=0;
+      draw();
+    });
+  });
   resize.observe(board);
   const offFocus=watchPlayFocus(pause);
   const listen=()=>watchIce(owner,()=>{if(!stopped)box=readIce(owner);});
@@ -551,6 +560,7 @@ export function curling(ctx:Ctx):Screen {
   return {el,title:'Star Curling',enter(){draw();explain();},leave(){
     stopped=true;halt();release();close();offFocus();offWallet();unwatch();
     window.removeEventListener('keydown',key);motion.removeEventListener('change',draw);
-    resize.disconnect();ice.dispose();board.width=0;canvasPair.forEach(c=>c.width=0);
+    resize.disconnect();cancelAnimationFrame(resizeFrame);
+    ice.dispose();board.width=0;canvasPair.forEach(c=>c.width=0);
   }};
 }
