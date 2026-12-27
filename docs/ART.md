@@ -2,6 +2,12 @@
 
 The original illustrations were created with the built-in image generation tool and encoded as WebP for the browser. The title lettering in `public/furrency.svg` is hand-built vector art. The game draws its kin, projectiles, targets and effects separately at runtime. The share card and icons use the local brand renderer described in the README.
 
+## Midnight Masquerade
+
+`src/art/masquerade.ts` draws the village theatre in Canvas 2D. The six sets use separate palettes and props. The guest performer, a member of the cast, the runaway trunk and the final bow occupy a transparent foreground. The stage redraws the scenery only when switching shows or resizing. `poster` and `album` reuse the same drawing functions for the souvenir ticket and season album at 1800×1200. The playbill remembers costume choices. Printing a season uses the Chief’s current face and colors.
+
+To review all six shows, set `MASQUE_SHOTS` to an output directory and run `node qa/masque-art.mjs http://127.0.0.1:5193/` with the development server running.
+
 ## Title illustration
 
 `public/sun-pack.webp`

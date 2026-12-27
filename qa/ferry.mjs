@@ -162,7 +162,7 @@ try {
     await hit('.cf-see-all'); await ready('.cf-directory[open]');
     await snap('directory'); await check('directory');
     const routes=await p.eval(`[...document.querySelectorAll('.cf-group a')].map(a=>[a.closest('.cf-group').dataset.group,a.hash])`);
-    assert.equal(new Set(routes.map(r=>r[1])).size,30);
+    assert.equal(new Set(routes.map(r=>r[1])).size,31);
     await p.key('Escape');
     await wait('!document.querySelector(".cf-directory[open]")');
     assert.equal(await p.eval('location.hash'),'#/ferry/den');

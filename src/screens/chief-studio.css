@@ -81,7 +81,7 @@
 @container ((width < 740px) and (height > 444px)) or (width < 398px) or ((width < 480px) and (height > 334px)) or ((width < 870px) and (height > 790px)) {
   .ch-sky .ch-compare { bottom:6px; right:6px; font-size:15px; padding:3px 6px; width:auto; min-width:36px; }
   .ch-head small.temporary { margin-right:0; }
-  .ch-head:has(.temporary) a:not([href="#/nook"]) { display:none; }
+  .ch-head:has(.temporary) a:not(.ch-show) { display:none; }
   .ch-paint-note,.ch-eyes-hint { font-size:13px; }
   .ch-tabs .ch-button { min-height:44px; }
   .ch-colors { padding:4px 6px; }
@@ -91,7 +91,7 @@
   .ch-sky .ch-compare { width:32px; bottom:5px; right:4px; padding:0; }
   .ch-sky .ch-compare span { display:none; }
   .ch-head small.temporary { margin-right:0; }
-  .ch-head:has(.temporary) a:not([href="#/nook"]) { display:none; }
+  .ch-head:has(.temporary) a:not(.ch-show) { display:none; }
 }
 @container (max-height:540px) or (max-width:365px) {
   .ch-tabs { padding:3px; }
@@ -208,7 +208,7 @@
   .ch-sides + .ch-eyes-hint + h2 + .ch-swatches .ch-swatch { gap:2px; font-size:14px; }
 }
 .ch-keys { display:none; }
-@container (min-width:1020px) and (min-height:445px) {
+@container (min-width:1200px) and (min-height:445px) {
   .ch-keys { display:block; color:#c4c3ea; font-weight:850; font-size:14px; white-space:pre; }
 }
 
@@ -235,4 +235,20 @@
   .ch-caption strong { display:none; }
   .ch-left { gap:5px; }
   .ch-colors button { min-height:32px; }
+}
+
+.ch-head .ch-show {
+  background:var(--yellow); color:var(--ink); padding-inline:10px; border-radius:10px;
+  box-shadow:inset 0 -3px #ff991e,0 2px var(--ink);
+}
+.ch-head .ch-show:hover { color:var(--ink); background:var(--paper); }
+.ch-head .ch-show svg { color:inherit; }
+@container (max-width:900px) {
+  .ch-head a[href="#/book"] { display:none; }
+}
+@container (max-width:469px) {
+  .ch-head a[href="#/stickers"] { display:none; }
+}
+@container (max-width:365px) {
+  .ch-head .ch-show { padding-inline:6px; }
 }

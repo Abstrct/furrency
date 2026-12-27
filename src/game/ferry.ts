@@ -43,6 +43,7 @@ export const directory: Record<Port,Stop> = {
     name:'Studio', fox:'Get my good side, the one with the tail!',
     links:[
       ticket('Wardrobe','#/chief','shirt'),
+      ticket('Masquerade','#/masquerade','play'),
       ticket('Stickers','#/stickers','star'),
       ticket('Double Take','#/pairs/sample','camera'),
       ticket('Postcards','#/nook/post','letter','link'),
@@ -113,7 +114,7 @@ export function ferryStatus(player?:string|null): FerryStatus {
   const total = stars.reduce((n,s)=>n+s,0);
   const hints: Record<Port,string> = {
     nook:home.hearts[pal] ? kinName(pal)+' · '+home.hearts[pal]+' ♥' : 'Meet '+kinName(pal),
-    studio:'Dress up · Duo photos',
+    studio:'Dress up · Play a show',
     lantern:lit?'Parade ready!':count+'/5 friends invited',
     cup:trophy?'Cup won · '+cup.medals+'/18 ★':cup.won+'/6 rivals beaten',
     arcade:'5 games',

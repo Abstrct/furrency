@@ -40,6 +40,7 @@ const ROUTES = [
   { hash: '#/pairs/sample', online: null, press: '.pp-share', opens: '.pp-dialog[open] .pp-copy' },
   { hash: '#/cup', online: null, press: '.mc-enter', opens: '.mc-act:not(:disabled)' },
   { hash: '#/chief', online: null, press: '.ch-toolbar [title=Export]', opens: '.ch-shop .ch-print:not(:disabled)' },
+  { hash: '#/masquerade', online: null, press: '.mq-perform', opens: '.mq-result' },
   { hash: '#/stickers', online: null },
   { hash: '#/book', online: null, press: '.book-page', opens: '.book-zoom[open]' },
   { hash: '#/arcade', online: null, press: '.ac-img3', opens: '.ac-start' },

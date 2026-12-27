@@ -104,7 +104,7 @@ export function ferry(ctx:Ctx,dismiss?:()=>void):Screen {
     const suggested=next?.port===port;
     const detail=suggested ? next.reason : data.hints[port];
     const kinds=live?'Live world':port==='studio'?'Solo · Link sharing':'Solo play';
-    const alternate=port==='arcade'?'Pick game':port==='lantern'?'5 errands':port==='practice'?'Dig & more':live?'Explore live':'More here';
+    const alternate=port==='arcade'?'Pick game':port==='lantern'?'5 errands':port==='studio'?'Shows & art':port==='practice'?'Dig & more':live?'Explore live':'More here';
     const go=port==='nook'?'My Nook':port==='practice'?'Raid practice':port==='studio'?'Wardrobe':live?'Visit Den':
       port==='lantern'?'Visit village':port==='cup'?'Play Cup':'Play Arcade';
     const hint=port==='nook'&&!tickles?'Psst! Hear a cloud snoring? Try a tickle.':quote;

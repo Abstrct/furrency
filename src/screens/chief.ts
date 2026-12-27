@@ -96,6 +96,7 @@ export function chief(_ctx: Ctx): Screen {
     h('header', { class: 'ch-head' },
       h('h1', null, 'MY ', h('em', null, 'CHIEF')), flag,
       h('span',{class:'ch-keys'},'[ ] Tabs  ·  S Save  ·  C Compare  ·  E Export'),
+      h('a', { href: '#/masquerade', class: 'ch-show' }, glyph('play', 17), 'Masquerade'),
       h('a', { href: '#/stickers' }, glyph('star', 18), 'Stickers'),
       h('a', { href: '#/nook' }, glyph('home', 18), 'Nook'),
       h('a', { href: '#/book' }, glyph('book', 18), 'Comics')),

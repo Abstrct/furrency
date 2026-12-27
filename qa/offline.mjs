@@ -305,6 +305,21 @@ try {
     await healthy();
     console.log('Cold offline Cloud Ferry, Cup and Back to the selected island passed.');
   }
+  if (initial.paths.some(path=>/^assets\/masquerade-.*\.js$/.test(path))) {
+    await p.close();
+    p=await open(390,844);
+    await p.goto(root+'#/masquerade');
+    await wait(ready);
+    await tap('.mq-item[data-row="0"][data-pick="1"]');
+    await tap('.mq-perform');
+    await screen('.mq-result');
+    await p.reload();
+    await screen('.mq-item[data-row="0"][data-pick="1"][aria-pressed=true]');
+    await tap('.mq-acts');
+    await screen('.mq-dialog[open] [data-act-id="0"][data-best="1"]');
+    await healthy();
+    console.log('Cold offline Masquerade, curtain call and saved performance passed.');
+  }
   if (initial.paths.some(path=>/^assets\/chief-sheet-.*\.js$/.test(path))) {
     await p.close();
     p=await open(320,568);

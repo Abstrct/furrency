@@ -26,6 +26,7 @@ import { raidNotice, startBook } from './game/book';
 
 const MAKERS: Record<string, () => Promise<(ctx: Ctx) => Screen>> = {
   chief: () => import('./screens/chief').then((m) => m.chief),
+  masquerade: () => import('./screens/masquerade').then((m) => m.masquerade),
   stickers: () => import('./screens/stickers').then((m) => m.stickers),
   book: () => import('./screens/book').then((m) => m.book),
   lantern: () => import('./screens/lantern').then((m) => m.lantern),

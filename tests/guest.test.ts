@@ -7,6 +7,7 @@ import { readHome, saveHome, giveHeart } from '../src/game/home';
 import { readChief, saveChief } from '../src/game/chief';
 import { postcard, starCard, savedCards } from '../src/game/postcards';
 import { invite, readFestival, saveLantern, saveStars } from '../src/game/lantern';
+import { perform, readBill, rehearse } from '../src/game/playbill';
 
 const store = new Map<string,string>();
 Object.defineProperty(globalThis, 'localStorage', { value: {
@@ -27,6 +28,8 @@ invite('mole');
 saveLantern({shape:1,color:2,mark:3});
 saveStars(0,3);
 const progress = readFestival();
+perform(0,[1,2,1,1]);
+const show = rehearse(1,[2,0,1,2]);
 
 const playerId = '1-725';
 Object.defineProperty(wallet, 'account', { value: (index:number)=>({ index,address:'test' }) });
@@ -41,6 +44,7 @@ Object.defineProperty(wallet, 'setAccount', { value: (_:number, patch:{playerId:
   assert.deepEqual(readChief(playerId), look);
   assert.deepEqual(savedCards(playerId),[token]);
   assert.deepEqual(readFestival(playerId),progress);
+  assert.deepEqual(readBill(playerId),show);
   giveHeart(first);
   saveHome(first,playerId);
   count++;
@@ -53,8 +57,10 @@ const decorated = readHome(playerId);
 decorated.items[0].x = 39;
 saveHome(decorated,playerId);
 invite('lunch');
+rehearse(2,[1,0,0,0]);
+assert.notDeepEqual(readBill(),show);
 assert.notDeepEqual(readFestival(),progress);
 assert.equal(await joinGuild(0,'test','test'),playerId);
 assert.equal(count,2);
 assert.equal(readHome(playerId).hearts[4], 3);
-console.log('guest: room, first comic, pins, Chief and festival present before account change, existing data preserved');
+console.log('guest: room, first comic, pins, Chief, festival and theatre present before account change, existing data preserved');
