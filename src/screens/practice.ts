@@ -200,7 +200,8 @@ export function practice(ctx: Ctx): Screen {
         h('strong', null, enemy && f?.guard ? 'GUARD BLOCKS' : beastName(u.typeId)));
     };
     const headline = fighting ? 'VS' : open ? 'K.O.!' : won ? 'WIN!' : 'OUCH!';
-    const cta = won ? chapter === capers.length - 1 ? 'PLAY AGAIN' : 'NEXT RAID' : open ? 'HOWL' : fighting ? 'POUNCE' : recover ? 'REWIND' : 'RETRY';
+    const final = won && chapter === capers.length - 1;
+    const cta = won ? 'NEXT RAID' : open ? 'HOWL' : fighting ? 'POUNCE' : recover ? 'REWIND' : 'RETRY';
     const result = won ? '★'.repeat(stars(b)) + '☆'.repeat(3 - stars(b)) : open ? 'SKY CLEAR' : 'KING DOWN';
     stage.replaceChildren(
       h('div', { class: 'drill-top' },
@@ -225,6 +226,8 @@ export function practice(ctx: Ctx): Screen {
           f ? h('span', { class: 'drill-odds' }, h('b', null, 'DMG ', f.dmg.max),
             h('b', null, f.backMax ? 'BACK −' + f.backMax : 'NO COUNTER'),
             h('b', null, glyph('pulse', 16), f.arm.charge, ' PULSE')) : h('b', { class: 'drill-result' }, result),
+          final ? h('a', { class:'cbtn yellow drill-act drill-cup', 'data-key':'advance', href:'#/cup',
+            'aria-label':'Moonberry Cup · Six solo duels' }, glyph('king',24), 'MOONBERRY CUP') :
           h('button', { class: 'cbtn yellow drill-act', 'data-key': 'advance', type: 'button', onclick: advance, disabled: fighting && !f },
             glyph(open ? 'howl' : fighting ? 'pounce' : 'go', 23), cta))),
       h('footer', null, h('button', { type: 'button', class: 'drill-goal', 'aria-haspopup': 'dialog', onclick: guidePage },

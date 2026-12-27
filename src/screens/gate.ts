@@ -184,7 +184,7 @@ export function gate(ctx: Ctx): Screen {
   const offState = live.onState(paintLink), offBlock = live.onBlock(paintLink);
   const offW = wallet.onChange(paintMenu), offJoin = enlisting.onChange(paintMenu);
   const storage = (event: StorageEvent) => {
-    if (!event.key || /^furrency\.(chief|nook|lantern|shelf|guest)\.v1(\.|$)/.test(event.key)) paintMenu();
+    if (!event.key || /^furrency\.(chief|nook|lantern|shelf|guest|cup)\.v1(\.|$)/.test(event.key)) paintMenu();
   };
   window.addEventListener('storage', storage);
   const timer = window.setInterval(showNews, 6800);

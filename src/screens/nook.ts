@@ -11,6 +11,7 @@ import { Loft } from '../art/nook';
 import { chiefName, readChief } from '../game/chief';
 import { readBook } from '../game/book';
 import { readFestival, watchFestival } from '../game/lantern';
+import { hasCup, sessionCup, watchCup } from '../game/cup-storage';
 import { kinLine } from '../game/personality';
 import { replay } from '../game/arcade';
 import { dailyBest, latestRun, standings } from '../game/daily';
@@ -65,6 +66,9 @@ export function nook(ctx: Ctx): Screen {
   const tag = h('div', { class: 'nk-tag' }, caption, photoBtn);
   const bubble = h('p', { class: 'nk-bubble', role: 'status' });
   const sky = h('div', { class: 'nk-view' }, picture, tag, bubble);
+  const prize = h('div',{class:'nk-cup-prize', role:'img', hidden:true});
+  const cup = h('a',{class:'nk-cup', href:'#/cup'});
+  if (!visitor) sky.append(prize);
   const tabs = h('nav', { class: 'nk-tabs', 'aria-label': 'Nook options' });
   const panel = h('section', { class: 'nk-content scrolls', 'aria-label': 'Nook activities' });
   const el = h('div', { class: 'screen nook' }, sky, h('aside', { class: 'nk-page' }, tabs, panel));
@@ -88,6 +92,45 @@ export function nook(ctx: Ctx): Screen {
   let favorOpen = false, hint = false;
   let findCard = '', removed = '';
   let pending = false;
+  // Keep the prize outside the furniture list and all public postcards.
+  // Only a local run can trigger a replay check and a trophy illustration.
+  let cupRevision = 0;
+  function cupChanged() {
+    const revision = ++cupRevision, owner = player;
+    prize.hidden = true;
+    prize.replaceChildren();
+    prize.removeAttribute('aria-label');
+    if (visitor) return;
+    function describe(note: string, value: string) {
+      cup.replaceChildren(glyph('king',27),h('span',null,'Moonberry Cup',
+        h('small',null,note,sessionCup(owner)?' · This tab only':'')),h('b',null,value),glyph('go',16));
+    }
+    if (!hasCup(owner)) { describe('Six solo duels for a trophy','0/6'); return; }
+    describe('Return to the tournament','');
+    const stale = () => gone || revision !== cupRevision || owner !== wallet.active?.playerId;
+    requestAnimationFrame(async () => {
+      if (stale()) return;
+      try {
+        const { cupStanding } = await import('../game/cup-shelf');
+        if (stale()) return;
+        const { won, medals, resume, next, improve } = cupStanding(owner);
+        const task = resume !== undefined ? 'Resume duel ' + (resume+1)
+          : next >= 0 ? 'Try duel ' + (next+1)
+          : improve >= 0 ? 'Improve duel ' + (improve+1) : 'Take a photo';
+        describe(won===6 ? mine.name + ' won! ' + task : task, won===6 ? '★ '+medals+'/18' : won+'/6');
+        if (won !== 6) return;
+        const { drawTrophy } = await import('../art/cup-prize');
+        if (stale()) return;
+        const picture = h('canvas',{width:288,height:288});
+        drawTrophy(picture.getContext('2d')!,144,144,270,mine);
+        prize.setAttribute('aria-label',mine.name+'’s Moonberry Cup trophy');
+        prize.replaceChildren(picture,h('b',null,mine.name));
+        prize.hidden = false;
+      } catch { /* An unavailable optional chapter must not interrupt a visit. */ }
+    });
+  }
+  let unwatchCup = watchCup(player,cupChanged);
+  cupChanged();
   function refreshRoom() {
     if (gone || drag || scene.playing || !pending) return;
     pending = false;
@@ -498,7 +541,7 @@ export function nook(ctx: Ctx): Screen {
     panel.append(h('a',{class:'nk-night',href:'#/lantern'},
       glyph('star',27),h('span',null,'Lantern Night',
         h('small',null,night.invited.length===5?'Light the sky with your pals':'Invite five friends to the parade')),
-      h('b',null,night.invited.length+'/5'),glyph('go',16)));
+      h('b',null,night.invited.length+'/5'),glyph('go',16)),cup);
     if (!home.pastimes) {
       panel.append(h('div', { class: 'nk-welcome' }, keepsake(8, 45),
         h('div', null, h('b', null, 'Your first story'),
@@ -533,6 +576,7 @@ export function nook(ctx: Ctx): Screen {
     tabs.hidden = scene.playing || favorOpen;
     el.classList.toggle('tossing', scene.playing);
     el.classList.toggle('wishing', favorOpen);
+    sky.classList.toggle('nk-hangout', !scene.playing && !favorOpen && tab==='home');
     placeName.textContent = NOOK_NAMES[room.title];
     storageLabel();
     for (const [key, b] of tabButtons) b.setAttribute('aria-pressed', String(key === tab));
@@ -633,6 +677,7 @@ export function nook(ctx: Ctx): Screen {
     replaceHome(home, readHome(player));
     unwatch = watchHome(player, changed);
     Object.assign(mine, readChief(player));
+    unwatchCup(); unwatchCup = watchCup(player,cupChanged); cupChanged();
     undo.length = redo.length = 0;
     round = score = 0;
     last = '';
@@ -645,7 +690,7 @@ export function nook(ctx: Ctx): Screen {
   });
   render();
   return { el, title: card ? 'VISITING' : 'NOOK', leave() {
-    gone = true; desk.close(); off(); unwatch(); unwatchNight(); stopWatching(); stage.dispose();
+    gone = true; desk.close(); off(); unwatch(); unwatchNight(); unwatchCup(); stopWatching(); stage.dispose();
     window.removeEventListener('storage',shelfChanged);
     document.removeEventListener('keydown', keys, true);
   } };

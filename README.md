@@ -16,6 +16,8 @@ Furrency has its own art, names and rules of thumb. The public ledger decides wh
 - **Arcade** offers five games. Deliver parcels, arrange bouquets, stack lunch, catch gems or dig through the daily cave. Race your best route or trade replay links with a friend. Pin a postcard with a challenge to add it to your private score table in Post. A new cave opens at midnight UTC. Scores belong to this browser.
 - **Join live → New Paw** creates a key for the live world. Keep the recovery words private. Choose a clan to claim your Den. The first Paw brings along this browser’s guest look, room, pinned visits, invitations and practice stars. If you leave while the clan is answering, return to the Den to see who moves next. **Check Den** refreshes the map without issuing an order. Try a practice raid while you wait.
 - **How to Play → Practice Raid** lets you try three fictional battles. Try a ranged attack, see how a guard intercepts a hit and undo a losing move. Guests can play without issuing orders.
+- **Moonberry Cup** opens from the Nook or after the last practice raid. Help Ferret save the floating bakery by winning six duels. Choose a striker and a target, check the counter, then Pounce. Each duel has three stars for beating the king, staying within the Pulse goal and meeting the rival’s special condition in one run. Bring the trophy home and save a champion photo.
+- **Challenge** lets a friend try to beat a duel or watch your moves one at a time. The link contains only the puzzle and strikes. Stars decide the winner, then lower Pulse, less HP lost and fewer strikes. Watching a replay leaves your own scores unchanged. The Cup and practice use the bundled Kin stats so a live update cannot change a puzzle mid-game.
 - **Hunt** lets you scout a rival and remembers your place within this tab. **Prowl** compares attacks, counterattacks and costs. The tactical preview lets you select an attack before confirming it. Look up a successful raid in **Comics** by its beat number, even if the rival’s hoard was empty.
 - **More → Offline play** saves a copy of the built game on supported browsers over HTTPS or localhost. Wait for **Offline ready** before disconnecting. Reopen the same site to draw, decorate, play the Arcade or read saved comics. Reconnect for the live world. Tap **Offline ready** to remove downloaded game files.
 
@@ -92,6 +94,7 @@ SITE_URL=https://furrency.example pnpm build
 | COMICS | revisit local stories and confirmed raids |
 | ARCADE | race the daily cave, deliver parcels, arrange bouquets, stack lunch or catch gems |
 | PRACTICE | rehearse three raids, undo a turn and earn stars locally |
+| MOONBERRY CUP | win six puzzle duels, polish a best run and trade challenges |
 | RUSH | local 30-second score attack |
 | DEN | your island under four zones; tap a kin, tap a ring to CALL |
 | HUNT | every den as a galaxy around its clan's sun; pick prey, PEEK, PROWL |

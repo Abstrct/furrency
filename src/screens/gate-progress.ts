@@ -3,6 +3,7 @@ import { newHome, normalizeHome, readHome } from '../game/home';
 import { errands } from '../game/invitations';
 import { readFestival } from '../game/lantern';
 import { savedCards } from '../game/postcards';
+import { hasCup } from '../game/cup-storage';
 
 // Compare normalized snapshots so a malformed save or an untouched default
 // room does not count as play. Device-wide Arcade scores have no owner.
@@ -27,7 +28,7 @@ export function gateProgress(player?: string | null) {
   const dressed = parts.some(key => chief[key] !== defaultChief[key]);
   const { invited, lantern, stars } = festival;
   const returning = !!((!player && choseGuest()) || dressed || invited.length || lantern.color || lantern.mark || lantern.shape ||
-    stars.some(Boolean) || readLocks(player).size || readLooks(player).length ||
+    stars.some(Boolean) || hasCup(player) || readLocks(player).size || readLooks(player).length ||
     JSON.stringify(readHome(player)) !== freshRoom || savedCards(player).length);
   return {
     returning, name: dressed ? chief.name : null, lantern,

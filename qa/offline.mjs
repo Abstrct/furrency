@@ -264,6 +264,24 @@ try {
   }
   await p.key('Escape');
   await healthy();
+  if (initial.paths.some(path=>/^assets\/cup-[^-]+\.js$/.test(path))) {
+    // Open a friend's final in a fresh tab without even a warm module cache.
+    await p.close();
+    p=await open(568,320);
+    await p.goto(root+'#/cup/C1612121227');
+    await wait(ready);
+    const shelf='localStorage.getItem("furrency.cup.v1.guest")';
+    assert.equal(await p.eval(shelf),null);
+    await tap('.mc-watch'); await tap('.mc-forward');
+    await screen('.mc-review input');
+    assert.equal(await p.eval('document.querySelector(".mc-review input").value'),'1');
+    assert.equal(await p.eval(shelf),null);
+    await tap('.mc-try');
+    await tap('.mc-act');
+    await wait('JSON.parse('+shelf+')?.resume?.moves==="1"');
+    await healthy();
+    console.log('Offline Moonberry Cup challenge, free replay and first strike passed.');
+  }
   console.log('Cold offline launch passed with a ribbon comic, photo, postcard preview, shared portrait, Lantern Night, all five errands, practice, guide, looks, stickers and five arcade games.');
   await p.goto(root + 'index.html#/book/sample');
   await wait('document.querySelector(".book-page")?.disabled===false');

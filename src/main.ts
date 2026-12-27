@@ -32,6 +32,7 @@ const MAKERS: Record<string, () => Promise<(ctx: Ctx) => Screen>> = {
   nook: () => import('./screens/nook').then((m) => m.nook),
   visit: () => import('./screens/nook').then((m) => m.nook),
   pairs: () => import('./screens/pairs').then((m) => m.pairs),
+  cup: () => import('./screens/cup').then((m) => m.cup),
   arcade: () => import('./screens/arcade').then((m) => m.arcade),
   flowers: () => import('./screens/flowers').then((m) => m.flowers),
   delivery: () => import('./screens/delivery').then((m) => m.delivery),
@@ -58,9 +59,9 @@ function parse(): { name: string; param?: string; path: string } {
   const raw = (location.hash || '#/').replace(/^#\/?/, '');
   const [name, encoded] = raw.split('/');
   let param: string | undefined;
-  // Picture links use a single canonical, URL-safe token. Never open a
+  // Photo and Cup links use a single canonical, URL-safe token. Never open a
   // partial link by discarding a malformed suffix.
-  if (name==='pairs') param=raw.slice(name.length+1);
+  if (name==='pairs' || (name==='cup' && raw!==name)) param=raw.slice(name.length+1);
   else if (name!=='visit' || raw===name+'/'+encoded) {
     try { if (encoded) param = decodeURIComponent(encoded); } catch { /* malformed link, use the base screen */ }
   }

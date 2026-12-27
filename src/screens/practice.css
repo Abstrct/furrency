@@ -236,3 +236,12 @@
 }
 body[data-route=practice] .deed:not(.failed) { display: none; }
 body[data-route=practice] .sign:not(:has(.sign-b)) { pointer-events: none; }
+
+.drill .drill-cup { background:linear-gradient(165deg,#fff896,#ffd33a 60%,#ffad35); letter-spacing:.025em; }
+@container drill (max-width:420px) {
+  .drill .drill-cup { font-size:18px; padding-inline:5px; gap:5px; }
+}
+@container drill (max-height:490px) and (min-width:480px) and (max-width:600px) {
+  .drill .drill-cup { font-size:16px; padding-inline:3px; gap:3px; }
+  .drill-cup svg { width:16px; }
+}
