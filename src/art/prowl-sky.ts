@@ -5,17 +5,22 @@ import { drawGlyph } from '../ui/glyphs';
 import { lore } from '../lore';
 
 export type Crossing = {
-  actor?:number; asleep:boolean; king:boolean; rival?:number; guard?:number;
+  actor?:number; asleep:boolean; king:boolean; escort?:number; rival?:number; guard?:number;
   treasure:boolean; blocked:boolean;
 };
 const outline='#211036';
 const cream='#fff6cf';
 
 export function drawCrossing(c:CanvasRenderingContext2D,w:number,h:number,v:Crossing) {
+  paintSky(c,w,h,!!v.rival,v);
+}
+
+/** The preview and the arena share the horizon. During a fight the live
+ * fighters replace both illustration groups on the foreground islands. */
+export function paintSky(c:CanvasRenderingContext2D,w:number,h:number,hot:boolean,v?:Crossing) {
   const size=Math.min(w/2.1,h);
   const scale=size/400;
   const x1=w*.234,x2=w*.766,y=h*.55;
-  const hot=!!v.rival;
   function spot(x:number,y:number,s:number,draw:()=>void) {
     c.save();c.translate(x,y);c.scale(s,s);draw();c.restore();
   }
@@ -66,6 +71,7 @@ export function drawCrossing(c:CanvasRenderingContext2D,w:number,h:number,v:Cros
     oval(4,-31,4,7,'#fff5bd');
   });
   for(let i=0;i<10;i++)cloud(w*(i+.04)/9,h*(.85+.12*Math.sin(i*4)),scale*(.81+i%3*.36),'#fff5d795');
+  if(!v) { c.restore();return; }
   function island(left:boolean) {
     const trim=left?'#53edff':'#ff6581';
     const ground=left?'#58cdd2':'#ec6499';
@@ -110,7 +116,10 @@ export function drawCrossing(c:CanvasRenderingContext2D,w:number,h:number,v:Cros
     const height=(lore(type).look.wings ? .32 : .424)*size*s;
     drawKinNow(c,type,x,ground-height*.06,height,{crown:king,asleep,enemy,still:true,seed:type*15+6,t:0});
   };
-  if(v.actor) fighter(v.actor,x1,false,1,v.king,v.asleep);
+  if(v.actor) {
+    fighter(v.actor,x1-(v.escort ? .055*size : 0),false,1,v.king,v.asleep);
+    if(v.escort) fighter(v.escort,x1+.15*size,false,.62,false);
+  }
   if(v.rival) {
     fighter(v.rival,x2+(v.guard ? .055*size : 0),true,.98,true);
     if(v.guard)fighter(v.guard,x2-.15*size,true,.62,false);

@@ -55,8 +55,8 @@ if (args.includes('--join')) {
   };
   await click('button', 'Play now');
   await click('button', 'NEW PAW');
-  await p.eval(`document.querySelector('.veil input[type=checkbox]')?.click()`); await sleep(300);
-  await click('button', 'NEXT');
+  // A disposable performance profile never needs to reveal recovery words.
+  await click('button', 'LATER');
   await p.eval(`(() => { const i = document.querySelector('.veil input[type=text], .veil input:not([type])'); i.value = 'Perf' + Math.floor(Math.random() * 1e4); i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
   await sleep(300);
   await p.key('Enter');

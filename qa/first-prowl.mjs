@@ -73,7 +73,15 @@ async function trial({me,rival,paw,job,load,typeOf,txq,empire}) {
     roster.take({at:Date.now(),source:'chain',chiefs:[{...person,fleetId:rival.fleetId,ore:4,lastAction:33}]});
     report();
   };
-  Object.assign(window,{me,rival,leader,pow,txq,empire,out,start,swap,report,win,update,beat});
+  const counterRaid=()=>{
+    rival.structs.get(rival.fleet.commandStruct).destroyed=true;
+    rival.structs.set('5-91',kin('5-91',8));
+    pow.tasks.set('raid-test',{kind:'raid',id:'raid-test',status:'idle',planetId:rival.planetId,
+      playerId:me.playerId,objectId:me.fleetId,blockStart:185,firstLegal:201,range:24});
+    live.state='live';live.height=192;
+    report(true,true,192);
+  };
+  Object.assign(window,{me,rival,leader,pow,txq,empire,out,start,swap,report,win,update,beat,counterRaid});
 }
 
 const app=new URL(process.argv[2]||'http://127.0.0.1:5193/');
@@ -181,6 +189,11 @@ try {
       await p.eval('const old=document.querySelector(".rp-confirm");report(true);old.click()');
       await wait('!'+q('.rp-choice[open]'));await check('King on guard');
       await fit();await shot('guarded');
+      await p.eval('me.structs.get(me.fleet.commandStruct).defenders=["5-37"];empire.emit()');
+      await check('Boulder Boar on guard');
+      assert(!await p.eval('!!'+q(guard)));
+      await fit();await shot('escort');
+      await p.eval('me.structs.get(me.fleet.commandStruct).defenders=[];empire.emit()');
       await tap('.tactic-open');await ready('.tactic-choice');await shot('odds');
       await tap('.tactic-choice');await noMore(0);
       await confirm(guard,'guard');await check('Pulse');await p.key('Escape');
@@ -232,7 +245,27 @@ try {
       await p.eval('leader.isLeader=true;txq.paused=true;empire.emit()');await check('Queue paused');
       await p.eval('txq.paused=false;locked=true;empire.emit()');await check('Paw locked');
       await p.eval('locked=false;report(true,true)');
-      await ready(strike);await shot('battle');await tap('.rp-retreat');
+      await ready(strike);await check('4 HP left');
+      await wait(`(()=>{
+        const c=document.querySelector('.prowl-view canvas.stage');
+        return c?.__hits?.length===4 && c.__hits.every(h=>h.x>0 && h.x<c.clientWidth &&
+          h.y>0 && h.y<c.clientHeight && h.r>=21);
+      })()`);
+      if(process.env.PROWL_FRAMES && (width===390 || width===1340)) {
+        // Measure browser scheduling, not GPU completion. Never turn a
+        // shared host's display refresh rate into a pass/fail threshold.
+        const frames=await p.eval(`
+          const gaps=[];
+          let last=await new Promise(requestAnimationFrame),start=last;
+          while(last-start<2000 && gaps.length<500){
+            const t=await new Promise(requestAnimationFrame);
+            gaps.push(t-last);last=t;
+          }
+          return [Math.round(1000*gaps.length/(last-start)),Math.round(gaps.sort((a,b)=>a-b)[Math.floor(gaps.length*.95)])];
+        `);
+        console.log(width+' arena '+frames[0]+' Hz, p95 '+frames[1]+' ms');
+      }
+      await shot('battle');await tap('.rp-retreat');
       await ready('.raid-retreat[open]');assert(await p.eval('document.activeElement.matches("[data-dismiss]")'));
       await tap('.raid-retreat [data-dismiss]');await noMore(1);
       await confirm(auto,'auto');await check('Auto stays on under the map');await tap(back);await p.eval('beat()');await noMore(1);
@@ -261,10 +294,35 @@ try {
       assert(!await p.eval('!!'+q('.raid-cancel')));
       await p.eval('update("failed",{unknown:true},true)');await check('Unconfirmed');
       await tap('.raid-check');await noMore(5);
-      await p.eval('update("success",{height:191},true);report(false,true,192)');
+      // The live feed can beat a late receipt. Stay blocked, then ask for
+      // a fresh pair of reports, never for a second attack.
+      await p.eval('update("success",{height:191},true)');
+      await check('Updating');
+      if(width===390){
+        const prior=await p.eval('reads');
+        await wait('reads>='+ (prior+2));
+        await check('Updating');await noMore(5);
+      }
+      await p.eval('counterRaid()');
+      await check('can hit your king');await check('Fight back');
+      await ready('.raid-hold progress');await shot('exposed');
+      if(width===568) assert(await p.eval(`
+        const st=document.querySelector('.prowl-view .stage').getBoundingClientRect();
+        const sk=document.querySelector('.prowl-view .strike');
+        return st.right<=sk.getBoundingClientRect().left+1 && sk.scrollHeight<=sk.clientHeight+1;
+      `),'Keep the pack visible beside the snatch controls');
+      await p.eval('pow.settings.enabled=false;empire.emit()');
+      await check('Howl paused');
+      assert(!await p.eval('!!'+q('.raid-hold progress')));
+      await p.eval('pow.settings.enabled=true;empire.emit()');
+      await tap('.raid-hold .raid-links button:last-child');
+      await ready(strike);await noMore(5);
+      await tap('.prowl-actions .cyan');await ready('.raid-hold');
+      await p.eval('report(false,true,193)');
+      assert(!await p.eval('!!'+q('.raid-threat')));
       await ready('.raid-hold');await shot('hold');
       assert.equal(await p.eval('settlements.size'),listeners,'Settled listeners retained');
-      await p.eval('win()');await ready('.prize.loot');await check('+4 shards');await shot('loot');
+      await p.eval('pow.tasks.delete("raid-test");win()');await ready('.prize.loot');await check('+4 shards');await shot('loot');
       await wait('!document.querySelector(".deed.failed") || !document.querySelector(".deed.failed").offsetWidth');
       await tap('.prize [href="#/den/daily"]');await ready('.den-shift[open]');
       assert(await p.eval('!!document.querySelector(\'[aria-current="page"][href="#/den"]\')'),'Daily belongs to the Den');

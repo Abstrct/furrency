@@ -9,17 +9,156 @@
 }
 .pact-panel .pact-start.solo-first .pact-guest svg { transform:rotate(-7deg); }
 .pact-panel .pact-start .choice:focus-visible { outline:3px solid #6b38c3; outline-offset:2px; }
-.pact-body:has(.pact-start) .pact-intro { margin:4px 0 15px; }
+.pact-guide, .pact-pass, .pact-welcome {
+  --flag:var(--yellow);
+  position:relative; isolation:isolate; overflow:hidden;
+  background:radial-gradient(circle, #7a82ea37 1px, transparent 1.4px) 0 0/8px 8px,
+    linear-gradient(115deg,#323882 0%,#262259 60%,#34226b);
+  border:2px solid var(--ink); border-radius:14px;
+  color:var(--paper);
+}
+.pact-guide, .pact-pass {
+  display:flex; gap:14px; align-items:center;
+  margin-bottom:14px; padding:8px 14px 8px 9px;
+}
+.pact-portrait {
+  position:relative; flex:none; display:grid; place-items:center;
+  width:84px; aspect-ratio:1;
+}
+.pact-portrait::before {
+  content:''; position:absolute; z-index:-1; inset:2px;
+  background:repeating-conic-gradient(from -10deg,#ffffff4a 0deg 11deg,transparent 11deg 22deg), var(--flag);
+  border:3px solid var(--ink); border-radius:50%; box-shadow:0 2px var(--ink);
+}
+.pact-portrait::after {
+  content:''; position:absolute; width:15px; height:21px; right:-4px; top:3px;
+  background:#fff6ac; clip-path:polygon(50% 0,65% 35%,100% 50%,65% 65%,50% 100%,35% 65%,0 50%,35% 35%);
+}
+.pact-portrait canvas { position:absolute; width:108%!important; height:108%!important; bottom:0; }
+.pact-guide strong { display:block; font:25px/1 var(--boom); color:var(--yellow); text-transform:uppercase; letter-spacing:.035em; }
+.pact-guide p { font:800 15px/1.32 var(--ui); margin:5px 0 0; text-wrap:pretty; }
+.pact-body:has(.solo-first) .pact-guide { --flag:#fc99c0; }
+.pact-body:has(.pact-start, .pact-clan, .pact-privacy, .pact-welcome) .dlg-head { margin-bottom:5px; }
+
+/* Recovery stays closed until the player is ready. */
+.pact-privacy { font:800 16px/1.36 var(--ui); color:#372854; margin:16px 0 20px; }
+.pact-privacy p { margin:0 0 9px; }
+.pact-privacy p+p { font-size:14px; }
+.pact-privacy:focus { outline:none; box-shadow:none!important; }
+.pact-privacy-actions { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.pact-privacy-actions .cbtn, .pact-panel .pact-copy .cbtn { min-height:44px; }
+.pact-panel .dlg-head .pact-hide { margin-left:auto; min-height:44px; }
+.pact-copy { margin:8px 0; gap:8px; }
+.pact-copy strong {
+  font:20px/1.1 var(--boom); color:#ac1751; display:flex; align-items:center;
+  gap:5px; margin-right:auto;
+}
+.pact-body:has(.pact-copy) .check { min-height:44px; margin-block:5px; }
+.pact-panel .steps li.skipped { background:#ffe1ea; border-color:#d56e95; }
+
+/* The crest changes with the actual selection. No remote badge URLs. */
+.pact-clan { display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); gap:15px; }
+.pact-pass, #pact-consent, .pact-clan .big { grid-column:1/-1; }
+.pact-pass { margin:0; min-height:107px; }
+.pact-pass > div { flex:1; min-width:0; overflow-wrap:anywhere; }
+.pact-pass strong, .pact-welcome strong {
+  display:block; font:33px/1 var(--boom); letter-spacing:.02em;
+  color:var(--yellow); text-shadow:0 2px var(--ink); overflow-wrap:anywhere;
+}
+.pact-pass strong.long { font-size:25px; }
+.pact-banner {
+  display:inline-flex; align-items:center; gap:5px; margin-top:6px;
+  font:900 14px/1.15 var(--ui); color:#e6eeff; letter-spacing:.03em; overflow-wrap:anywhere;
+}
+.pact-pass i {
+  flex:none; width:51px; height:66px; align-self:flex-start; margin:-9px 0 0; background:var(--flag);
+  display:grid; place-items:center; color:var(--ink); padding-bottom:11px;
+  clip-path:polygon(0 0,100% 0,100% 100%,50% 80%,0 100%);
+}
+.pact-pass i::before { content:''; position:absolute; width:42px; height:4px; top:5px; border-block:1px dashed #160932bb; }
+.pact-clan :is(.field, .pact-pick) { margin:0; gap:6px; min-width:0; }
+.pact-pick { display:flex; flex-direction:column; }
+.pact-clan label {
+  font:900 12px/1.25 var(--ui); letter-spacing:.08em; display:flex;
+  flex-wrap:wrap; justify-content:space-between; gap:0 6px;
+}
+.pact-clan .row { flex-wrap:nowrap; gap:8px; }
+.pact-clan .field input { height:50px; padding:7px 10px; font-size:18px; }
+.pact-clan .field button { background:#b6f6ff; padding:7px; width:50px; height:50px; }
+.pact-clan .field [aria-invalid=true] { border-color:#ba134e; }
+#clan-hint { font:900 12px/1.25 var(--ui); letter-spacing:0; color:#823856; }
+#name-rule { font:850 13px/1.2 var(--ui); margin:3px 0 0; color:#534873; }
+#name-rule.invalid { color:#ac1751; }
+#name-rule.valid { color:#097244; }
+#pact-consent { font:800 15px/1.33 var(--ui); color:#393055; margin:0; text-wrap:pretty; }
+.pact-clan .cbtn.big:disabled { background:#e7dfd2; color:#60556b; box-shadow:0 3px #b4a78e; border-color:#a59a85; }
+.pact-panel .pact-clan .cbtn.big { min-height:54px; padding:6px 9px; }
+.pact-body:has(.arrival-card) .arrival-card { width:100%; }
+.pact-body:has(.arrival-card) .arrival-ticket { background:var(--dots) 0 0 / 9px 9px, linear-gradient(120deg,#203c8a, #2e1d5a 78%); }
+.pact-welcome {
+  --flag:var(--cyan); text-align:center; padding:12px 8px;
+  background:radial-gradient(circle at 50% 15%,#ffe6c7 0%,transparent 42%),
+    repeating-conic-gradient(from 4deg at 50% 40%,#fff1ba1a 0deg 9deg,transparent 9deg 20deg),
+    linear-gradient(#ec4d97 0%,#652d8f 49%,#15143b 80%);
+}
+.pact-welcome .pact-portrait { display:inline-grid; width:min(40%,130px); vertical-align:bottom; margin-right:6px; }
+.pact-welcome > canvas { width:min(40%,140px)!important; height:auto!important; vertical-align:bottom; }
+.pact-welcome strong { margin-top:10px; }
+@media(prefers-reduced-motion:no-preference) {
+  .pact-welcome .pact-portrait, .pact-welcome > canvas { animation:pact-cheer .4s cubic-bezier(.2,1.5,.55,1); }
+  .pact-welcome > canvas { animation-delay:.08s; }
+  .pact-clan .field button:active svg { transform:rotate(-28deg); }
+}
+@keyframes pact-cheer { from { opacity:0; transform:translateY(12px) rotate(-9deg) scale(.86); } }
+@media(max-width:529px) {
+  .pact-portrait { width:68px; }
+  .pact-guide strong { font-size:21px; }
+  .pact-guide p { font-size:14px; line-height:1.23; }
+  .pact-guide,.pact-pass { gap:10px; padding:8px; }
+  .pact-clan { grid-template-columns:minmax(0,1fr); gap:12px; }
+  .pact-pass { min-height:86px; }
+  .pact-pass strong { font-size:28px; }
+  .pact-pass strong.long { font-size:21px; }
+  .pact-pass .pact-banner { font-size:13px; }
+  .pact-pass i { width:37px; height:54px; padding-bottom:6px; }
+  .pact-pass i::before { width:30px; }
+  .pact-pass i svg { width:21px; }
+  .pact-panel .pact-copy .cbtn { font-size:17px; padding:3px 6px; gap:3px; }
+  .pact-copy strong { font-size:17px; }
+}
+@media(max-height:670px) {
+  .pact-body:has(.pact-clan, .pact-privacy, .arrival-card, .pact-welcome) .steps { margin:5px 0 10px; gap:4px; }
+  .pact-body:has(.pact-clan, .pact-privacy, .arrival-card, .pact-welcome) .steps li { flex-direction:row; justify-content:center; font-size:13px; padding:4px 0; gap:3px; }
+  .pact-body .steps li svg { width:15px; height:17px; }
+  .pact-clan { gap:10px; }
+  .pact-clan :is(.field,.pact-pick) { gap:4px; }
+  .pact-pass { min-height:70px; padding-block:5px; }
+  .pact-pass .pact-portrait { width:58px; }
+  .pact-pass i { margin-top:-6px; }
+  .pact-panel .pact-clan .cbtn.big { font-size:23px; min-height:48px; }
+  #pact-consent { font-size:14px; }
+}
 @media (max-width:359px) {
   .pact-panel .pact-start .choice { font-size:22px; }
-  .pact-body:has(.pact-start) .pact-intro { font-size:14px; }
+  .pact-portrait { width:54px; }
+  .pact-guide p { font-size:13px; }
+  .pact-guide strong { font-size:19px; }
+  .pact-panel .pact-privacy-actions .cbtn { font-size:19px; padding-inline:9px; gap:6px; }
+  .pact-panel .pact-copy { gap:5px; }
+  .pact-panel .pact-copy strong { font-size:16px; }
+  .pact-panel .pact-copy svg { width:15px; }
+  .pact-panel .dlg-head .pact-hide { padding:3px 6px; gap:4px; font-size:17px; }
+  .pact-pass i { width:33px; }
   .pact-body:has(.pact-start) .pact-foot { font-size:10px; }
 }
 @media (max-height:460px) and (min-width:500px) {
   .veil > .pact-panel:has(.pact-start) { padding:8px 13px; }
   .pact-body:has(.pact-start) .dlg-head { padding:0; margin:0 0 4px; top:-8px; }
   .pact-body:has(.pact-start) .dlg-head h2 { font-size:27px; }
-  .pact-body:has(.pact-start) .pact-intro { margin:0 0 8px; font-size:13px; line-height:1.2; }
+  .pact-guide { padding:1px 6px; gap:6px; margin-bottom:7px; }
+  .pact-guide .pact-portrait { width:28px; }
+  .pact-guide .pact-portrait::after,.pact-guide strong { display:none; }
+  .pact-guide p { margin:0; font-size:13px; line-height:1.15; }
   .pact-start { grid-template-columns:1fr 1.35fr; gap:9px; }
   .pact-panel .pact-start .choice { padding:6px 9px; gap:7px; font-size:21px; min-height:59px; }
   .pact-panel .pact-start .choice svg { width:31px; }
@@ -27,5 +166,30 @@
   .pact-panel .pact-start .choice:first-child {
     grid-row:span 2; flex-direction:column; text-align:center; justify-content:center;
   }
-  .pact-body:has(.pact-start) .pact-foot { padding-top:4px; }
+  .pact-body:has(.pact-start) .pact-foot { padding-top:3px; }
+  .pact-body:has(.pact-start) .pact-foot a { min-height:36px; }
+  .veil > .pact-panel:has(.pact-clan, .pact-privacy, .arrival-card, .pact-homecoming) { padding:7px 12px; width:min(670px,100%); }
+  .pact-body:has(.pact-clan, .pact-privacy, .arrival-card, .pact-homecoming) .dlg-head { padding:0; margin:0; top:-7px; }
+  .pact-body:has(.pact-clan, .pact-privacy, .arrival-card, .pact-homecoming) .dlg-head h2 { font-size:27px; }
+  .pact-body:has(.pact-clan, .pact-privacy, .arrival-card, .pact-homecoming) .steps { margin:2px 0 8px; }
+  .pact-clan { grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); gap:8px 13px; }
+  .pact-pass { display:none; }
+  .pact-clan .field input, .pact-clan .field button, .pact-clan .clan-select select { min-height:44px; height:44px; padding-block:5px; }
+  .pact-clan .field button { width:44px; }
+  #pact-consent { font-size:13px; line-height:1.18; }
+  .pact-privacy { margin:6px 0 8px; }
+  .pact-privacy p { font-size:14px; line-height:1.2; margin-bottom:4px; }
+  .pact-panel .arrival-ticket { padding:7px 10px; gap:5px 10px; }
+  .pact-panel .arrival-ticket canvas { grid-row:span 2; }
+  .pact-panel .arrival-ticket small { display:inline-block; margin-right:10px; }
+  .pact-panel .arrival-ticket strong { display:inline; vertical-align:middle; }
+  .pact-panel .arrival-name { margin-top:3px; }
+  .pact-panel .arrival-ticket p { grid-column:2; line-height:1.22; }
+  .pact-panel .arrival-actions { padding:6px 8px 9px; }
+  .pact-homecoming { display:grid; grid-template-columns:1fr 1fr; gap:9px 12px; align-items:center; }
+  .pact-homecoming .pact-welcome { grid-row:1/4; padding-block:7px; }
+  .pact-homecoming .pact-welcome strong { font-size:26px; margin-top:3px; }
+  .pact-homecoming > :is(.pact-intro,.row) { margin:0!important; }
+  .pact-homecoming .pact-intro { font-size:14px; line-height:1.22; }
+  .pact-panel .pact-homecoming .cbtn.big { font-size:24px; min-height:47px; }
 }

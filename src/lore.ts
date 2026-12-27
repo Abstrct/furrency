@@ -108,7 +108,7 @@ export function fmtAlpha(ualpha: bigint) {
   if (a >= 10000) return short(a);
   return a.toLocaleString('en-US', { maximumFractionDigits: a >= 100 ? 1 : 2, minimumFractionDigits: a > 0 && a < 100 ? 2 : 0 });
 }
-export const sheaves = (n: number) => `${short(n)} SHARD`;
+export const sheaves = (n: number) => `${short(n)} SHARD${n===1?'':'S'}`;
 export const shards = sheaves;
 export const fmtBreath = (n: number) => (n >= 99 ? 'FULL' : String(n));
 export const fmtPulse = fmtBreath;

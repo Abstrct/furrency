@@ -415,7 +415,7 @@
 .den-view:not(.den-wide) .dock .cbtn { flex: 1; min-width: 0; padding: 3px; font-size: clamp(14px, 4.8cqw, 17px); letter-spacing: .02em; }
 .den-view:not(.den-wide) .dock .cbtn small { display: none; }
 .den-view:not(.den-wide) .dock svg { width: 22px; height: 22px; }
-.den-view:not(.den-wide) .omens { top: 68px; max-height: min(34%, 164px); gap: 4px; }
+.den-view:not(.den-wide) .omens { top: 68px; max-height: min(34%, 184px); gap: 4px; }
 .den-view:not(.den-wide) .omen { font-size: 17px; }
 @container (width < 440px) {
   .den-stacked .den-preview .den-social button, .den-stacked .den-preview .den-join .cbtn { min-height: 44px; }
@@ -503,6 +503,28 @@
 .den-view.den-side .path .den-trip-open { font-size: 16px; padding: 5px 13px 5px 7px; }
 .den-view.den-side .path .den-trip-line { font-size: 12px; }
 .den-view.den-side .path .den-trip-line svg, .den-view.den-side .path .den-trip-open svg { display: none; }
+/* On a short screen the backup reminder shares a line with the first
+   prowl guide so the whole invitation stays above the island. */
+@container (height < 570px) {
+  .den-view .omens:has(.path + .den-backup + .omen) {
+    display:grid; grid-template-columns:minmax(0,1fr) 68px; gap:4px;
+    justify-items:center;
+  }
+  .den-view .omens:has(.den-backup + .omen) .path { order:0; width:100%; }
+  .den-view .omens:has(.den-backup + .omen) .den-trip-open { font-size:16px; padding-inline:5px 10px; }
+  .den-view .omens:has(.den-backup + .omen) .path svg:not(.den-trip-hide svg),
+  .den-view .omens:has(.den-backup + .omen) .den-trip-line span,
+  .den-view .omens:has(.den-backup + .omen) .den-trip-line canvas,
+  .den-view .path + .den-backup:has(+ .omen) > :not(button) { display:none; }
+  .den-view .omens:has(.den-backup + .omen) .den-trip-line::before { content:"SCOUT"; font:16px var(--boom); }
+  .den-view .path + .den-backup:has(+ .omen) { padding:0; width:100%; }
+  .den-view .path + .den-backup:has(+ .omen) button {
+    min-height:44px; width:100%; padding:3px; background:transparent; color:var(--ink);
+    flex-direction:column; gap:0; line-height:1;
+  }
+  .den-view .path + .den-backup:has(+ .omen) button::after { content:"WORDS"; }
+  .den-view .path + .den-backup + .omen { grid-column:1/-1; }
+}
 @container (max-width: 620px) {
   .den-trip-line canvas { display: none; }
 }
@@ -534,3 +556,152 @@ body[data-route=den] .sign:not(:has(.sign-b)) { pointer-events: none; }
 .den-day { background:#ffffff09; width:100%; padding:6px 10px; border:var(--line); min-height:44px; align-items:center; border-radius:8px; }
 .den-day:hover { background:#ffffff14; }
 .den-day small { display:flex; gap:3px; align-items:center; }
+
+/* A call in three phases. The ribbon shares the existing alert stack so
+   the island always knows where its visible sky begins. */
+.den-view .omen.den-courier {
+  --wash:#ffe191; --edge-color:#ffb63d;
+  flex:none; gap:10px; padding:4px 8px 4px 5px;
+  background:radial-gradient(#23103912 1.4px, transparent 1.6px) 0 0/7px 7px,linear-gradient(110deg,var(--edge-color),var(--wash) 51%,var(--edge-color));
+  letter-spacing:0; border-radius:14px;
+}
+.den-view .den-courier[data-stage=wait] { --wash:#a5faff; --edge-color:#42d5f7; }
+.den-view .den-courier[data-stage=joined] { --wash:#fffcab; --edge-color:#76ef95; }
+.den-courier .dc-face {
+  width:64px; height:64px; flex:none; display:grid; place-items:center; padding:0;
+  border:2px solid var(--ink); border-radius:50%; position:relative;
+  background:repeating-conic-gradient(#fff2b4 0 13deg,#ffcb53 13deg 26deg);
+}
+.den-courier .dc-face canvas { width:100%!important; height:auto!important; }
+.den-courier .dc-face svg {
+  position:absolute; bottom:-1px; right:-2px; background:var(--ink);
+  border-radius:50%; padding:2px; fill:#ff486a;
+}
+.den-courier button.dc-face:hover { background:var(--paper); }
+.den-courier button:focus-visible { outline:3px solid var(--pink); outline-offset:0; }
+.den-view .dc-response { position:absolute; z-index:9; width:max-content; translate:-50% 0; pointer-events:none; }
+.den-view .dc-response::before { left:24px; right:auto; }
+.den-view .dc-response svg { flex:none; color:#bb174d; fill:#e73571; }
+.dc-speech { flex:1; min-width:0; display:grid; gap:3px; }
+.dc-speech strong { font:24px/1 var(--boom); }
+.dc-speech small { padding-left:5px; font:19px/1 var(--title); color:#34265d; }
+.dc-speech > span { font:900 15px/1.12 var(--ui); }
+.dc-speech .dc-track {
+  height:8px; background:#12425c; border:1px solid var(--ink); border-radius:8px;
+  overflow:hidden; margin-top:1px;
+}
+.dc-track i {
+  display:block; height:100%; border-radius:6px;
+  background:repeating-linear-gradient(-45deg,#ffcc31 0 5px,#fff79c 5px 9px);
+}
+.den-courier .dc-action.cbtn { min-width:74px; min-height:44px; font-size:19px; }
+@media (prefers-reduced-motion:no-preference) {
+  .dc-track i { transition:width .45s ease-out; }
+  .den-courier[data-stage=joined] .dc-face { animation:popin .4s cubic-bezier(.3,1.7,.6,1); }
+}
+@container (width < 470px) or (height < 424px) {
+  .den-view .omen.den-courier { gap:6px; padding:4px; border-radius:10px; }
+  .den-courier .dc-face { width:50px; height:50px; }
+  .dc-speech strong { font-size:18px; }
+  .dc-speech small { font-size:15px; padding-left:3px; }
+  .dc-speech > span { font-size:12px; }
+  .den-courier .dc-action.cbtn { min-width:58px; padding:3px 6px; font-size:16px; }
+}
+@container (height < 355px) {
+  .den-view.den-side .omens:has(.den-courier) { max-height:124px; }
+  .den-courier .dc-face { width:44px; height:44px; }
+  .den-view .omen.den-courier { padding:3px; }
+  .dc-speech { gap:2px; }
+  .dc-speech strong { font-size:16px; }
+  .dc-speech .dc-track { height:5px; }
+}
+.dc-back {
+  display:grid; place-items:center; border-radius:10px; border:2px solid var(--ink); padding:0;
+  flex:none; width:44px; height:44px; background:var(--cyan);
+}
+.dc-back + h2 { text-align:center; }
+.den-dialog .panel.wide:has(.dc-poster) { width:min(560px,100%); }
+
+.den-dialog .dc-card-action {
+  display:flex; align-items:center; justify-content:center; gap:5px;
+  align-self:stretch; min-height:26px; margin-top:auto;
+  background:#191943; color:var(--yellow); font:16px/1 var(--boom); border-radius:6px;
+}
+.den-dialog .callcard:has(.first):enabled { background:linear-gradient(#ffdd77,#fffce3 52%); }
+.den-dialog .callcard:has(.first) .dc-card-action { background:var(--pink); color:white; }
+.den-dialog .panel:has(.dc-poster) { border-radius:21px; width:min(560px,100%); padding:13px 15px 19px; }
+.den-dialog .panel:has(.dc-poster) .dlg-head { align-items:center; top:-13px; margin-bottom:10px; }
+.dc-poster { display:grid; gap:13px; }
+.dc-illustration {
+  display:flex; position:relative; align-items:center; gap:14px; padding:0 16px 0 4px;
+  border:3px solid var(--ink); border-radius:14px; background:
+    var(--dots-ink) 0 0/8px 8px,
+    repeating-conic-gradient(from 0deg at 16% 65%,#ffb534aa 0 10deg,transparent 10deg 20deg),
+    linear-gradient(120deg,#ffec72,#ff8534);
+}
+.dc-illustration canvas { flex:none; }
+.dc-illustration strong {
+  display:block; position:relative; padding:10px 12px; background:var(--paper); color:#151330;
+  border:2px solid var(--ink); border-radius:13px; font:900 18px/1.15 var(--ui);
+  box-shadow:2px 3px 0 var(--ink); rotate:-1.5deg;
+}
+.dc-illustration strong::before {
+  content:""; position:absolute; top:52%; left:-8px; width:12px; height:12px;
+  border:solid var(--ink); border-width:0 0 2px 2px; background:var(--paper); transform:skewX(-26deg) rotate(35deg);
+}
+.dc-illustration p { color:#231235; margin:13px 3px 0; font:23px/.98 var(--boom); }
+.dc-stock { display:flex; align-items:center; gap:8px; }
+.dc-stock span {
+  display:flex; align-items:center; justify-content:center; gap:6px; flex:auto;
+  color:#332450; border-radius:7px; background:#efe6e1; font:900 12px/1 var(--ui); padding:5px;
+}
+.dc-stock b { color:#11102e; font:20px/1 var(--title); }
+.dc-plan ol { list-style:none; padding:0; margin:8px 0 0; }
+.dc-plan li { display:flex; align-items:center; gap:10px; padding:7px 5px; font:800 15px/1.23 var(--ui); }
+.dc-plan li + li { border-top:1px dashed #816d97; }
+.dc-plan li b { color:#683798; }
+.dc-plan li svg { flex:none; color:#65339b; }
+.dc-terms { font:17px/1 var(--boom); text-align:center; margin:4px 0 9px; color:#54416e; }
+.den-dialog .callcard.dc-send {
+  background:linear-gradient(#ffe972,var(--yellow)); padding:9px; width:100%; gap:5px;
+  box-shadow:0 4px 0 var(--ink); border-width:3px;
+}
+.den-dialog .dc-send:disabled { color:#544664; box-shadow:none; }
+.dc-send strong { font:29px/1 var(--boom); }
+.dc-send span { display:flex; align-items:center; gap:4px; font:900 13px/1.1 var(--ui); }
+.dc-send svg + svg { margin-left:10px; }
+@media (width < 500px), (height < 670px) {
+  .den-dialog .panel:has(.dc-poster) .dlg-head:has(.dc-back) { gap:5px; }
+  .den-dialog .panel:has(.dc-poster) .dc-back + h2 { font-size:clamp(22px,7vw,29px); }
+  .den-dialog .call-jumps { margin:5px 0 9px; }
+  .den-dialog .grouph { font-size:25px; margin-top:11px; }
+  .den-dialog .callcard:not(.dc-send) { gap:4px; }
+  .den-dialog .panel:has(.dc-poster) { padding:7px 10px 12px; border-radius:15px; }
+  .den-dialog .panel:has(.dc-poster) .dlg-head { top:-7px; margin-bottom:5px; }
+  .den-dialog .panel:has(.dc-poster) h2 { font-size:29px; }
+  .dc-poster { gap:8px; }
+  .dc-illustration { padding:8px 7px 8px 0; gap:4px; border-width:2px; }
+  .dc-illustration canvas { width:min(34vw,123px)!important; height:auto!important; }
+  .dc-illustration strong { font-size:13px; padding:6px; border-radius:8px; }
+  .dc-illustration p { font-size:17px; margin:9px 0 0; }
+  .dc-stock span { padding:4px; gap:4px; font-size:10px; }
+  .dc-stock b { font-size:17px; }
+  .dc-plan ol { margin-top:3px; }
+  .dc-plan li { padding:6px 0; gap:7px; font-size:13px; }
+  .dc-plan li svg { width:20px; }
+  .dc-terms { font-size:15px; margin:2px 0 6px; }
+  .dc-send strong { font-size:23px; }
+  .dc-send span { font-size:12px; }
+}
+@media (height < 490px) and (width > 490px) {
+  .den-dialog .panel.wide:has(.dc-poster) { padding:6px 9px 9px; width:min(740px,100%); }
+  .den-dialog .panel:has(.dc-poster) .dlg-head { top:-6px; }
+  .dc-poster { grid-template-columns:37fr 63fr; gap:10px; }
+  .dc-illustration { flex-direction:column; justify-content:center; padding:4px 7px; text-align:center; }
+  .dc-illustration canvas { width:92px!important; }
+  .dc-illustration strong::before { display:none; }
+  .dc-illustration p { margin-top:6px; font-size:16px; }
+  .dc-plan li { font-size:12px; padding:3px 0; }
+  .dc-terms { font-size:13px; margin:2px 0 4px; }
+  .den-dialog .callcard.dc-send { padding:5px; gap:2px; }
+}

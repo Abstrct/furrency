@@ -8,6 +8,7 @@ import type { Forecast } from '../game/war';
 import type { TxJob } from '../wallet/queue';
 import { raidWaitLabel, raidWaitText } from '../game/raid-orders';
 import { playerName } from '../realm';
+import { beastName } from '../lore';
 import { pow } from '../pow/pow';
 
 const action=(cls:string,icon:GlyphName,label:string,click:()=>void,disabled=false)=>
@@ -37,8 +38,9 @@ export function briefing() {
   const sky=h('canvas',{class:'rp-sky','aria-hidden':'true'});
   const head=h('header',{class:'rp-head'}), panel=h('div',{class:'rp-panel'}), labels=h('div',{class:'rp-names'});
   const signal=h('small',{class:'rp-note',role:'status'});
+  const escort=h('strong',{class:'rp-escort',role:'status'});
   const el=h('section',{class:'raid-preview',hidden:true,'aria-label':'Raid preview'},
-    h('div',{class:'rp-grid'},head,h('div',{class:'rp-art'},sky,labels,signal),panel));
+    h('div',{class:'rp-grid'},head,h('div',{class:'rp-art'},sky,labels,escort,signal),panel));
   let art:Crossing|undefined, key='';
   function draw() {
     if(el.hidden || !art || !sky.clientWidth || !sky.clientHeight) return;
@@ -59,6 +61,10 @@ export function briefing() {
     el.hidden=false;el.dataset.state=plan.kind;
     if(signal.textContent!==b.message)signal.textContent=b.message;
     art=flightArt(p,f,plan.kind,b.a);
+    const guarding=art.escort;
+    stable(escort,row=>{
+      if(guarding)row.append(glyph('guard',19),beastName(guarding)+' on guard');
+    });
     stable(head,row=>{
       row.append(link('rp-report','back','Report',b.report),h('strong',null,'Raid preview'),
         b.village?link('rp-village','sky','Village','#/lantern'):link('rp-practice','pounce','Practice',b.practice));

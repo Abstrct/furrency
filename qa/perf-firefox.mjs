@@ -46,8 +46,8 @@ const click = async (text, sel) => {
 };
 if (args.includes('--join')) {
   await click('Play now'); await click('NEW PAW');
-  await ff.eval(`(document.querySelector('.veil input[type=checkbox]').click(), 1)`); await sleep(300);
-  await click('NEXT');
+  // A disposable performance profile never needs to reveal recovery words.
+  await click('LATER');
   await ff.eval(`(() => { const i = document.querySelector('.veil input[type=text], .veil input:not([type])'); i.value = 'Fox' + Math.floor(Math.random() * 1e4); i.dispatchEvent(new Event('input', { bubbles: true })); return 1; })()`);
   await sleep(300); await ff.key('Enter');
   await ff.waitFor(`/DEN FOUND/.test(document.body.innerText)`, { timeout: 90000, what: 'a den' });

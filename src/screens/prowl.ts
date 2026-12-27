@@ -6,7 +6,7 @@
 import { h, clear, toast, keepFocus, stable } from '../core/dom';
 import { leader } from '../core/leader';
 import { requestRetreat, submittingClaim } from '../ui/retreat';
-import { atDen, clearSky, orderContext, readyToLeave, riskAtHome, pulseGap, pile } from '../game/raid-brief';
+import { atDen, clearSky, orderContext, readyToLeave, riskAtHome, pulseGap, pile, snatchThreats } from '../game/raid-brief';
 import { raidOrders, raidStage, raidWaitLabel, raidWaitText } from '../game/raid-orders';
 import { briefing, choicePanel, settingsNote } from './prowl-brief';
 import { raidCard } from './raid-ending';
@@ -33,6 +33,13 @@ import { REALM_NAME, beastName, tag, shards } from '../lore';
 import { playerName, raidersAt, realmOf } from '../realm';
 import { alive, forecast, guardsOf, inRealm, isWyrm, moves, pct, reach, readBlow, tellBlow, wardKeeper, wisest, wyrmOf, type Blow, type Forecast, type Move } from '../game/war';
 import { audio } from '../core/audio';
+
+/** Damage ranges are conditional on connecting. Show remaining health
+ * only for a certain, nonlethal hit, including when a guard intercepts. */
+function remaining(fc:Forecast) {
+  return fc.land===1 && !fc.fell && fc.dmg.min>0 && fc.dmg.min===fc.dmg.max
+    ? fc.hitsOn.health-fc.dmg.max : null;
+}
 
 export function prowl(ctx: Ctx): Screen {
   const path = scoutPath(ctx.param);
@@ -141,6 +148,22 @@ export function prowl(ctx: Ctx): Screen {
   const wardOpen = () => clearSky(me(),foe());
   const device=()=>({unlocked:wallet.unlocked,leader:leader.isLeader,paused:txq.paused});
   const orders=(p:PlayerState)=>raidOrders(txq.jobs,p,foe());
+  let syncing='';
+  // A live blow can precede its receipt. The post-animation read may then
+  // be too early to clear the order. Refresh only while that same receipt
+  // still blocks this trip. Never retry a move or advance on a timer.
+  function catchUp(job:TxJob) {
+    if(raidStage(job)!=='update' || syncing===job.id) return;
+    syncing=job.id;
+    for(const delay of [1800,5200]) laterOnTrip(()=>{
+      const p=me(),f=foe();
+      if(!p || ending || rechecking || navigator.onLine===false || syncing!==job.id) return;
+      const held=orders(p);
+      if(held.blocking?.id!==job.id || raidStage(held.blocking)!=='update') return;
+      void empire.refresh(p.playerId);
+      if(f && held.attack===held.blocking) void empire.refresh(f.playerId);
+    },delay);
+  }
   const waiting=(p:PlayerState)=>!!(orders(p).blocking || submittingClaim(p) || guarding || unheard);
   const expected=()=>{const p=me(),f=foe();return p&&f?orderContext(p,f):'';};
   const snatch = (p: PlayerState, f: PlayerState) => pow.active.find(t => t.kind === 'raid' && t.playerId === p.playerId && t.planetId === f.planetId);
@@ -217,15 +240,17 @@ export function prowl(ctx: Ctx): Screen {
         h('span', null, choices.length ? 'Each pounce needs the Pulse shown. It resets on a hit or miss, then gains 1 per beat.' : cost)),
       h('div', { class: 'tactic-options' }, ...choices.map(m => {
         const { dmg, guard, arm, lost, fell, backMax } = m.f;
+        const left=remaining(m.f);
         return h('button', { type: 'button', class: 'tactic-choice', 'aria-pressed': String(picked(m)), onclick: () => select(m) },
           h('span', { class: 'tactic-match' }, fighter(m.a, false), glyph('go', 18), fighter(m.t, true)),
           guard ? h('span', { class: 'tactic-block' }, glyph('guard', 15), beastName(guard.typeId), ' TAKES THE HIT · ', guard.health, ' HP') :
             !backMax ? h('span', { class: 'tactic-block safe' }, glyph('pounce', 15), 'NO COUNTER') : null,
           h('span', { class: 'tactic-stats' }, metric('DAMAGE', dmg.min === dmg.max ? dmg.max : dmg.min + '–' + dmg.max),
-            metric('FELL', pct(fell)), metric('BACK', backMax), metric('RISK', pct(lost)), metric('PULSE', arm.charge)),
+            left===null ? metric('KO',pct(fell)) : metric('HP LEFT',left),
+            metric('BACK', backMax), metric('RISK', pct(lost)), metric('PULSE', arm.charge)),
           h('span',{class:'tactic-gap'},pulseGap(arm.charge,empire.charge(p))));
       })),
-      choices.length ? h('p', null, 'Fell is your chance to drop whoever takes the hit. Back is the most damage you could take. Risk is your chance of falling.') : '',
+      choices.length ? h('p', null, 'HP left and KO refer to whoever takes the hit. Back is the most damage you could take. Risk is your chance of falling.') : '',
       !inFight() ? h('p', { class: 'tactic-home' }, 'Send Pack starts the trip. ', denRisk(p)) : '',
       !inFight() ? h('div', { class: 'tactic-links' },
         h('a', { href: path.link('hunt', targetPid), class: 'tactic-practice' }, glyph('back', 15), 'SCOUT REPORT'),
@@ -277,9 +302,13 @@ export function prowl(ctx: Ctx): Screen {
     const ready=readyToLeave(p,f);
     if(ready!=='open' && ready!=='guarded')return;
     const warning=f.ore?pile(f.ore)+' spotted. The hoard can change.':'No shards spotted here.';
+    const ward=Number(f.planet?.planetAttributes?.planetaryShield);
+    const danger=snatchThreats(p,f).length;
     review('send','Send pack?',[
       playerName(f)+' · '+(ready==='open'?'No king on guard. Skip the fight if the sky stays open.':'A king guards this Den. You may have to fight.'),
-      (age(f)?age(f)+' · ':'')+warning, riskAtHome(p.ore),settingsNote(),
+      (age(f)?age(f)+' · ':'')+warning+(ward>0?' Ward '+ward+' slows the snatch.':''),
+      ...(danger?['Keep your king alive until the claim. '+danger+' other '+(danger===1?'fighter':'fighters')+' can reach your king.']:[]),
+      riskAtHome(p.ore),settingsNote(),
     ],'Send pack',(fresh,rival)=>{
       if(inFight() || readyToLeave(fresh,rival)!==ready)return;
       try {
@@ -563,7 +592,11 @@ export function prowl(ctx: Ctx): Screen {
     else if (!abroad() && (ready === 'missing' || ready === 'sleeping')) { at = 1; tone = 'var(--orange)'; line = ready === 'missing' ? 'NO KING' : 'KING NAPS'; }
     else if (!abroad() && ready === 'unknown') { at = 1; tone = 'var(--orange)'; line = 'INCOMPLETE REPORT'; btn = [rechecking ? 'CHECKING…' : 'RETRY', recheck, 'cyan']; }
     else if (!abroad()) { at = 1; line = f.ore > 0 ? `PROWL · ${shards(f.ore)}` : 'PROWL'; }
-    else if (wardKeeper(f)) { at = 2; tone = 'var(--pink)'; line = 'POUNCE THEIR KING'; btn = ['RETREAT', goHome, 'paper']; }
+    else if (wardKeeper(f)) {
+      at = 2; tone = 'var(--pink)';
+      line = guardsOf(wardKeeper(f)!,f).some(g=>g.id===mark) ? 'BREAK THE GUARD' : 'POUNCE THEIR KING';
+      btn = ['RETREAT', goHome, 'paper'];
+    }
     else if (fleetUnknown(f) && !snatch(p, f)) { at = 2; tone = 'var(--orange)'; line = 'KING UNKNOWN'; btn = ['RETREAT', goHome, 'paper']; }
     else { at = 3; tone = 'var(--green)'; line = snatch(p, f) ? 'HOLD THE SKY' : 'SKY OPEN'; btn = ['RETREAT', goHome, 'paper']; }
     if (p && targetPid && (!ending || ending.kind === 'won') && innerWidth >= 850 && innerHeight > 570) warbar.append(...steps.map(([w, g], i) => h('span', { class: 'chip', style: { '--c': i < at ? 'var(--green)' : i === at ? tone : 'rgba(255,248,231,.5)', color: i < at ? 'var(--green)' : i === at ? tone : 'rgba(255,248,231,.5)', background: 'var(--ink)' } }, glyph(i < at ? 'done' : g, 14, 'currentColor'), w)));
@@ -612,6 +645,13 @@ export function prowl(ctx: Ctx): Screen {
       h('strong',null,which+' · '+label),h('span',null,raidWaitText(job,device())),controls));
   }
 
+  function snatchClock(task:ReturnType<typeof snatch>) {
+    if(!task || task.waits || task.refusedAt!=null || (task.status!=='idle' && task.status!=='hashing') ||
+      !wallet.unlocked || !leader.isLeader || txq.paused || !pow.settings.enabled || !pow.settings.autoSubmit ||
+      !live.height || navigator.onLine===false || live.state==='down') return null;
+    return howlProgress(task);
+  }
+
   function holdSky(p:PlayerState,f:PlayerState,strike:HTMLElement) {
     const task=snatch(p,f);
     const incomplete=!wardOpen() && !task;
@@ -619,7 +659,7 @@ export function prowl(ctx: Ctx): Screen {
     const queued=f.planet?.Planet.locationListStart && f.planet.Planet.locationListStart!==p.fleetId;
     const action=(name:string,fn:()=>void)=>h('button',{type:'button',onclick:fn},name);
     const tools=h('div',{class:'raid-links'},action(rechecking?'Checking…':'Check report',recheck));
-    const howling=!!task && task.status==='hashing' && pow.settings.enabled && leader.isLeader;
+    const progress=submitting?null:snatchClock(task);
     let label='Checking the sky',hint='Keep the working tab open. Wait for confirmation before counting any loot.';
     if(submitting) {label='Claiming…';hint='Wait for the receipt. Your pack stays here until the claim settles.';}
     else if(incomplete)hint='The king’s status is missing. Check the report before choosing a target.';
@@ -630,14 +670,23 @@ export function prowl(ctx: Ctx): Screen {
     else if(!pow.settings.enabled){label='Howl paused';hint='Turn Howl on to work on the snatch. Check auto claim before you leave.';}
     else if(!pow.settings.autoSubmit){label='Auto claim off';hint='A finished Howl will wait. Review auto claim to let your Paw send it.';}
     else if(task?.refusedAt!=null || task?.status==='failed'){label='Claim unconfirmed';hint='Howl is checking the next beats. Keep this tab open.';}
-    else if(task){label=task.waits || (howling?'Howling · '+(howlEtaWord(task)||'Working'):'Waiting to snatch');}
+    else if(navigator.onLine===false || live.state==='down'){label='Waiting for link';hint='Keep this tab open to check the claim when the link returns.';}
+    else if(task){
+      const eta=progress===null?'':howlEtaWord(task);
+      label=task.waits || (eta ? 'Snatch · '+eta : 'Waiting to snatch');
+      hint='Keep this tab open. Your king must survive until the claim.';
+    }
+    const king=wyrmOf(p);
+    const threats=incomplete || submitting ? [] : snatchThreats(p,f);
     if(!submitting) {
       tools.append(action('Howl settings',ctx.howl));
-      if(!incomplete && theirKin(f).length) tools.append(action('Other targets',()=>{keepFighting=true;paint();}));
+      if(!incomplete && theirKin(f).length) tools.append(action(threats.length?'Fight back':'Other targets',()=>{keepFighting=true;paint();}));
     }
     strike.append(h('section',{class:'raid-banner raid-status raid-hold',role:'status'},
       h('strong',null,glyph('snatch',24),label),
-      howling && !submitting && h('progress',{value:String(Math.round(howlProgress(task)*100)),max:'100','aria-label':'Estimated snatch progress'}),
+      !!threats.length && king && h('b',{class:'raid-threat'},glyph('king',18),
+        king.health+' HP · '+(threats.length===1?beastName(threats[0].typeId):threats.length+' rivals')+' can hit your king'),
+      progress!==null && h('progress',{value:String(Math.round(progress*100)),max:'100','aria-label':'Estimated snatch progress'}),
       h('span',null,note.startsWith('TRIP FAILED')?'Retreat failed. Check the report before trying again.':hint),tools));
   }
 
@@ -668,10 +717,12 @@ export function prowl(ctx: Ctx): Screen {
     }
     const options = h('div', { class: 'tactic-row' });
     if (fc) {
+      const left=remaining(fc);
       const odds = h('div', { class: 'odds' },
         h('span', { style: { '--c': 'var(--cyan)' } }, `HIT ${pct(fc.land)}`),
         h('span', { style: { '--c': 'var(--paper)' } }, `${fc.guard ? `${beastName(fc.guard.typeId)} −` : 'DMG '}${fc.dmg.min === fc.dmg.max ? fc.dmg.max : `${fc.dmg.min}-${fc.dmg.max}`}`),
-        h('span', { style: { '--c': 'var(--yellow)' } }, `FELL ${pct(fc.fell)}`),
+        h('span', { style: { '--c': 'var(--yellow)' } },
+          left!==null ? left+' HP LEFT' : 'KO '+pct(fc.fell)),
         fc.backMax ? h('span', { style: { '--c': 'var(--orange)' } }, `BACK −${fc.backMax}`) : null,
         fc.guard && !fc.verdict.text.endsWith(' GUARDS') ? h('span', { style: { '--c': 'var(--violet)' } }, `${beastName(fc.guard.typeId)} BLOCKS`) : null);
       const toneC = { good: 'var(--green)', fair: 'var(--yellow)', risky: 'var(--orange)', deadly: 'var(--pink)', futile: 'var(--violet)' }[fc.verdict.tone];
@@ -731,8 +782,8 @@ export function prowl(ctx: Ctx): Screen {
     const p = me(), f = foe();
     const identity=identityOf(p,f);
     if(identity!==checkedTrip) {
-      revision++;checkedTrip=identity;
-      scene.fx.bits.length=0;
+      revision++;checkedTrip=identity;syncing='';
+      scene.fx.bits.length=0;scene.releaseSky();
       arena=false;fightOn=false;note=fightNote='';guarding=guardAttempted=false;
       atk=mark=unheard=null;armed=null;chose=keepFighting=false;lastPress=0;
       told.length=0;toldKeys.clear();fallen.clear();paintFray();choice.close();
@@ -755,12 +806,14 @@ export function prowl(ctx: Ctx): Screen {
     canvas.hidden=warbarEl.hidden=strikeEl.hidden=starting || preview;
     if(canvas.hidden && stage) {
       stage.dispose();stage=undefined;canvas.width=canvas.height=1;
-      scene.fx.bits.length=0;
+      scene.fx.bits.length=0;scene.releaseSky();
     } else if(!canvas.hidden && !stage) stage=mountStage(canvas,scene,'prowl');
     map.el.hidden=!preview;
     if ((preview || starting) && strikeEl.childNodes.length) clear(strikeEl);
     fray.hidden=starting || preview || !told.length || !!ending;
     if(starting){ if(tactics.open)tactics.close(); intro(p);return; }
+    const blocked=p && !ending && orders(p).blocking;
+    if(blocked)catchUp(blocked);
     if(introMode){introMode='';welcome.replaceChildren();}
     const resting = ending || (wardOpen() && !keepFighting);
     const list = resting ? [] : allMoves();
@@ -784,7 +837,9 @@ export function prowl(ctx: Ctx): Screen {
     scene.set({
       ours: fighters(ourKin(p), p, false), theirs: fighters(theirKin(f), f, true, a),
       oursName: p ? playerName(p) : 'YOU', theirsName: f ? playerName(f) : '', atk, mark, guardOf: fc?.guard?.id || null,
-      abroad: abroad(), defending: defending(), snatch: abroad() && !wardKeeper(f) && task ? howlProgress(task) : null, noFoe: !f,
+      abroad: abroad(), defending: defending(),
+      snatch: p && f && abroad() && !wardKeeper(f) && !orders(p).blocking && !submittingClaim(p) ? snatchClock(task) : null,
+      noFoe: !f,
     });
     stable(warbarEl, (b) => paintWarbar(p, f, b));
     stable(strikeEl, (b) => paintStrike(p, a, t, fc, list.some(m => m.f.dmg.max > 0), b));

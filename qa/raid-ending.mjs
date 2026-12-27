@@ -13,6 +13,8 @@ const shots=process.env.RAID_SHOTS;
 if(shots)await mkdir(shots,{recursive:true});
 
 async function scenes({me,rival,paw,job,load,txq,empire}) {
+  const {toast}=await load('core/dom');
+  const {splash}=await load('ui/alarms');
   const {live}=await load('chain/live');
   const {wallet}=await load('wallet/wallet');
   const {pow}=await load('pow/pow');
@@ -44,6 +46,11 @@ async function scenes({me,rival,paw,job,load,txq,empire}) {
         targetHealthAfter:2,targetHealthMax:6,damage:4,targetCountered:true,targetCounteredDamage:1}]}}},
   ]);
   const read=(height,status)=>({type:'EventRaid',data:{eventRaidDetail:{fleetId:me.fleetId,planetId:rival.planetId,status,height}}});
+  window.alarms=()=>{
+    toast('POUNCED · GRUMBLEPAW','enemy',30000,{label:'LOOK',run:()=>{}});
+    splash('YOUR KING FELL','BY BEEZH-VULCAN-4348','ember');
+    toast('YOUR KING FELL · BEEZH-VULCAN-4348','enemy',30000,{label:'PAY BACK',run:()=>{window.payBack=true}});
+  };
   window.turn=phase=>{
     paw.playerId=me.playerId;
     rival.name=phase==='empty'?'PinklewhiskerPenguinTheMagnificent':'Prickle';
@@ -51,10 +58,16 @@ async function scenes({me,rival,paw,job,load,txq,empire}) {
     Object.assign(me.fleet,{status:'onStation',locationId:me.planetId});
     const finalBlock=phase==='loot'?251:250;
     const end=phase==='retreat'?move(finalBlock,me.planetId):make('PlanetRaidComplete',finalBlock,{});
-    end.events=[read(finalBlock,phase==='retreat'?5:phase==='defeat'?1:3)];
+    end.events=[read(finalBlock,phase==='retreat'?5:phase.startsWith('defeat')?1:3)];
     if(phase==='loot')end.events.push({type:'EventOreTheft',data:{thiefPlayerId:me.playerId,victimPlayerId:rival.playerId,amount:'4'}});
     const attacks=[shot(144),shot(208),shot(203),shot(203),shot(207,'1-33'),shot(211,me.playerId,'1-33'),
       {...shot(210),status:'failed'}, {...shot(215),playerId:'1-99'}, {...shot(213),account:3}];
+    const crown=j=>Object.assign(j.events[0].data.eventAttackDetail.eventAttackShotDetail[0],
+      {targetStructTypeId:1,targetHealthAfter:0,targetDestroyed:true,targetCountered:false});
+    // Stale, wrong opponent and failed pounces must never count as king kills.
+    for(const j of [attacks[0],attacks[5],attacks[6]])crown(j);
+    if(phase==='defeat'||phase==='defeatTie')crown(attacks[1]);
+    if(phase==='defeatTie')attacks[1].height=finalBlock;
     const jobs=[end,move(130),move(180,me.planetId),...attacks,move(200)];
     if(phase==='wrong')end.playerId='1-66';
     if(phase==='wrongSigner')end.signer='elsewhere';
@@ -96,12 +109,16 @@ async function scenes({me,rival,paw,job,load,txq,empire}) {
 const browser=await launchChrome({gpu:true,extraArgs:[
   '--disable-background-networking','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1']});
 try {
-  for(const [width,height] of [[320,568],[568,320],[480,320],[390,844],[768,1024],[1280,800]]) {
+  for(const [width,height] of [[320,568],[568,320],[480,320],[390,844],[844,390],[768,1024],[1280,800],[1440,900]]) {
     const phone=width<800;
     const p=await browser.newPage({isolated:true,width,height});
     const wait=expr=>p.waitFor(expr,{timeout:7000,every:60});
     const q=sel=>'document.querySelector('+JSON.stringify(sel)+')';
-    const shot=async name=>{ if(shots)await p.screenshot(join(shots,width+'-'+name+'.png')); };
+    const shot=async name=>{
+      if(!shots)return;
+      if(phone)await sleep(160); // Let the browser's touch highlight fade.
+      await p.screenshot(join(shots,width+'-'+name+'.png'));
+    };
     await p.setViewport(width,height,{mobile:phone});
     await p.emulateMedia({'prefers-reduced-motion':'reduce'});
     await p.send('Network.setBlockedURLs',{urls:['https://*','wss://*','*/__relay/*']});
@@ -137,7 +154,7 @@ try {
         const rect=card.getBoundingClientRect(),view=card.closest('.prowl-view').getBoundingClientRect();
         const errors=[...card.querySelectorAll('a,button')].flatMap(b=>{
           const r=b.getBoundingClientRect();
-          return r.width<30||r.height<30||b.scrollWidth>b.clientWidth+1||
+          return r.width<30||r.height<30||b.scrollWidth>b.clientWidth+1||r.top<rect.top||r.bottom>rect.bottom||
             !b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))?[b.textContent]:[];
         });
         return {errors,top:rect.top,bottom:rect.bottom,left:rect.left,right:rect.right,viewport:[view.right,view.bottom,view.top,view.left],
@@ -149,6 +166,8 @@ try {
       return result.minHeight;
     }
     try{
+      await p.send('Page.bringToFront');
+      await p.send('Emulation.setFocusEmulationEnabled',{enabled:true});
       await p.goto(base+'#/den');
       await wait(q('.den-drill')+' && !'+q('#boot'));
       await p.eval('document.fonts.ready.then(()=>true)');
@@ -163,6 +182,12 @@ try {
       if(width===320)for(const name of ['wrong','wrongSigner','stale','projected','failed']){
         await row(name);
         assert(!await p.eval('!!'+q('.prize')),'Incorrect ending for '+name);
+      }
+      if(width===320){
+        await row('defeatOther');
+        assert.match(await p.eval(q('.raid-finish p')+'.textContent'),/^Your king fell/);
+        await row('defeatTie');
+        assert.match(await p.eval(q('.raid-finish p')+'.textContent'),/^Both kings fell/);
       }
       if(width===320||width===1280){
         await row('active');
@@ -193,6 +218,24 @@ try {
         assert((await text()).includes(label));
         const comic=await p.eval(q('.raid-choices .pink')+'?.getAttribute("href")');
         assert.equal(comic,phase==='loot'?'#/book/raid-251':phase==='empty'?'#/book/raid-250':undefined);
+        if(phase==='defeat'){
+          assert.match(await text(),/Their king fell first/);
+          if(width===1440)await p.emulateMedia({'prefers-reduced-motion':'no-preference'});
+          await p.eval('alarms()');
+          await wait(q('#signs .sign.on:last-child .sign-b'));
+          const test=await p.eval(`
+            const tray=document.querySelector('#signs'),a=tray.getBoundingClientRect();
+            const r=document.querySelector('.raid-finish').getBoundingClientRect();
+            const b=tray.querySelector('.sign:last-child button'),c=b.getBoundingClientRect();
+            const banner=document.querySelector('.splash.ember');
+            return {live:tray.role==='status'&&tray.getAttribute('aria-live')==='polite',
+              visible:document.elementFromPoint(c.x+c.width/2,c.y+c.height/2)===b,
+              overlap:a.right>r.left && r.right>a.left && a.bottom>r.top && r.bottom>a.top,
+              burst:!!banner && getComputedStyle(banner).clipPath==='none',tray:a.toJSON(),card:r.toJSON()};
+          `);
+          await shot('alerts');
+          assert(test.live&&test.visible&&!test.overlap&&!test.burst,JSON.stringify(test));
+        }
         if(phase==='loot'){
           assert((await text()).toLowerCase().includes('checking pack'));
           await p.eval('window.art='+q('.raid-finish canvas')+'; refreshPanel("away")');
@@ -211,17 +254,29 @@ try {
           await p.setViewport(568,320,{mobile:true});await sleep(175);await fit();
           await p.setViewport(width,height,{mobile:true});await sleep(175);await fit();
         }
-        if(phase==='retreat'||phase==='loot'){
+        if(phase==='defeat'||phase==='retreat'||phase==='loot'){
           await tap('.raid-finish .raid-link');
           await wait(q('.raid-journal[open]'));
           const log=await p.eval(q('.raid-journal ol')+'.innerText');
           assert.deepEqual(log.match(/#\d+/g),['#203','#208']);
           assert(log.includes('BACK')&&log.includes('−4'));
+          assert.equal(await p.eval('document.querySelectorAll(".raid-journal .raid-duel canvas").length'),4);
+          if(phase==='defeat'){
+            assert.match(log,/THEIR SUN LION FALLS/);
+            assert.match(await p.eval(q('.raid-journal footer')+'.innerText'),/Guard your king/);
+            await shot('double-fall');
+          }
           assert(await p.eval('document.activeElement.matches(".raid-journal .yellow")'));
           if(phase==='retreat')await shot('log');
           await p.key('Escape');
           await wait('!'+q('.raid-journal'));
           if(!phone)assert(await p.eval('document.activeElement.matches(".raid-link")'));
+          if(phase==='defeat'){
+            await tap('#signs .sign:last-child .sign-b');
+            assert.equal(await p.eval('!!window.payBack'),true);
+            await p.eval('document.querySelector("#signs").replaceChildren()');
+            await p.emulateMedia({'prefers-reduced-motion':'reduce'});
+          }
         }
         if(phase==='loot'){
           assert.equal(await p.eval('balance()'),4);
@@ -234,7 +289,7 @@ try {
       assert.equal(await p.eval('orders'),0);
       assert.deepEqual(p.exceptions,[]);
       assert(!p.requests.some(r=>r.method!=='GET'||r.url.includes('/__relay/')||!r.url.startsWith(base.origin+'/')));
-      console.log(width+'×'+height,'· four outcomes, scoped log, home and Daily. Smallest button',minimum+'px');
+      console.log(width+'×'+height,'· four outcomes, double fall, actionable alerts, scoped log, home and Daily. Smallest button',minimum+'px');
     }catch(e){
       await shot('error').catch(()=>{});
       console.error(width,e.message,await p.eval('document.body.innerText.slice(-700)').catch(()=>''),p.exceptions.slice(0,2));

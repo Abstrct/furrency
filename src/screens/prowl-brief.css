@@ -66,6 +66,12 @@
   text-align:center; padding:4px 9px; color:var(--yellow); font:17px var(--boom);
   background:var(--ink); border-radius:8px; border:1px solid currentColor; pointer-events:none; transform:translateX(-50%); }
 .rp-note:empty { display:none; }
+.rp-escort:not(:empty) {
+  position:absolute; bottom:3%; left:50%; translate:-50%; display:flex; align-items:center;
+  gap:5px; width:max-content; padding:3px 10px; border-radius:20px; background:var(--ink);
+  color:var(--cyan); border:2px solid; font:clamp(15px,3cqh,24px)/1 var(--boom);
+}
+.rp-art:has(.rp-note:not(:empty)) .rp-escort { display:none; }
 /* Local failures already have an explanation next to the relevant choice.
    Clear the floating copy when a newer action or result has taken its place. */
 body[data-route=prowl]:has(.raid-finish, .raid-status, .prowl-view .refusal, .rp-note:not(:empty)) .deed[data-trip] { display:none; }
@@ -165,7 +171,9 @@ body[data-route=prowl]:has(.raid-finish, .raid-status, .prowl-view .refusal, .rp
   .rp-actions .rp-go small { display:none; }
 }
 @media (max-height:440px) and (orientation:landscape) {
-  .prowl-view .strike:has(.raid-status) { flex-flow:row wrap; }
+  @media (width < 530px) {
+    .prowl-view .strike:has(.raid-status) { flex-flow:row wrap; }
+  }
   .prowl-view .raid-status { max-width:100%; }
   .raid-status .raid-links { grid-column:1/-1; }
 }

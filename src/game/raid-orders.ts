@@ -97,7 +97,7 @@ export function raidWaitText(job:TxJob,device:Device={}):string {
     case 'PAUSED': return 'The queue is paused. Resume it to send this order.';
     case 'PAW SIGNING': return 'Your Paw is signing. Keep this tab open.';
     case 'SENT': return 'Order sent. Wait for its receipt before your next move.';
-    case 'UPDATING': return 'Order confirmed. Check the report again for the updated pack.';
+    case 'UPDATING': return 'Order confirmed. Waiting for the latest pack report.';
     case 'FAILED': return 'Order failed. Check the report before choosing a new move.';
     case 'CANCELLED': return 'Order cancelled. Check the report before choosing again.';
     case 'OTHER MOVE FIRST': return 'An earlier move must finish first.';

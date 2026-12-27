@@ -8,6 +8,7 @@ import { typeOf } from '../src/data/catalogue';
 import type { PlayerState } from '../src/game/empire';
 import { denStatus, FullSkies, reportAge } from '../src/game/hunt-guide';
 import { scoutPath } from '../src/game/scout-path';
+import { betterPick, inspectDen, quietLoot, scoutPool, stillThere, trailOrder } from '../src/screens/hunt-trail';
 
 const calls: string[] = [];
 let failure: 'none' | 'stalled' | 'missing' | 'down' = 'none';
@@ -135,4 +136,82 @@ ok(reportAge(undefined,120_000)==='AGE UNKNOWN' && reportAge(123_000,120_000)===
   reportAge(100_000,101_000)==='JUST NOW' && reportAge(100_000,130_000)==='30s AGO' &&
   reportAge(100_000,220_000)==='2m AGO' && reportAge(100_000,3_700_000)==='1h AGO' &&
   reportAge(100_000,86_500_000)==='1d AGO', 'report ages distinguish a current read, old snapshot and missing time');
+
+ok([...pool].sort(trailOrder).map(r => r.id).join() === 'quiet,rival,home,empty' &&
+  !quietLoot({...quiet,nap:600}) && !quietLoot(empty), 'quiet shards are visible first without treating every nap as loot');
+const richTrails = [
+  { ...quiet, id:'one', nap:90_000 },
+  { ...quiet, id:'fresh', nap:3, ore:100 },
+  { ...quiet, id:'missing', nap:0, ore:500 },
+  { ...quiet, id:'tie', nap:49_600, ore:3 },
+  { ...quiet, id:'oldest', nap:50_000, ore:2 },
+  { ...quiet, id:'later', nap:30_000, ore:40 },
+];
+const found = new Set<string>();
+const options = () => scoutPool(richTrails,found).map(d=>d.id).sort().join();
+ok(options()==='oldest,tie' && [...richTrails].sort(trailOrder)[0].id==='oldest',
+  'a long quiet spell and 2+ shards win over a giant recent stash, an unknown date or a single shard, with variety for close ties');
+for (const id of ['oldest','tie','later','one','fresh','missing']) {
+  if(id!=='oldest') ok(options()===id,'the next unseen cohort is '+id);
+  found.add(id);
+}
+ok(options()==='oldest,tie','the first-raid shortlist restarts after completing the search');
+
+const now = 120_000;
+function chief(n: number, hp = 6, ambit = 'land'): PlayerState {
+  const lion = { ...king, id:'5-'+n, typeId:1, health:hp, defenders:[], ambit };
+  return { playerId:'1-'+n, planetId:'2-'+n, fleetId:'9-'+n, ore:7, lastAction:40, readAt:100_000,
+    planet:{ Planet:{ id:'2-'+n, owner:'1-'+n },planetAttributes:{planetaryShield:'25'} }, fleet:{ commandStruct:lion.id, status:'onStation' },
+    structs:new Map([[lion.id, lion]]) } as unknown as PlayerState;
+}
+const me = chief(11), solo = chief(22);
+const den = {id:solo.playerId, planetId:solo.planetId, fleetId:solo.fleetId, ore:7, lastAction:40};
+const scout = (other = solo, from: PlayerState | null = me, row = den, idle = true) =>
+  inspectDen(row, other, from, idle, now);
+const one = scout();
+ok(!scout({...solo,planet:{Planet:solo.planet!.Planet}}).pick,'a missing Ward read never earns a star');
+ok(one.pick && one.title === 'LONE KING' && one.guards.length === 0, 'a first solo matchup with enough health to survive the counters earns a lead');
+ok(scout(solo,chief(11,4)).riskyDuel && !scout(solo,chief(11,4)).pick && !scout(solo,chief(11,6,'air')).pick && !scout(solo,null).pick &&
+  !scout(solo,{...me,readAt:1}).pick && !scout(solo,{...me,fleet:null}).pick, 'low health, no reach, guest and missing or old allies get no matchup promise');
+const covered = chief(22);
+const bodyguard = {...covered.structs.get('5-22')!, id:'5-44', typeId:2, type:typeOf(2)};
+covered.structs.get('5-22')!.defenders = [bodyguard.id];
+ok(!scout(covered).pick && scout(covered).stamp === 'PARTIAL' && scout(covered).title === 'UNKNOWN',
+  'a missing guard read is not a lone king');
+covered.structs.set(bodyguard.id,bodyguard);
+ok(scout(covered).title==='1 GUARD' && !scout(covered).pick, 'a bodyguard in the way disqualifies the shot');
+covered.structs.get('5-22')!.defenders = [];
+const group = scout(covered);
+ok(group.title==='NO GUARDS' && !group.pick && group.danger.includes('1 foe could hit your king during the snatch'),
+  'a free fighter can hit the king during snatch even without guarding');
+covered.structs.get('5-22')!.online = false;
+covered.planet!.planetAttributes = {planetaryShield:'275'};
+ok(scout(covered).state==='open' && !scout(covered).pick && scout(covered).danger.includes('High Ward') && scout(covered).danger.includes('1 foe'),
+  'an open den with a standing pack and high Ward is still a danger');
+bodyguard.online = false;
+ok(!scout(covered).pick && !scout(covered).danger.includes('foe'),'a high Ward alone suppresses the pick and sleeping fighters do not threaten');
+covered.planet!.planetAttributes.planetaryShield = '25';
+ok(scout(covered).pick && !scout(covered).danger,'an ordinary Ward with no awake attackers allows a pick');
+bodyguard.online = true;
+ok(!scout({...covered,fleet:{...covered.fleet!,status:'away',locationId:'2-33'}}).danger,
+  'an absent pack cannot hit from a different den');
+covered.fleet!.land = ['5-42'];
+ok(scout(covered).stamp==='PARTIAL' && !scout(covered).pick,'a missing fleet member cannot become a favorable lead');
+const sleeper = chief(23);
+sleeper.structs.get('5-23')!.online = false;
+const sleeping = scout(sleeper,me,{...den,id:'1-23',planetId:'2-23',fleetId:'9-23'});
+ok(sleeping.title==='OPEN' && sleeping.pick && betterPick(one.pick,sleeping.pick)===sleeping.pick,
+  'a fresh undefended den outranks a duel');
+ok(!scout({...solo,fleet:{...solo.fleet!,status:'away',locationId:me.planetId}}).pick,
+  'a rival attacking my own den is a defense situation, never a first raid lead');
+ok(!scout({...solo,planet:null}).pick && !scout({...solo,readAt:60_000}).pick && !scout({...solo,readAt:now+1}).pick &&
+  !scout({...solo,ore:0},me,{...den,ore:0}).pick && !scout({...solo,planet:{Planet:{...solo.planet!.Planet,locationListCount:'1'}}}).pick,
+  'missing, expired, future, empty and full dens never get the star');
+ok(scout(solo,me,{...den,lastAction:41}).stamp==='CHANGED' && scout(solo,me,{...den,ore:2}).stamp==='CHANGED',
+  'a fresher map can contradict the report before the next look');
+const lead = one.pick!;
+ok(stillThere(lead,den,me,now) && !stillThere(lead,den,me,160_000) && !stillThere(lead,undefined,me,now) &&
+  !stillThere(lead,{...den,ore:0},me,now) && !stillThere(lead,{...den,planetId:'2-43'},me,now) &&
+  !stillThere(lead,{...den,lastAction:41},me,now) && !stillThere(lead,den,{...me,readAt:now},now),
+  'a changed map or pack, a missing player, or one minute removes the return ticket');
 done('hunt');

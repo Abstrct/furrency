@@ -9,8 +9,9 @@ import { fixtures } from './lib/chiefs.mjs';
 const app = new URL(process.argv[2] || 'http://127.0.0.1:5193/');
 assert(app.protocol === 'http:' && ['127.0.0.1','localhost'].includes(app.hostname), 'Use a loopback Vite server');
 
-async function attach({ me, rival, empire, load }) {
+async function attach({ me, rival, empire, load, typeOf }) {
   const { roster } = await load('net/roster');
+  const { live } = await load('chain/live');
   const { wallet } = await load('wallet/wallet');
   me.ore = 3;
   window.show('chief');
@@ -33,15 +34,50 @@ async function attach({ me, rival, empire, load }) {
   window.chart = mode => {
     const rows = chiefs.map(c=>({...c,ore:mode==='empty' ? 0 : c.ore}));
     if (mode==='reshuffle') rows.reverse();
+    if (mode==='trail' || mode==='spooked') {
+      live.height = 5500;
+      me.readAt = Date.now();
+      for (const row of rows) {
+        if (['1-22','1-23','1-24','1-25'].includes(row.id)) {
+          row.planetId = '2-9' + row.id.slice(2);
+          if (mode==='trail') empire.players.delete(row.id);
+        }
+        // 22 and 23 rest equally. 24 has only one shard despite a longer
+        // sleep, while 25 is richer but far less idle.
+        row.lastAction = ['1-22','1-23'].includes(row.id) ? 30 : row.id==='1-24' ? 5 : row.id==='1-25' ? 3700 : 5400;
+        if(row.id==='1-24') row.ore=1;
+        if (mode==='spooked' && location.hash.endsWith('/'+row.id)) {
+          row.lastAction = 5499;
+          row.ore = 0;
+        }
+      }
+    }
     roster.take({at:Date.now(),source:'chain',chiefs:mode==='gone' ? rows.filter(r=>r.id!=='1-22') : rows});
   };
   window.report = (state, id = location.hash.split('/').at(-1)) => {
     const c = roster.get(id), away = state==='open';
     const f = { ...rival, playerId:id, account:-1, name:c.name, planetId:c.planetId,
-      fleetId:c.fleetId,ore:c.ore,readAt:Date.now()-(away ? 125000 : 0),
+      fleetId:c.fleetId,ore:c.ore,lastAction:c.lastAction,readAt:Date.now()-(away ? 125000 : 0),
       fleet:{ ...rival.fleet, status:away ? 'away' : 'onStation', locationId:away?'2-50':c.planetId },
       planet:{ Planet:{ id:c.planetId,owner:id,locationListCount:state==='full'?'1':'0' } },
     };
+    const king = {...rival.structs.get(rival.fleet.commandStruct), online: state!=='nap'};
+    f.structs = new Map([[king.id,king]]);
+    if (state==='bodyguard' || state==='partial') {
+      king.defenders = ['5-321'];
+      if(state==='bodyguard') f.structs.set('5-321',{...king,id:'5-321',type:typeOf(2),typeId:2,defenders:[]});
+    }
+    f.planet.planetAttributes = {planetaryShield:'25'};
+    if (state==='fort' || state==='fallen') {
+      f.planet.planetAttributes.planetaryShield='275';
+      king.defenders=[];
+      for(let i=0;i<15;i++) {
+        const id='5-'+(330+i);
+        f.structs.set(id,{...king,id,type:typeOf(2),typeId:2,defenders:[]});
+        if(i<5)king.defenders.push(id);
+      }
+      king.destroyed=state==='fallen';
+    }
     empire.players.set(id,f);
     empire.emit();
   };
@@ -108,14 +144,19 @@ try {
     const pressed = q('.hunt-filters [aria-pressed=true]')+'?.innerText';
     const preview = '.hunt-actions [href*="/prowl/"]';
     const status = state => wait(q('.hunt-verdict[data-state="'+state+'"]'));
-    const visibleActions = async () => assert(await p.eval(`
+    const visibleActions = async () => {
+      await p.eval('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))');
+      const {boxHeight,height,controls} = await p.eval(`
       const box=document.querySelector('.hunt-report').getBoundingClientRect();
       const row=document.querySelector('.hunt-actions');
-      return row.clientHeight<=48 && [...row.children].every(el=>{
+      return {boxHeight:box.height,height:row.clientHeight,controls:[...row.children].map(el=>{
         const r=el.getBoundingClientRect();
-        return r.top>=box.top && r.bottom<=box.bottom && el.scrollWidth<=el.clientWidth;
-      });
-    `),'Report actions must fit on one row at '+width);
+        return {top:r.top-box.top,bottom:r.bottom-box.top,overflow:el.scrollWidth-el.clientWidth};
+      })};
+      `);
+      assert(height<=48 && controls.every(c=>c.top>=0 && c.bottom<=boxHeight && c.overflow<=0),
+        'Report actions must fit on one row at '+width+' · '+JSON.stringify({boxHeight,height,controls}));
+    };
     try {
       await p.goto(app+'#/den');
       await wait('!document.querySelector("#boot") && !!document.querySelector(".den-drill")');
@@ -150,9 +191,13 @@ try {
       await p.eval('report("open")');
       await status('open');
       assert.match(await p.eval(q('.hunt-stamp')+'.innerText'),/Den report.*2m AGO/);
+      assert.equal(await p.eval(q('.hunt-verdict strong')+'.innerText'),'LAST READ');
+      assert(!await p.eval(q('.hunt-win')));
       await shot('open');
       await p.eval('keepReport=true;report("guarded");chart("reshuffle")');
       await status('guarded');
+      assert.equal(await p.eval(q('.hunt-verdict strong')+'.innerText'),'LONE KING');
+      assert.equal(await p.eval(q(preview)+'.innerText'),'RAID PREVIEW');
       await visibleActions();
       assert.equal(await p.eval(chosen),id);
       assert.equal(await p.eval('location.hash'),'#/hunt/'+id);
@@ -184,7 +229,56 @@ try {
       await wait(q('.hunt-return'));
       assert.equal(await p.eval(q('.hunt-return')+'.getAttribute("href")'),'#/prowl/1-22');
       await shot('away');
-      await p.eval('travel(false); chart(); location.hash="#/hunt/lantern~1-22"');
+      await p.eval('travel(false); keepReport=false; chart("trail")');
+      await wait(q('.hunt-scout small')+'?.innerText==="4 idle with loot"');
+      assert.equal(await p.eval(q('.prey')+'.dataset.key'),'1-23','Quiet shard holders ahead of own Paw and richer active rivals');
+      await shot('trail');
+      const watches = await p.eval('counts.watches.length');
+      await tap('.hunt-scout');
+      const lead = await p.eval(chosen);
+      assert(['1-22','1-23'].includes(lead));
+      await p.eval('report("guarded")');
+      await wait(q('.hunt-win'));
+      await shot('lone');
+      await tap('.hunt-again');
+      const other = await p.eval(chosen);
+      assert(other!==lead && ['1-22','1-23'].includes(other));
+      await p.eval('report("bodyguard")');
+      await wait(q('.hunt-recall'));
+      assert.equal(await p.eval(q('.hunt-verdict strong')+'.innerText'),'1 GUARD');
+      assert(!await p.eval(q('.hunt-win')));
+      await shot('return');
+      await tap('.hunt-recall',true);
+      await status('unknown');
+      assert.equal(await p.eval(chosen),lead);
+      assert.deepEqual(await p.eval('counts.watches.slice('+watches+')'),[lead,other,lead],'Exactly one report read per choice');
+      await p.eval('report("partial")');
+      await wait(q('.hunt-verdict[data-check=PARTIAL]'));
+      assert(!await p.eval(q('.hunt-win')));
+      assert.equal(await p.eval(q('.hunt-facts div:nth-child(4) dd')+'.innerText'),'…');
+      await shot('incomplete');
+      await p.eval('report("fort")');
+      await status('guarded');
+      assert.equal(await p.eval(q('.hunt-verdict strong')+'.innerText'),'5 GUARDS');
+      for(const state of ['guarded','open']) {
+        if(state==='open')await p.eval('report("fallen")');
+        await status(state);
+        assert.match(await p.eval(q('.hunt-danger')+'.innerText'),/15 foes could hit your king during the snatch.*High Ward/);
+        assert(!await p.eval(q('.hunt-win')));
+        await visibleActions();
+        await shot('fort-'+state);
+      }
+      await p.eval('report("nap")');
+      await wait(q('.hunt-win'));
+      await status('open');
+      await visibleActions();
+      await shot('jackpot');
+      await p.eval('chart("spooked")');
+      await wait(q('.hunt-verdict[data-check=CHANGED]'));
+      assert(!await p.eval(q('.hunt-win, .hunt-recall, .hunt-pick')));
+      assert.equal(await p.eval(q('.hunt-facts div:first-child dd')+'.innerText'),'NONE');
+      await shot('changed');
+      await p.eval('chart(); location.hash="#/hunt/lantern~1-22"');
       await wait(q('.hunt-map .hunt-village')+' && '+q(preview));
       assert.equal(await p.eval(q(preview)+'.getAttribute("href")'),'#/prowl/lantern~1-22');
       await p.eval('chart("gone")');
@@ -209,7 +303,7 @@ try {
       assert.equal(await p.eval('orders'),0);
       assert(!p.requests.some(r=>r.method==='POST'));
       assert.equal(p.exceptions.length,0);
-      console.log(width+'×'+height,'· Guide, four rivals, direct report reads, preview, back, empty filter, trip, village, Paw switch and practice passed');
+      console.log(width+'×'+height,'· Guide, longest idle 2+ loot, guards, Fox recall, Ward and snatch threats after king falls, stale/changed reports, preview, trip, village and practice passed');
     } catch (e) {
       await shot('error');
       console.error(width, await p.eval('[location.hash,document.body.innerText.slice(-500)]'),p.exceptions);

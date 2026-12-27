@@ -38,7 +38,29 @@
   border: 2px solid var(--ink); border-radius: 5px;
   box-shadow: 0 3px 0 var(--ink); color: var(--ink); background: var(--yellow);
 }
-.hunt-scout { background: var(--cyan); }
+.hunt-heading {
+  display:grid; grid-template-columns:auto auto 1fr; grid-template-rows:auto auto;
+  gap:3px 4px;
+}
+.hunt-heading h1 { grid-column:1; grid-row:1; font-size:39px; }
+.hunt-heading .hunt-count { grid-column:1; grid-row:2; min-height:12px; }
+.hunt-heading .hunt-expand { grid-column:2; grid-row:1/3; }
+.hunt-scout {
+  grid-column:3; grid-row:1/3; padding:0 10px 0 0; gap:3px; min-width:150px;
+  justify-content:flex-start; background:
+    radial-gradient(#0464802b .8px,transparent 1px) 0 0 / 5px 5px,
+    linear-gradient(111deg,#166799 27%,#1b375d 27% 29%,#66f6ee 29.5%,#32dafe);
+  box-shadow:0 3px var(--ink), inset 0 2px #ffffff91, inset 0 -3px #003f8a46;
+  border-radius:9px; text-align:left;
+}
+.hunt-scout canvas { flex:none; transform:rotate(-8deg) translateX(-2px); }
+.hunt-scout span { flex:1; }
+.hunt-scout b { display:flex; align-items:center; gap:5px; font:23px/1 var(--boom); }
+.hunt-scout small { display:block; white-space:nowrap; font:900 11px/1.35 var(--ui); letter-spacing:0; }
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  .hunt-scout:hover:not(:disabled) canvas { transform:rotate(4deg) translateY(-3px); }
+  .hunt-scout canvas { transition:transform .15s ease-out; }
+}
 .hunt-search { border-radius: 6px; background: #080f21; border: 1px solid #526b8e; color: var(--hunt-muted); padding: 0 10px; }
 .hunt-search:focus-within { border-color: var(--cyan); outline: 2px solid var(--cyan); }
 .hunt-search input {
@@ -68,6 +90,12 @@
 .hunt-list li:nth-child(even) .prey { background: #132442; }
 .hunt-list .prey.on, .hunt-list .prey:hover { background: #253f64; border-color: var(--cyan); }
 .hunt-list .prey.on { border-color: var(--yellow); }
+.hunt-game .hunt-list .prey.hunt-pick {
+  background:linear-gradient(105deg,#433666,#202b4a 75%);
+}
+.hunt-game .hunt-list .prey.hunt-pick.on { border-color:var(--yellow); }
+.hunt-pick .hunt-badge { background:var(--yellow); }
+.hunt-tracked { color:var(--yellow); }
 .hunt-list .prey .nm { font: 20px/1 var(--title); letter-spacing: .018em; }
 .hunt-list .prey .nm.long { font-size: 17px; }
 .hunt-list .prey .sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font: 850 11px/1.2 var(--ui); letter-spacing: .04em; color: var(--hunt-muted); }
@@ -147,6 +175,7 @@
 }
 .hunt-actions { gap: 10px; flex-wrap: wrap; container:huntActions / inline-size; }
 .hunt-actions .cbtn { flex: 1; padding-inline: 9px; min-height: 44px; }
+.hunt-actions .cbtn.pink { flex-grow:1.55; }
 .hunt-pack { margin-top: 3px; }
 .hunt-pack summary { color: var(--cyan); font: 18px var(--boom); letter-spacing: .05em; cursor: pointer; padding: 8px 4px; }
 .hunt-brief { padding: 10px; border-radius: 8px; background: #192d4d; font: 750 13px/1.35 var(--ui); color: #cddefc; }
@@ -187,8 +216,11 @@
   .hunt-game .hunt-heading h1, .hunt-game .hunt-count { display:none; }
   .hunt-search { grid-row:1; grid-column:1; }
   .hunt-search input { text-overflow:ellipsis; }
-  .hunt-scout { grid-row:1; grid-column:2; padding-inline:8px; }
-  .hunt-expand { grid-row:1; grid-column:3; }
+  .hunt-scout { grid-row:1; grid-column:2; padding-right:6px; min-width:131px; gap:2px; }
+  .hunt-scout canvas { height:40px!important; width:40px!important; }
+  .hunt-scout b { font-size:19px; }
+  .hunt-scout small { font-size:10px; }
+  .hunt-heading .hunt-expand { grid-row:1; grid-column:3; }
   .hunt-filters, .hunt-list, .hunt-pages { grid-column:1/-1; }
   .hunt-game .side.hunt-report { gap:5px; padding:7px 9px; }
   .hunt-game .hunt-report .hunt-portrait canvas { width:52px!important; height:52px!important; }
@@ -285,6 +317,8 @@
 .hunt-verdict[data-state=open] { --signal:#77f3c6; }
 .hunt-verdict[data-state=full] { --signal:#ff8599; }
 .hunt-verdict[data-state=unknown] { --signal:#c6d8ff; }
+.hunt-verdict[data-check] { --signal:#ffbe7e; }
+.hunt-verdict[data-risk] { --signal:#ff91a7; }
 .hunt-verdict strong { font:20px/1 var(--boom); color:var(--signal); white-space:nowrap; }
 .hunt-stamp { font:850 11px/1.15 var(--ui); color:#d1dff3; text-align:center; margin:auto; text-wrap:balance; }
 .hunt-freshen {
@@ -320,19 +354,55 @@
   .hunt-actions .cbtn.small { font-size:17px; gap:4px; padding-inline:5px; letter-spacing:.025em; }
 }
 @container huntActions (max-width:270px) {
-  .hunt-actions .hunt-again svg { display:none; }
+  .hunt-actions :is(.hunt-again,.pink) svg { display:none; }
 }
 .hunt-reachers { margin:0 0 9px; border-bottom:1px solid #43658a; padding-bottom:9px; }
 .hunt-reachers b { font:18px/1 var(--boom); color:var(--cyan); }
 .hunt-reachers p { display:flex; flex-wrap:wrap; gap:4px; font:16px/1.2 var(--title); color:var(--paper); }
 .hunt-reachers span { border-radius:4px; background:#102445; padding:2px 5px; white-space:nowrap; }
 .hunt-exposure { font:800 12px/1.25 var(--ui); margin:0; color:#ffc587; }
+.hunt-danger {
+  display:flex; align-items:center; gap:6px; color:#ffd8de; margin:0;
+  background:#48233f; border-radius:5px; padding:6px; font:850 12px/1.2 var(--ui);
+}
+.hunt-danger svg { flex:none; color:#ff8d9e; }
+.hunt-reach { flex-wrap:wrap; line-height:1.05; min-height:19px; }
+.hunt-win b {
+  display:flex; align-items:center; gap:3px; white-space:nowrap;
+  background:var(--yellow); color:var(--ink); padding:3px 7px 3px 4px;
+  border-radius:4px; font:16px/1 var(--boom); transform:rotate(-2deg);
+}
+.hunt-win b svg { fill:var(--ink); }
+@media (prefers-reduced-motion:no-preference) {
+  .hunt-win b { animation:hunt-stamp-in .26s ease-out; }
+  @keyframes hunt-stamp-in {
+    0% { opacity:0; transform:scale(1.25) rotate(-7deg); }
+    65% { transform:scale(.91) rotate(1deg); }
+  }
+}
+.hunt-whisper { color:var(--paper); font-style:italic; padding-bottom:5px; }
+.hunt-recall {
+  flex:none; display:flex; width:100%; align-items:center; gap:4px;
+  padding:2px 6px 2px 1px; background:linear-gradient(106deg,#754230,#3d2a4d 26%,#161f42);
+  border:1px solid var(--yellow); border-radius:8px; color:var(--yellow);
+  text-align:left; font:17px/1 var(--title); box-shadow:0 3px var(--ink);
+}
+.hunt-recall span { flex:1; min-width:0; }
+.hunt-recall small { font:900 10px/1.2 var(--ui); }
+.hunt-recall b { display:block; color:var(--paper); font:19px/1 var(--boom); overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+@media (hover:hover) {
+  .hunt-recall:hover { background:#442c59; }
+}
+@media (max-width:375px), (max-height:490px) {
+  .hunt-win b { font-size:14px; padding-block:2px; }
+}
 @media (max-width:720px) and (min-height:490px), (max-width:479px) {
   .hunt-game.expanded .hunt-pages .hunt-village { display:inline-flex; font-size:15px; padding-right:4px; }
   .hunt-game:has(.hunt-report:not([hidden])) { grid-template-rows:minmax(0,1fr) minmax(min(362px,77%),49%); }
 }
 @media (max-width:720px), (max-height:490px) {
   .hunt-exposure { font-size:11px; }
+  .hunt-danger { font-size:11px; padding-block:4px; }
   .hunt-map .hunt-village { bottom:6px;left:6px; font-size:16px; min-height:36px; }
   .hunt-game .side.hunt-report { gap:5px; padding-inline:9px; }
 }
@@ -345,6 +415,19 @@
   .hunt-facts dt svg { display:none; }
   .hunt-game .hunt-report .hunt-portrait canvas { width:45px!important; height:45px!important; }
   .hunt-game .side.hunt-report { gap:4px; }
+  .hunt-game .side.hunt-report:has(.hunt-recall,.hunt-danger) { gap:2px; padding-block:4px; }
+  .hunt-report:has(.hunt-recall,.hunt-danger) .hunt-name > span { display:none; }
+  .hunt-game .hunt-report:has(.hunt-recall,.hunt-danger) .hunt-portrait canvas { width:34px!important; height:34px!important; }
+  .hunt-report:has(.hunt-recall,.hunt-danger) .hunt-facts > div { padding-block:1px; }
+  .hunt-report:has(.hunt-recall,.hunt-danger) .hunt-reach { min-height:16px; }
+}
+@media (max-height:690px) and (max-width:479px) {
+  .hunt-game .side.hunt-report:has(.hunt-danger) { gap:4px; padding-block:4px; }
+  .hunt-game .hunt-report:has(.hunt-danger) .hunt-portrait canvas { width:44px!important; height:44px!important; }
+}
+@media (max-height:690px) and (max-width:720px) {
+  .hunt-recall { min-height:40px; margin-top:3px; }
+  .hunt-recall canvas { width:32px!important; height:32px!important; }
 }
 @container chart (max-height:110px) {
   .hunt-bar:has(~ .hunt-village) { left:105px; }

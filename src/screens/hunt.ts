@@ -13,12 +13,13 @@ import { roster, type Roster } from '../net/roster';
 import { guilds, type GuildEntry } from '../guild/directory';
 import { empire, type PlayerState } from '../game/empire';
 import { wallet } from '../wallet/wallet';
-import { alive, guardsOf, inRealm, wyrmOf } from '../game/war';
-import { currentRaid, denRisk, fleetUnknown, inKingRange, raidReadiness, scoutPage, scoutStamp } from '../game/tactics';
+import { alive, inRealm, wyrmOf } from '../game/war';
+import { currentRaid, denRisk, fleetUnknown, raidReadiness, scoutPage, scoutStamp } from '../game/tactics';
 import { scoutPath } from '../game/scout-path';
-import { denStatus, FullSkies, reportAge } from '../game/hunt-guide';
+import { FullSkies, reportAge } from '../game/hunt-guide';
 import { beastName, beatsAsTime, clanColor, clanName, short } from '../lore';
 import { audio } from '../core/audio';
+import { betterPick, inspectDen, quietLoot, scoutPool, stillThere, trailOrder, type PickedDen } from './hunt-trail';
 
 import './hunt.css';
 
@@ -30,7 +31,7 @@ type Position = { page: number; top: number; anchor?: string; offset: number };
 let lastBrowse: {
   chief?: string; selected: string; filter: Filter; scope: string | null;
   query: string; expanded: boolean; position: Position; reportOpen: boolean;
-  village: boolean; seen: Set<string>; full: FullSkies;
+  village: boolean; seen: Set<string>; full: FullSkies; lead?: PickedDen;
 } | undefined;
 const tag = (id: string) => '#' + id.replace(/^1-/, '');
 const fallbackName = (id: string) => 'CHIEF ' + tag(id);
@@ -60,16 +61,17 @@ function nameFit(n: string) {
 export function hunt(ctx: Ctx): Screen {
   const route = scoutPath(ctx.param);
   const village = () => h('a', { class: 'hunt-village', href: '#/lantern' }, glyph('back', 15), 'VILLAGE');
-  function matchup(id: string, f: PlayerState | undefined, verdict: ReturnType<typeof denStatus>) {
+  function matchup(id: string, f: PlayerState | undefined) {
     if (!wallet.active?.playerId) {
       return h('button', { type: 'button', class: 'cbtn small pink', onclick: () => ctx.pact() }, glyph('paw', 18), 'JOIN TO RAID');
     }
     const me = empire.commander;
     const there = me?.fleet?.status === 'away' && me.fleet.locationId === f?.planetId;
     const defend = me?.fleet?.status !== 'away' && f?.fleet?.status === 'away' && f.fleet.locationId === me?.planetId;
-    const preview = me?.fleet?.status === 'away' || verdict === 'full';
-    return h('a', { class: 'cbtn small pink', href: route.link('prowl', id) }, glyph(there || defend ? 'pounce' : 'prowl', 18),
-      there ? 'MY RAID' : defend ? 'DEFEND' : preview ? 'PREVIEW' : 'PLAN RAID');
+    const label = there ? 'MY RAID' : defend ? 'DEFEND' : 'RAID PREVIEW';
+    return h('a', { class: 'cbtn small pink', href: route.link('prowl', id),
+      'aria-label': label === 'RAID PREVIEW' ? 'Raid preview without sending your pack' : null },
+      glyph(there || defend ? 'pounce' : 'prowl', 18), label);
   }
 
   const canvas = h('canvas', { class: 'stage', 'aria-label': 'Clan map. Choose a chief in the list to scout their den.' });
@@ -79,7 +81,9 @@ export function hunt(ctx: Ctx): Screen {
   const seg = h('div', { class: 'hunt-filters', role: 'group', 'aria-label': 'Filter' });
   const button = (label: string, icon: GlyphName, onclick: () => void) =>
     h('button', { type: 'button', 'aria-label': label, title: label, onclick }, glyph(icon, 21));
-  const surprise = h('button', { type: 'button', class: 'hunt-scout', title: 'Scout a rival, favoring dens with shards', onclick: randomRival }, glyph('dice', 18), 'SCOUT');
+  const trail = h('small', null, 'Sniffing…');
+  const surprise = h('button', { type: 'button', class: 'hunt-scout', onclick: randomRival },
+    kinIcon(3, 54), h('span', null, h('b', null, 'SCOUT', glyph('go', 15)), trail));
   const count = h('span', { class: 'hunt-count', 'aria-live': 'polite' });
   const foot = h('div', { class: 'hunt-pages' });
   const list = h('ul', { class: 'list hunt-list', 'aria-label': 'Dens',
@@ -88,7 +92,7 @@ export function hunt(ctx: Ctx): Screen {
   expand.className = 'hunt-expand';
   expand.setAttribute('aria-expanded', 'false');
   const left = h('aside', { class: 'side l hunt-sidebar', 'aria-label': 'Prey' },
-    h('div', { class: 'hunt-heading' }, h('h1', null, 'HUNT'), expand, count, surprise),
+    h('div', { class: 'hunt-heading' }, h('h1', null, 'HUNT'), count, expand, surprise),
     h('div', { class: 'hunt-search' }, glyph('hunt', 20), search), seg, list, foot);
   const cardEl = h('section', { class: 'side r hunt-sidebar hunt-report', 'aria-label': 'Chosen chief', tabIndex: -1, hidden: true });
   const back = h('button', { class: 'hunt-back', type: 'button', onclick: () => switchClan(null) }, glyph('back', 16), 'ALL CLANS');
@@ -114,6 +118,8 @@ export function hunt(ctx: Ctx): Screen {
   let scope: string | null = previous?.scope || null, sel = route.target;
   const seen = previous?.seen || new Set<string>();
   let full = previous?.full || new FullSkies();
+  let lead = previous?.lead;
+  const observed = new WeakSet<PlayerState>();
   if (sel) seen.add(sel);
   search.value = previous?.query || '';
   if (previous?.expanded) expandRoster(true);
@@ -189,6 +195,7 @@ export function hunt(ctx: Ctx): Screen {
     if (id && !sel && left.contains(document.activeElement)) returnFocus = document.activeElement as HTMLElement;
     sel = id;
     if (id) seen.add(id);
+    if (id === lead?.id && !empire.players.has(id)) lead = undefined;
     remember(id);
     scout(sel);
     paint();
@@ -206,14 +213,36 @@ export function hunt(ctx: Ctx): Screen {
     const planet = roster.get(d.id)?.planetId;
     return !!planet && full.has(d.id, planet, now);
   }
-  function eligible(d: HuntDen, now: number) {
-    if (d.mine || d.id === sel || crowded(d, now)) return false;
+  function eligible(d: HuntDen, now: number, blocked = crowded(d, now)) {
+    if (d.mine || d.id === sel || blocked) return false;
     const f = empire.players.get(d.id);
     return !f || (!!f.planetId && f.planetId === roster.get(d.id)?.planetId);
   }
+  let mapStamp = '';
+  function paintScout(rows: HuntDen[], now: number) {
+    // Count exactly the candidates for the next tap, even across pages.
+    const fresh = { count: 0, quiet: 0, rich: 0 }, repeat = { ...fresh };
+    const blocked = new Set<HuntDen>();
+    for (const d of rows) {
+      const busy = crowded(d, now);
+      if (busy) blocked.add(d);
+      if (!eligible(d, now, busy)) continue;
+      const pool = seen.has(d.id) ? repeat : fresh;
+      pool.count++;
+      if (d.ore > 0) pool.rich++;
+      if (quietLoot(d)) pool.quiet++;
+    }
+    const { count, quiet, rich } = fresh.count ? fresh : repeat;
+    surprise.disabled = !count;
+    mapStamp = freshness();
+    trail.textContent = !loaded || partial ? 'Sniffing…' : mapStamp ? mapStamp + ' MAP' : !count ? 'No more dens' :
+      quiet ? short(quiet) + ' idle with loot' : rich ? short(rich) + ' with shards' : 'No loot in sight';
+    surprise.setAttribute('aria-label', 'Scout with Comet Fox · ' + trail.textContent);
+    return blocked;
+  }
   function randomRival() {
     const now = Date.now();
-    const rival = scoutRival(order.filter(d => eligible(d, now)), sel, seen);
+    const rival = scoutRival(scoutPool(order.filter(d => eligible(d, now)), seen), sel);
     if (!rival) return;
     if (seen.has(rival.id)) seen.clear();
     choose(rival.id);
@@ -231,15 +260,36 @@ export function hunt(ctx: Ctx): Screen {
     remember(null);
     sel = null; returnFocus = null; position = undefined; restore = false;
     seen.clear();
+    lead = undefined;
     scout(null); page = 0; freeze = false; list.scrollTop = 0;
     scene.frame(); paint();
   }
   scene.onPick = (id) => choose(id, false);
   scene.onClan = switchClan;
 
-  function idle(last: number, mine: boolean, f?: PlayerState) {
-    const move = Math.max(last, f?.lastAction || 0);
-    return mine || f?.fleet?.status === 'away' || !move ? 0 : Math.max(0, live.height - move);
+  function idle(last: number, mine: boolean, f: PlayerState | undefined, height: number) {
+    const move = Math.max(last || 0, f?.lastAction || 0);
+    if (mine || f?.fleet?.status === 'away' || !Number.isSafeInteger(move) || move <= 0) return 0;
+    return Math.max(0, (height || f?.readHeight || 0) - move);
+  }
+
+  function track(now: number) {
+    const before = lead?.id;
+    const me = empire.commander;
+    if (!me || me.fleet?.status === 'away' || freshness()) {
+      lead = undefined;
+    } else {
+      if (lead && (!stillThere(lead, roster.get(lead.id), me, now) || !dens.has(lead.id) || isMine(lead.id) ||
+          (empire.players.get(lead.id)?.readAt ?? 0) > lead.at)) lead = undefined;
+      const d = selected(), f = d && empire.players.get(d.id);
+      const row = d && roster.get(d.id);
+      if (d && !d.mine && f && row) {
+        const next = inspectDen(row, f, me, quietLoot(d), now).pick;
+        if (lead?.id === d.id) lead = undefined;
+        lead = betterPick(lead, next);
+      }
+    }
+    return lead?.id !== before;
   }
 
   function readReports() {
@@ -270,7 +320,9 @@ export function hunt(ctx: Ctx): Screen {
     // Read the vault once per roster, not once for every den on the map.
     const labels = new Map(wallet.accounts.map(({ playerId, label }) =>
       [playerId, playerId && !/^(Commander|Warden|Replicant\b.*)$/.test(label) ? actualName(playerId, label) : '']));
-    const home = empire.commander?.planetId;
+    const me = empire.commander;
+    const home = me?.planetId;
+    const height = live.height || me?.readHeight || 0;
     const previous = dens;
     dens = new Map(); clans = new Map();
     for (const chief of r.chiefs) {
@@ -280,7 +332,7 @@ export function hunt(ctx: Ctx): Screen {
       if (!mine && chief.planetId === home) continue;
       const old = previous.get(id);
       const name = actualName(id, chief.name) || scoutedNames.get(id) || labels.get(id) || (!old?.mine && old?.name) || fallbackName(id);
-      const nap = idle(lastAction, mine, empire.players.get(id));
+      const nap = idle(lastAction, mine, empire.players.get(id), height);
       if (!clans.has(clan)) clans.set(clan, { id: clan, name: clanName(guildId, published.get(guildId)?.meta?.name), color: clanColor(clan) || '#75DEFF' });
       dens.set(id, { id, name, clan, ore, nap, mine });
     }
@@ -323,15 +375,19 @@ export function hunt(ctx: Ctx): Screen {
     const now = Date.now();
     for (const d of order.slice(page * PAGE, (page + 1) * PAGE)) {
       const clan = clanOf(d.clan);
-      const badge = d.mine ? 'home' : d.ore ? 'shard' : d.nap > 600 ? 'wait' : 'den';
+      const picked = lead?.id === d.id;
       const fullSky = crowded(d, now);
+      const quiet = quietLoot(d) && !mapStamp && !fullSky;
+      const badge = d.mine ? 'home' : picked ? 'star' : quiet ? 'nap' : d.ore ? 'shard' : d.nap > 600 ? 'wait' : 'den';
       box.append(h('li', null,
-        h('button', { type: 'button', class: 'prey' + (d.id === sel ? ' on' : ''), 'aria-pressed': String(d.id === sel), 'data-key': d.id,
+        h('button', { type: 'button', class: 'prey' + (d.id === sel ? ' on' : '') + (picked ? ' hunt-pick' : ''), 'aria-pressed': String(d.id === sel), 'data-key': d.id,
           onclick: () => choose(d.id), title: d.name + ' · ' + clan.name },
           h('span', { class: 'hunt-badge', style: { '--flag': clan.color } }, glyph(badge, 20)),
           h('span', { class: 'nm' + (d.name.length > 15 || d.mine ? ' long' : '') }, d.name, d.mine ? ' · YOU' : ''),
           h('span', { class: 'sub' }, fullSky ? h('b', { class: 'hunt-crowded' }, 'SKY FULL · ') :
-            seen.has(d.id) && !d.mine ? h('b', { class: 'hunt-seen' }, 'SEEN · ') : d.name === fallbackName(d.id) ? '' : tag(d.id) + '  ·  ', clan.name),
+            picked ? h('b', { class: 'hunt-tracked' }, 'FOX’S PICK · ') :
+            seen.has(d.id) && !d.mine ? h('b', { class: 'hunt-seen' }, 'SEEN · ') :
+            quiet ? h('b', { class: 'hunt-seen' }, 'IDLE · ') : d.name === fallbackName(d.id) ? '' : tag(d.id) + '  ·  ', clan.name),
           h('span', { class: 'hunt-loot' }, d.ore ? h('b', null, glyph('shard', 16), short(d.ore)) : '',
             d.nap > 600 ? h('small', { title: 'Estimated time since last move' }, glyph('wait', 12), beatsAsTime(d.nap)) : '',
             !d.ore && d.nap <= 600 ? glyph('go', 16) : ''))));
@@ -376,24 +432,31 @@ export function hunt(ctx: Ctx): Screen {
     }
     if (!d) return;
     const f = empire.players.get(d.id), me = empire.commander;
+    const row = roster.get(d.id);
+    const report = row && f ? inspectDen(row, f, me, quietLoot(d), Date.now()) : null;
     const king = f ? wyrmOf(f) : null;
     const home = f?.fleet?.status !== 'away';
-    const unknown = !f || (home && fleetUnknown(f));
+    const unknown = !f || report?.state === 'unknown' || (home && fleetUnknown(f));
+    const partialPack = unknown || report?.stamp === 'PARTIAL';
     const kingWord = unknown ? '…' : !home ? 'AWAY' : !king || !alive(king) ? 'DOWN' : !king.online ? 'NAP' : 'HOME';
-    const guards = kingWord === 'HOME' && king && f ? guardsOf(king, f) : [];
+    const guards = report?.guards ?? [];
     const cover = guards.find(g => g.ambit === king?.ambit);
-    const pack = f ? [...f.structs.values()].filter((s) => alive(s) && s.type!.category === 'fleet' && s.typeId !== 1) : [];
-    const reachers = inKingRange(me, f);
-    const stamp = freshness(f);
+    const pack = report?.pack ?? [];
+    const reachers = report?.reachers ?? [];
+    const stamp = freshness(f) || report?.stamp;
+    const picked = lead?.id === d.id && !stamp;
+    const recall = lead && lead.id !== d.id ? dens.get(lead.id) : undefined;
     const clan = clanOf(d.clan);
     const byline = d.name === fallbackName(d.id)
       ? (d.mine ? 'YOUR DEN' : 'RIVAL DEN')
       : (d.mine ? 'YOUR DEN ' : 'CHIEF ') + tag(d.id);
-    const ore = f?.ore ?? d.ore;
+    const ore = report?.stamp === 'CHANGED' ? d.ore : f?.ore ?? d.ore;
     const fact = (icon: GlyphName, label: string, value: string, color = '') =>
       h('div', null, h('dt', null, glyph(icon, 15), label), h('dd', { style: { color } }, value));
-    const verdict = denStatus(f, me);
-    const state = { unknown: 'UNKNOWN', full: 'SKY FULL', guarded: 'GUARDED', open: 'OPEN' }[verdict];
+    const verdict = report?.state ?? 'unknown';
+    const danger = !d.mine && !stamp && (verdict === 'open' || verdict === 'guarded') && report?.danger;
+    const state = !f || report?.stamp === 'PARTIAL' || report?.stamp === 'CHANGED' ? 'UNKNOWN' :
+      stamp ? 'LAST READ' : report?.title ?? 'UNKNOWN';
     const source = f ? 'Den report' : failed || roster.roster?.source === 'cache' ? 'Saved map' :
       roster.roster?.source === 'clan' ? 'Clan map' : 'Public map';
     const age = reportAge(f ? f.readAt : roster.roster?.at, Date.now());
@@ -404,16 +467,21 @@ export function hunt(ctx: Ctx): Screen {
     const tip = fighting && me?.fleet?.status !== 'away' ? 'PROWLERS AT YOUR DEN' :
       !fighting && me && ready === 'elsewhere' ?
       h('a', { href: currentRaid(me, route.village) }, 'RETURN TO RAID', glyph('go', 15)) :
-      !f || verdict === 'unknown' ? 'DEFENSES UNCONFIRMED' :
+      !f ? 'DEFENSES UNCONFIRMED' :
+      report?.stamp === 'CHANGED' ? 'NEW MAP · DEFENSES UNKNOWN' :
+      report?.stamp === 'PARTIAL' ? 'MISSING PACK DETAILS' :
+      stamp ? verdict === 'open' ? 'WAS OPEN · KING MAY RETURN' : 'DEFENSES MAY HAVE CHANGED' :
+      verdict === 'unknown' ? 'DEFENSES UNCONFIRMED' :
       verdict === 'full' ? 'WAIT FOR ROOM IN THE SKY' :
       ready === 'unknown' ? 'YOUR PACK IS UNCONFIRMED' :
       !fighting && (ready === 'missing' || ready === 'sleeping') ?
         h('a', { href: '#/den' }, ready === 'missing' ? 'CALL A KING IN DEN' : 'WAKE YOUR KING IN DEN', glyph('go', 15)) :
       !f.ore ? 'NO SHARDS TO SNATCH'
-      : verdict === 'open' ? 'NO KING ON GUARD'
+      : verdict === 'open' ? kingWord === 'NAP' ? 'KING ASLEEP' : 'NO KING ON GUARD'
       : me && !reachers.length ? 'KING OUT OF REACH'
       : cover ? beastName(cover.typeId) + ' BLOCKS'
-      : !me ? 'KING ON GUARD' : reachers.length + ' KIN CAN REACH KING';
+      : report?.riskyDuel ? 'COUNTERS RISK YOUR KING'
+      : !me ? 'KING ON GUARD' : reachers.length + ' KIN IN RANGE';
     const again = button('Next rival · scout another den', 'dice', randomRival);
     again.className = 'cbtn small cyan hunt-again';
     again.append('NEXT');
@@ -427,7 +495,7 @@ export function hunt(ctx: Ctx): Screen {
           h('small', null, stamp ? h('span', { class: 'hunt-old' }, stamp, ' · ') : null, byline),
           h('h2', { style: { fontSize: nameFit(d.name) }, title: d.name }, d.name),
           h('span', { title: clan.name }, glyph('clan', 14, clan.color), clan.name))),
-      !d.mine ? h('div', { class: 'hunt-verdict', 'data-state': verdict },
+      !d.mine ? h('div', { class: 'hunt-verdict', 'data-state': verdict, 'data-check': stamp || null, 'data-risk': !!danger },
         h('strong', { role: 'status' }, state),
         h('span', { class: 'hunt-stamp' + (stamp ? ' hunt-old' : '') }, source, ' · ', age),
         h('button', { type: 'button', class: 'hunt-freshen', disabled: !!rechecking,
@@ -437,21 +505,30 @@ export function hunt(ctx: Ctx): Screen {
         fact('shard', 'SHARD', ore ? short(ore) : !f && partial ? '…' : 'NONE', ore ? '#FF8397' : ''),
         fact('wait', 'IDLE', d.nap && home ? '~' + beatsAsTime(d.nap) : '—'),
         fact('king', 'KING', kingWord, kingWord === 'HOME' ? 'var(--yellow)' : ''),
-        fact('guard', 'GUARDS', unknown ? '…' : String(guards.length)),
-        fact('pack', 'PACK', unknown ? '…' : home ? String(pack.length) : 'AWAY')),
-      d.mine ? '' : h('p', { class: 'hunt-reach' }, tip,
+        fact('guard', 'GUARDS', partialPack ? '…' : String(guards.length)),
+        fact('pack', 'PACK', partialPack ? '…' : home ? String(pack.length) : 'AWAY')),
+      d.mine ? '' : h('div', { class: 'hunt-reach' + (picked ? ' hunt-win' : '') },
+        picked ? h('b', null, glyph('star', 15), 'FOX’S PICK') : null, tip,
         ward != null ? h('span', { title: matchMedia('(hover: hover)').matches ? 'Ward slows the snatch' : null }, glyph('ward', 16), 'WARD ', ward) : null),
+      danger ? h('p', { class: 'hunt-danger', role: 'status' }, glyph('pounce', 16), danger) : '',
       !d.mine && !fighting && me && (ready === 'open' || ready === 'guarded') ?
         h('p', { class: 'hunt-exposure' }, denRisk(me)) : '',
       h('div', { class: 'hunt-actions' },
         h('a', { class: 'cbtn small', href: '#/den/' + d.id }, glyph('eye', 18), 'PEEK'),
-        d.mine ? h('a', { class: 'cbtn small yellow', href: '#/den' }, glyph('den', 18), 'DEN') : matchup(d.id, f, verdict),
+        d.mine ? h('a', { class: 'cbtn small yellow', href: '#/den' }, glyph('den', 18), 'DEN') : matchup(d.id, f),
         !d.mine && !again.disabled ? again : null),
+      recall && lead ? h('button', { type: 'button', class: 'hunt-recall',
+        onclick: () => {
+          if (!lead || lead.id !== recall.id || !stillThere(lead, roster.get(recall.id), empire.commander, Date.now()) || freshness()) { paint(); return; }
+          choose(recall.id);
+        } }, kinIcon(3, 42, { still: true }), h('span', null,
+        h('small', null, 'FOX’S PICK · ', lead.title), h('b', null, recall.name)),
+        glyph('shard', 16), short(lead.ore), glyph('go', 17)) : '',
       again.disabled && narrowed() && !partial ? h('button', { type: 'button', class: 'hunt-widen', onclick: widen },
         'No other picks here. ', h('b', null, 'SHOW ALL DENS')) : '',
       !me && !wallet.active?.playerId ? h('a', { class: 'hunt-rehearse', href: route.link('practice', d.id) },
         glyph('pounce', 17), 'PRACTICE A RAID', glyph('go', 14)) : '');
-    if (f && (pack.length || king && alive(king) || Number(ward) > 0)) {
+    if (f && report?.stamp !== 'CHANGED' && (pack.length || king && alive(king) || Number(ward) > 0)) {
       const types = new Map<number, number>();
       for (const unit of pack) types.set(unit.typeId, (types.get(unit.typeId) || 0) + 1);
       const current = cardEl.querySelector('details');
@@ -460,6 +537,9 @@ export function hunt(ctx: Ctx): Screen {
       card.append(h('details', { class: 'hunt-pack', 'data-chief': d.id, open },
         h('summary', null, home ? reachers.length ? 'YOUR REACH & DEFENSES' : 'DEFENSES' : 'PACK AWAY'),
         h('div', { class: 'hunt-brief' },
+          picked ? h('p', { class: 'hunt-whisper' }, verdict === 'open' ?
+            '“No king on watch. Snatch before they’re back!”' :
+            '“A clear shot at the crown! Watch for counters.”') : null,
           reachers.length ? h('section', { class: 'hunt-reachers' }, h('b', null, 'CAN AIM AT THE KING'),
             h('p', null, ...[...new Set(reachers.map(a => a.typeId))].map(id => h('span', null, beastName(id))))) : null,
           king && alive(king) ? h('strong', null, glyph('king', 18), 'KING · ', inRealm(king.ambit), ' · ', king.health, ' HP') : null,
@@ -505,20 +585,22 @@ export function hunt(ctx: Ctx): Screen {
 
   function paint() {
     const now = Date.now();
+    track(now);
     const q = search.value.trim().toUpperCase();
     const rows = [...dens.values()].filter((d) => (!scope || d.clan === scope) &&
       (!q || d.name.includes(q) || clanOf(d.clan).name.includes(q) || d.id === q || tag(d.id) === q) &&
       (filter === 'rich' ? !d.mine && d.ore > 0 : filter === 'nap' ? d.nap > 600 : true));
     paintMap(rows);
+    const blocked = paintScout(rows, now);
     // Network changes must not move a row under a pointer or keyboard focus.
     const hold = freeze || list.contains(document.activeElement);
     const rank = hold && order.length ? new Map(order.map((d, i) => [d.id, i])) : null;
     order = rows.sort((a, b) => rank ? (rank.get(a.id) ?? Infinity) - (rank.get(b.id) ?? Infinity) :
-      Number(b.mine) - Number(a.mine) || b.ore - a.ore || b.nap - a.nap);
+      (blocked.size && Number(blocked.has(a)) - Number(blocked.has(b))) ||
+      Number(b.id === lead?.id) - Number(a.id === lead?.id) || trailOrder(a, b));
     page = restore && position ? scoutPage(order, PAGE, position.page, position.anchor) : scoutPage(order, PAGE, page);
     count.setAttribute('aria-busy', String(!loaded || partial));
     count.textContent = loaded && dens.size ? order.length.toLocaleString('en-US') + (partial ? '+ DENS' : order.length === 1 ? ' DEN' : ' DENS') : '';
-    surprise.disabled = !order.some(d => eligible(d, now));
     keepFocus(el, () => { stable(seg, paintFilters); repaintPage(); stable(cardEl, paintCard); });
     restorePosition();
   }
@@ -554,7 +636,7 @@ export function hunt(ctx: Ctx): Screen {
   function refreshLabels() {
     if (gone) return;
     const now = Date.now();
-    if (full.expire(now)) { paint(); return; }
+    if (full.expire(now) || mapStamp !== freshness() || track(now)) { paint(); return; }
     stable(foot, paintFoot);
     if (selected()) stable(cardEl, paintCard);
   }
@@ -573,13 +655,18 @@ export function hunt(ctx: Ctx): Screen {
       const d = selected();
       const f = d && empire.players.get(d.id);
       if (d && f) {
-        roster.observe(d.id, f.ore, f.lastAction);
-        const nap = idle(roster.get(d.id)?.lastAction ?? 0, d.mine, f);
+        // A repeated empire notification is not a fresh observation. Do not
+        // replace a newer shard reading with the last report after a patch.
+        if (!observed.has(f) && f.planetId === roster.get(d.id)?.planetId && f.readAt >= (roster.roster?.at || 0)) {
+          observed.add(f);
+          roster.observe(d.id, f.ore, f.lastAction);
+        }
+        const nap = idle(roster.get(d.id)?.lastAction ?? 0, d.mine, f, live.height || me?.readHeight || 0);
         if (d !== selected()) return; // observe already repainted the roster
         changed ||= (d.nap > 600) !== (nap > 600) || (d.nap > 600 && beatsAsTime(d.nap) !== beatsAsTime(nap));
         d.nap = nap;
       }
-      if (changed) paint(); else if (d) stable(cardEl, paintCard);
+      if (changed || track(Date.now())) paint(); else if (d) stable(cardEl, paintCard);
     }),
     wallet.onChange(() => {
       if (chief !== wallet.active?.playerId) {
@@ -601,7 +688,7 @@ export function hunt(ctx: Ctx): Screen {
     leave: () => {
       if (sel) lastBrowse = {
         chief: wallet.active?.playerId, selected: sel, filter, scope, query: search.value,
-        seen, full, village: route.village,
+        seen, full, lead, village: route.village,
         expanded: el.classList.contains('expanded'), position: capturePosition(),
         reportOpen: !!cardEl.querySelector('details')?.open,
       };

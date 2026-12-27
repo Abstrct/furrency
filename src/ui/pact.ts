@@ -1,7 +1,7 @@
 /* The Pact: make a paw (the wallet), keep its words, join a clan (guild signup through the clan's
  * signer) and find a den (MsgPlanetExplore) — and, once sworn, the paw itself: its words, its marks,
  * and forgetting it. Keys never leave this tab. */
-import { h, clear, confirmBox, toast, modal } from '../core/dom';
+import { h, clear, confirmBox, toast, modal, keepFocus } from '../core/dom';
 import { wallet } from '../wallet/wallet';
 import { phraseProblem } from '../wallet/keys';
 import { canEditEnlistment, editEnlistment, enlist, enlisting, retryEnlist } from '../game/enlist';
@@ -33,6 +33,25 @@ const LAST = ['paw', 'tail', 'fur', 'mane', 'claw', 'whisk', 'fang', 'tuft', 'sn
 const pick = <T>(a: T[]) => a[Math.floor(Math.random() * a.length)];
 const clanOf = (id: string) => clanName(id, guildsNow()?.find((g) => g.id === id)?.meta?.name);
 
+/** The Chief's outfit stays local. Load the studio art only for a Chief
+ * preview, with a Kin standing in while it loads or if we're offline. */
+function chiefPortrait() {
+  const picture = h('span', { class: 'pact-portrait', 'aria-hidden': 'true' }, kinIcon(3, 100, { still:true }));
+  void Promise.all([import('../game/chief'), import('../art/chief')]).then(([{ readChief }, { drawChief }]) => {
+    if (!picture.isConnected) return;
+    const canvas = h('canvas', { width:248, height:248 });
+    drawChief(canvas.getContext('2d')!, readChief(), 124, 124, 244);
+    picture.replaceChildren(canvas);
+  }).catch(() => { /* keep the local Kin */ });
+  return picture;
+}
+
+function guide(kin: number, title: string, line: string) {
+  return h('div', { class: 'pact-guide' },
+    h('span', { class: 'pact-portrait' }, kinIcon(kin, 98, { crown:kin === 1, still:true })),
+    h('div', null, h('strong', null, title), h('p', null, line)));
+}
+
 /** Every name already out there: the roster and the chiefs this client has read. */
 // Build the searchable index once per roster instead of normalizing thousands of
 // names on each keystroke. Keep the original network names for duplicate checks.
@@ -61,10 +80,18 @@ export function openPact(start?: unknown) {
     h('section', { class: 'panel pact-panel', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'pact-title' }, body));
   open = veil;
   document.body.append(veil);
-  // the bright button of each step takes the focus (ENTER DEN on the last)
-  modal(veil, () => veil.querySelector<HTMLElement>('.cbtn.big, .choice:not(:disabled), input:not([type=checkbox]), .cbtn.yellow:not(:disabled)'));
+  // Keep the backup hidden until a deliberate choice, even if Enter repeats.
+  modal(veil, () => veil.querySelector<HTMLElement>('.pact-privacy, .pact-hide, .cbtn.big:not(:disabled), .choice:not(:disabled), input:not([type=checkbox]), .cbtn.yellow:not(:disabled)'));
   let offs: (() => unknown)[] = [];
-  function close() { revealed = spoken = passTyped = ''; offs.forEach((f) => f()); if (seekClaim) releaseClaim(seekClaim); veil.remove(); open = null; document.removeEventListener('keydown', esc); window.removeEventListener('hashchange', close); }
+  function close() {
+    revealed = spoken = passTyped = '';
+    offs.forEach((f) => f());
+    if (seekClaim) releaseClaim(seekClaim);
+    veil.remove(); open = null;
+    document.removeEventListener('keydown', esc);
+    document.removeEventListener('visibilitychange', privateAgain);
+    window.removeEventListener('hashchange', close);
+  }
   const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('.ask')) close(); };
 
   type Mode = 'choose' | 'speak' | 'keep' | 'clan' | 'words' | 'pass';
@@ -85,14 +112,15 @@ export function openPact(start?: unknown) {
   let seekClaim = '';
   let markOpen = false;
 
-  const head = (title: string, color = 'var(--pink)') => h('div', { class: 'dlg-head' },
+  const head = (title: string, color = 'var(--pink)', showHide = false) => h('div', { class: 'dlg-head' },
     h('h2', { id: 'pact-title', style: { color } }, title),
+    showHide ? h('button', { type:'button', class:'cbtn small pact-hide', onclick:hideBackup }, glyph('hide', 18), 'HIDE') : null,
     h('button', { type: 'button', class: 'x', 'aria-label': 'Close', onclick: close }, glyph('close', 20, '#FFF8E7')));
   // a step passed is ✓ only if it was done: WORDS put off with LATER stays open (a warning, not a tick)
   const road = (at: number) => h('ol', { class: 'steps', 'aria-label': 'Steps' },
     ...STEPS.map(([t, g], i) => {
       const skipped = i < at && t === 'WORDS' && !wallet.backedUp;
-      return h('li', { class: skipped ? 'skipped' : i < at ? 'done' : i === at ? 'now' : '', 'aria-current': i === at ? 'step' : null, title: skipped ? 'WORDS NOT KEPT' : undefined },
+      return h('li', { class: skipped ? 'skipped' : i < at ? 'done' : i === at ? 'now' : '', 'aria-current': i === at ? 'step' : null, title: skipped ? 'WORDS NOT KEPT' : undefined, 'aria-label': skipped ? 'Words not saved' : undefined },
         glyph(skipped ? 'warn' : i < at ? 'done' : g, 22, skipped ? '#FF2E88' : '#0A0612'), t);
     }));
   const errLine = () => (err ? h('p', { role: 'alert', style: { margin: '10px 0 0' } }, h('span', { class: 'refusal' }, speak(err))) : '');
@@ -101,10 +129,21 @@ export function openPact(start?: unknown) {
     if (revealing) return;
     if (!wallet.deviceSealed && passphrase == null) { passNext = next; mode = 'pass'; err = ''; queueMicrotask(paint); return; }
     revealing = true;
-    try { revealed = await wallet.revealPhrase(passphrase ?? ''); mode = next; err = ''; }
+    try {
+      const value = await wallet.revealPhrase(passphrase ?? '');
+      if (veil.isConnected && (next !== 'keep' || (!document.hidden && (mode === 'keep' || mode === 'pass')))) {
+        revealed = value; mode = next; err = '';
+      }
+    }
     catch (e) { err = (e as Error).message; }
     revealing = false; paint();
   }
+
+  function hideBackup() { revealed = ''; ticked = false; err = ''; paint(); }
+  function privateAgain() {
+    if (document.hidden && mode === 'keep' && revealed) hideBackup();
+  }
+  function continueToClan() { revealed = ''; ticked = false; err = ''; mode = 'clan'; paint(); }
 
   function wordsPanel(doneLabel: string, onDone: () => void, later?: () => void) {
     const kept = h('input', { type: 'checkbox', id: 'kept', checked: ticked }) as HTMLInputElement;
@@ -114,10 +153,11 @@ export function openPact(start?: unknown) {
     return [
       h('p', { class: 'pact-intro' }, `Write down all ${words.length} words in order and keep them private. You’ll need them to recover your Paw on another device.`),
       h('div', { class: 'words', 'data-raw': '' }, ...words.map((w, i) => h('span', null, h('i', null, String(i + 1)), w))),
-      h('p', { class: 'row', style: { margin: '4px 0', gap: '8px' } }, glyph('warn', 22, '#FF2E88'), h('span', { class: 'boomtxt', style: { fontSize: '20px', color: 'var(--pink)' } }, 'NEVER SHARE')),
-      h('div', { class: 'row' },
+      h('div', { class: 'row pact-copy' },
+        h('strong', null, glyph('warn', 20), 'NEVER SHARE'),
         h('button', { type: 'button', class: 'cbtn small', onclick: () => {
-          navigator.clipboard?.writeText(revealed).then(() => toast('COPIED', 'player'), () => toast('NO COPY', 'warn'));
+          if (!navigator.clipboard) { toast('NO COPY', 'warn'); return; }
+          navigator.clipboard.writeText(revealed).then(() => toast('COPIED', 'player'), () => toast('NO COPY', 'warn'));
         } }, glyph('copy', 18, '#0A0612'), 'COPY')),
       h('label', { class: 'check', for: 'kept' }, kept, h('span', null, 'I SAVED MY WORDS')),
       h('div', { class: 'row between', style: { marginTop: '10px' } },
@@ -142,9 +182,9 @@ export function openPact(start?: unknown) {
     if (!clans.length) return h('div', { class: 'row' }, h('span', null, 'No clans in reach.'),
       h('button', { type: 'button', class: 'cbtn small', onclick: () => { clans = null; paint(); } }, 'TRY AGAIN'));
     const flag = h('i', { style: { background: clanColor(clan) } });
-    const select = h('select', { id: 'choose-clan', 'aria-label': 'Clan', disabled: busy },
+    const select = h('select', { id: 'choose-clan', 'aria-label': 'Clan', 'aria-describedby':'clan-hint', disabled: busy },
       ...clans.map((g) => h('option', { value: g.id, selected: clan === g.id },
-        clanName(g.id, g.meta?.name) + (g.id === DEFAULT_GUILD ? ' · Recommended' : ''))));
+        (g.id === DEFAULT_GUILD ? '★ ' : '') + clanName(g.id, g.meta?.name))));
     select.onchange = () => {
       clan = select.value;
       flag.style.background = clanColor(clan);
@@ -168,7 +208,7 @@ export function openPact(start?: unknown) {
     const at = was instanceof HTMLInputElement || was instanceof HTMLTextAreaElement ? was : null;
     const keep = at && body.contains(at) && at.id ? { id: at.id, s: at.selectionStart, e: at.selectionEnd } : null;
     const before = body.querySelector('#pact-title')?.textContent;
-    draw();
+    keepFocus(body, draw);
     if (before !== body.querySelector('#pact-title')?.textContent) body.parentElement!.scrollTop = 0;
     const back = keep && document.getElementById(keep.id);
     if (back instanceof HTMLInputElement || back instanceof HTMLTextAreaElement) { back.focus(); try { back.setSelectionRange(keep!.s, keep!.e); } catch { /* not text */ } }
@@ -227,8 +267,10 @@ export function openPact(start?: unknown) {
     if (joinedHere && a?.playerId && empire.commander?.planetId && wallet.unlocked) {
       const clanWord = (job?.guildName || clanOf(empire.commander.guildId || clan)).toUpperCase();
       body.append(head('DEN FOUND!', 'var(--yellow)'), road(4),
-        h('div', { class: 'row center', style: { margin: '6px 0 12px' } }, kinIcon(1, 140, { crown: true })),
-        h('p', { class: 'boomtxt', style: { fontSize: '30px', margin: '0', textAlign: 'center' } }, `${worldLabel(job?.name || name || empire.commander.name).toUpperCase()} · ${worldLabel(clanWord)}`),
+        h('div', { class:'pact-homecoming' },
+        h('div', { class:'pact-welcome' }, chiefPortrait(), kinIcon(1, 140, { crown: true }),
+          h('strong', null, worldLabel(job?.name || name || empire.commander.name).toUpperCase()),
+          h('span', { class:'pact-banner' }, glyph('clan',17), worldLabel(clanWord))),
         h('p', { class: 'pact-intro', style: { textAlign: 'center' } }, 'Sun Lion says, “Scout in Hunt. I’ll bravely guard the Den from here.”'),
         h('div', { class: 'row center', style: { marginTop: '16px' } },
           h('button', { type: 'button', class: 'cbtn big yellow', onclick: () => {
@@ -236,7 +278,7 @@ export function openPact(start?: unknown) {
             close();
             if (location.hash === '#/den') window.dispatchEvent(new HashChangeEvent('hashchange')); else location.hash = '#/den';
           } }, glyph('den', 30, '#0A0612'), 'ENTER DEN')),
-        !wallet.backedUp ? h('div', { class: 'row center', style: { marginTop: '14px' } }, glyph('warn', 22, '#FF2E88'), h('button', { type: 'button', class: 'cbtn small pink', onclick: () => void reveal('words') }, 'KEEP WORDS')) : '');
+        !wallet.backedUp ? h('div', { class: 'row center', style: { marginTop: '14px' } }, glyph('warn', 22, '#FF2E88'), h('button', { type: 'button', class: 'cbtn small pink', onclick: () => void reveal('words') }, 'KEEP WORDS')) : ''));
       return;
     }
 
@@ -291,13 +333,13 @@ export function openPact(start?: unknown) {
       const guest = h('button', { type: 'button', class: 'choice pact-guest', disabled: busy, onclick: () => {
         rememberGuest();
         close(); location.hash = '#/nook';
-      } }, glyph('nook', 40, '#472a74'), h('span', null, 'PLAY AS GUEST', h('small', null, 'Meet a pal in your Nook. No Paw needed.')));
+      } }, glyph('nook', 40, '#472a74'), h('span', null, 'PLAY AS GUEST', h('small', null, 'Solo fun. No Paw needed.')));
       const choices = h('div', { class:'pact-start' + (solo ? ' solo-first' : '') },
           solo ? guest : null,
           h('button', { type: 'button', class: 'choice main-choice', disabled: busy, onclick: async () => {
             if (solo) loadNames();
             busy = true; paint();
-            try { if (wallet.state === 'empty') await wallet.createInstant(); revealed = await wallet.revealPhrase(''); mode = 'keep'; audio.pop(); }
+            try { if (wallet.state === 'empty') await wallet.createInstant(); mode = 'keep'; audio.pop(); }
             catch (e) { err = (e as Error).message; }
             busy = false; paint();
           } }, glyph('paw', 40, '#0A0612'), h('span', null, busy ? 'MAKING…' : 'NEW PAW', h('small', null, 'Create a key on this browser.'))),
@@ -307,7 +349,8 @@ export function openPact(start?: unknown) {
           } }, glyph('words', 40, '#0A0612'), h('span', null, 'I HAVE WORDS', h('small', null, 'Restore my existing Paw.'))),
           solo ? null : guest);
       body.append(head(solo ? 'PLAY YOUR WAY' : 'JOIN LIVE', 'var(--yellow)'),
-        h('p', { class: 'pact-intro' }, 'A Paw is your key to a live clan, a Den and raids against other players.'),
+        solo ? guide(8, 'Boulder Boar', 'Meet me in your Nook! For live clan raids, bring a Paw.') :
+          guide(1, 'Sun Lion', 'You lead, I guard! A Paw unlocks a clan, a Den and raids against other players.'),
         choices,
         h('div', { class: 'pact-foot' }, h('span', null, NET === 'MAINNET' ? 'MAINNET' : NET + ' · NO MONEY'),
           h('a', { href: '#/den', onclick: close }, 'PEEK AT A DEN', glyph('go', 15))),
@@ -334,38 +377,77 @@ export function openPact(start?: unknown) {
     }
 
     if (mode === 'keep') {
-      if (!revealed) { void reveal('keep'); body.append(head('WORDS', 'var(--pink)'), road(1), h('p', { class: 'boomtxt', style: { fontSize: '24px' } }, 'READING…')); return; }
-      body.append(head('KEEP WORDS', 'var(--pink)'), road(1),
-        ...wordsPanel('NEXT', () => { revealed = ''; mode = 'clan'; paint(); }, () => { revealed = ''; mode = 'clan'; paint(); }));
+      body.append(head('KEEP WORDS', 'var(--pink)', !!revealed), road(1));
+      if (!revealed) {
+        body.append(
+          guide(4, 'Keep these private', 'Anyone with your recovery words can use your Paw. Never share them.'),
+          h('div', { class:'pact-privacy', tabindex:-1, role:'group', 'aria-label':'Your words are hidden' },
+            h('p', null, 'When you’re alone, show your words and write them down in order.'),
+            h('p', null, 'Skip for now? Clearing this browser could cost you your Paw. Save them later from the Paw menu.')),
+          h('div', { class:'pact-privacy-actions' },
+            h('button', { type:'button', class:'cbtn paper small', disabled:busy || revealing, onclick:continueToClan }, 'LATER'),
+            h('button', { type:'button', class:'cbtn yellow', disabled:busy || revealing, onclick:() => void reveal('keep') },
+              glyph('show', 20), revealing ? 'READING…' : 'SHOW WORDS')),
+          errLine());
+      } else body.append(...wordsPanel('NEXT', continueToClan, continueToClan));
       return;
     }
 
     // clan: a paw, no chief yet
-    const rule = h('p', { class: 'tag', id: 'name-rule', style: { margin: '2px 0 0' } });
-    const go = h('button', { type: 'button', class: 'cbtn big yellow', style: { width: '100%', marginTop: '16px' }, onclick: join }) as HTMLButtonElement;
+    const rule = h('p', { id:'name-rule', role:'status' });
+    const hint = h('span', { id:'clan-hint' });
+    const alias = h('strong');
+    const badge = h('span', { class:'pact-banner' });
+    const pass = h('div', { class:'pact-pass', 'aria-hidden':'true' },
+      chiefPortrait(), h('div', null, alias, badge), h('i', null, glyph('prowl', 26)));
+    const go = h('button', { type: 'button', class: 'cbtn big yellow', 'aria-describedby':'pact-consent', onclick: join });
     const check = () => {
       const why = nameProblem(name);
-      rule.textContent = why === 'empty' ? '3–20 · A-Z 0-9 _ -' : why || 'GOOD NAME';
-      rule.style.color = why && why !== 'empty' ? 'var(--pink)' : !why ? '#1a8a1a' : '';
-      go.disabled = busy || joinedHere || !clan || !!why;
-      clear(go); go.append(glyph('clan', 28, '#0A0612'), busy || joinedHere ? 'JOINING…' : !clan ? 'PICK CLAN' : why === 'empty' ? 'NAME FIRST' : why ? why : 'JOIN & FIND DEN');
+      const invalid = !!why && why !== 'empty';
+      const selected = clans?.find(g => g.id === clan);
+      const ready = !!selected;
+      pass.style.setProperty('--flag', selected ? clanColor(selected.id) : 'var(--yellow)');
+      alias.textContent = !why ? worldLabel(name) : 'Your Chief';
+      alias.classList.toggle('long', name.length > 12);
+      badge.textContent = selected ? clanName(clan, selected.meta?.name) : clans ? 'No clan selected' : 'Finding clans…';
+      hint.textContent = selected?.id === DEFAULT_GUILD ? '★ Recommended' : '';
+      nameIn.setAttribute('aria-invalid', String(invalid));
+      rule.className = invalid ? 'invalid' : !why ? 'valid' : '';
+      rule.textContent = why === 'empty' ? '3–20 characters · A–Z, 0–9, _ or -'
+        : why === '3+ LETTERS' ? 'Use 3+ letters or digits'
+        : why === 'NAME TAKEN' ? 'Name taken · Try the dice'
+        : why || '✓ Name fits';
+      go.disabled = busy || joinedHere || !ready || !!why;
+      clear(go); go.append(glyph('clan', 24, '#0A0612'), busy || joinedHere ? 'JOINING…' : !ready ? 'PICK CLAN' : why === 'empty' ? 'NAME FIRST' : why ? 'CHECK NAME' : 'JOIN & FIND DEN');
     };
-    const nameIn = h('input', { id: 'chief-name', value: name, maxLength: 20, autocomplete: 'nickname', placeholder: 'VexTail', 'aria-describedby': 'name-rule', oninput: (e: Event) => {
+    const nameIn = h('input', { id: 'chief-name', value: name, maxLength: 20, autocomplete: 'nickname', autocorrect:'off', autocapitalize:'off', placeholder: 'VexTail', 'aria-describedby': 'name-rule pact-consent', disabled: busy || joinedHere, oninput: (e: Event) => {
       const el = e.target as HTMLInputElement;
       const fixed = el.value.replace(/\s/g, '_');
       if (fixed !== el.value) { const at = el.selectionStart; el.value = fixed; el.setSelectionRange(at, at); }
       name = fixed; check();
-    }, onkeydown: (e: KeyboardEvent) => { if (e.key === 'Enter' && !go.disabled) { e.preventDefault(); void join(); } } }) as HTMLInputElement;
-    const roll = h('button', { type: 'button', class: 'cbtn small', 'aria-label': 'Random name', onclick: () => { name = pick(FIRST) + pick(LAST); nameIn.value = name; check(); audio.click(); } }, glyph('dice', 20, '#0A0612'));
+    }, onkeydown: (e: KeyboardEvent) => { if (e.key === 'Enter' && !e.isComposing && !go.disabled) { e.preventDefault(); void join(); } } });
+    nameIn.spellcheck = false;
+    const roll = h('button', { type:'button', class:'cbtn small', 'aria-label':'Random name', title:'Roll a name', disabled:busy || joinedHere, onclick: () => {
+      // Avoid known duplicates even when many Chiefs have already rolled.
+      for (let i = 0; i < 24; i++) {
+        const suggestion = pick(FIRST) + pick(LAST) + (i < 6 ? '' : String(10 + Math.floor(Math.random() * 990)));
+        if (skeleton(suggestion) === skeleton(name) || nameProblem(suggestion)) continue;
+        nameIn.value = name = suggestion; check();
+        rule.textContent = '✓ ' + name + ' · Rolled';
+        audio.click(); return;
+      }
+      rule.textContent = 'Out of ideas · Try another name';
+    } }, glyph('dice', 24, '#0A0612'));
     body.append(head('CHOOSE YOUR CLAN', 'var(--pink)'), road(2),
-      h('div', { class: 'field' }, h('label', { for: 'chief-name' }, 'NAME'), h('div', { class: 'row', style: { flexWrap: 'nowrap', gap: '8px' } }, nameIn, roll), rule),
-      h('p', { class: 'tag', style: { margin: '14px 0 6px' } }, 'CLAN'),
-      clanPicker(check),
-      h('p', { class: 'pact-intro' }, 'Your Paw signs the join request and claims a den. Your name is public. Pause device work anytime in Howl.'),
-      go, errLine());
+      h('div', { class:'pact-clan' }, pass,
+        h('div', { class:'field' }, h('label', { for:'chief-name' }, 'PUBLIC NAME'), h('div', { class:'row' }, nameIn, roll), rule),
+        h('div', { class:'pact-pick' }, h('label', { for:'choose-clan' }, 'CLAN', hint), clanPicker(check)),
+        h('p', { id:'pact-consent' }, 'Your name is public. Clans share Glow. Your Paw signs to join and claim a Den. Pause device work anytime in Howl.'),
+        go), errLine());
     check();
   }
   offs = [wallet.onChange(() => paint()), enlisting.onChange(() => paint()), empire.onChange(() => paint()), txq.onChange(() => { if (joinedHere) paint(); })];
   document.addEventListener('keydown', esc);
+  document.addEventListener('visibilitychange', privateAgain);
   window.addEventListener('hashchange', close);
 }

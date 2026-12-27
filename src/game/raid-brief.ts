@@ -26,6 +26,15 @@ export function riskAtHome(n:number) {
   return n ? pile(n)+' left exposed at home.' : 'No shards at home. Your king still leaves.';
 }
 
+/** Count only the other fighters who can already reach the king. A rival
+ * can still move, wake up or return, so zero is never a safety guarantee. */
+export function snatchThreats(p:PlayerState,f:PlayerState) {
+  const king=wyrmOf(p);
+  if(!king || !alive(king) || !f.fleet || f.fleet.status==='away') return [];
+  return [...f.structs.values()].filter(s=>s.id!==f.fleet!.commandStruct &&
+    s.type?.category==='fleet' && alive(s) && s.online && reach(s,king).weapon);
+}
+
 export function firstLook(p:PlayerState, f:PlayerState, actor:OwnedStruct|undefined, mark:OwnedStruct|undefined,
   fc:Forecast|null, pulse:number):{kind:Readiness;title:string;tip:string;detail:string;send:boolean} {
   const kind:Readiness=readyToLeave(p,f);
@@ -70,7 +79,7 @@ export function firstLook(p:PlayerState, f:PlayerState, actor:OwnedStruct|undefi
 // refreshed copy of an unchanged report should not dismiss the question.
 export function orderContext(p:PlayerState, f:PlayerState) {
   const pack=(s:PlayerState)=>[s.playerId,s.planetId,s.planet?.Planet.owner,s.fleetId,s.fleet?.status,
-    s.fleet?.locationId,s.target?.Planet.id,s.target?.Planet.owner,s.fleet?.commandStruct,s.online,s.ore,s.planet?.Planet.locationListCount,
+    s.fleet?.locationId,s.target?.Planet.id,s.target?.Planet.owner,s.fleet?.commandStruct,s.online,s.ore,s.planet?.planetAttributes?.planetaryShield,s.planet?.Planet.locationListCount,
     s.planet?.Planet.locationListExtra, [...s.structs.values()].map(u=>[
       u.id,u.typeId,u.ambit,u.built,u.online,u.hidden,u.health,u.destroyed,u.protectedStructIndex,u.defenders,
     ])];
@@ -79,10 +88,11 @@ export function orderContext(p:PlayerState, f:PlayerState) {
 
 export function flightArt(p:PlayerState,f:PlayerState,kind:Readiness,a?:OwnedStruct) {
   const ourKing=wyrmOf(p), rival=wardKeeper(f);
-  const actor=a && alive(a) && kind==='guarded'?a:ourKing;
+  const escort=ourKing && alive(ourKing) && guardsOf(ourKing,p)[0];
+  const actor=!escort && a && alive(a) && kind==='guarded'?a:ourKing;
   const guard=rival && guardsOf(rival,f).find(g=>g.ambit===rival.ambit);
   return {actor:actor && alive(actor)?actor.typeId:undefined,asleep:!actor?.online,king:actor?.id===ourKing?.id,
-    rival:rival?.typeId,guard:guard?.typeId,treasure:f.ore>0,blocked:kind!=='open'&&kind!=='guarded'};
+    escort:escort?escort.typeId:undefined,rival:rival?.typeId,guard:guard?.typeId,treasure:f.ore>0,blocked:kind!=='open'&&kind!=='guarded'};
 }
 
 /** A missing visiting report is possible. A conflicting one should

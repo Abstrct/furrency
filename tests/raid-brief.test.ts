@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { typeOf } from '../src/data/catalogue';
 import type { OwnedStruct, PlayerState } from '../src/game/empire';
-import { atDen, clearSky, firstLook, flightArt, orderContext, pile, pulseGap, readyToLeave, riskAtHome } from '../src/game/raid-brief';
+import { atDen, clearSky, firstLook, flightArt, orderContext, pile, pulseGap, readyToLeave, riskAtHome, snatchThreats } from '../src/game/raid-brief';
 import { forecast, reach } from '../src/game/war';
 
 function unit(id:number, typeId:number) {
@@ -53,6 +53,20 @@ assert(!clearSky(visiting,{...f,fleet:null}));
 assert(!clearSky(visiting,{...f,structs:new Map()}));
 assert(!clearSky(visiting,null));
 assert(!clearSky(null,elsewhere));
+assert.deepEqual(snatchThreats(me,f),[cover]);
+assert.deepEqual(snatchThreats(me,elsewhere),[]);
+lion.defenders.push(boar.id);
+assert.equal(flightArt(me,f,'guarded',boar).escort,8);
+boar.online=false;
+assert.equal(flightArt(me,f,'guarded',boar).escort,undefined);
+boar.online=true;
+lion.defenders=[];
+cover.online=false;
+assert.deepEqual(snatchThreats(me,f),[]);
+cover.online=true;
+king.destroyed=true;
+assert.deepEqual(snatchThreats(me,f),[cover]);
+king.destroyed=false;
 
 const key=orderContext(me,f);
 assert.equal(orderContext({...me,readAt:Date.now(),readHeight:321},f),key);
