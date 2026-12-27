@@ -163,14 +163,14 @@
 /* Stack controls beside the arena on a short phone. With the full dock
  * underneath, each of the four lanes can shrink to less than a fingertip. */
 @media (orientation:landscape) and (max-height:440px) and (min-width:530px) {
-  .prowl-view:not(:has(.raid-banner)) { --dock:clamp(238px,40%,345px); background:#171330; }
-  .prowl-view:not(:has(.raid-banner)) .stage { width:calc(100% - var(--dock)); }
-  .prowl-view:not(:has(.raid-banner)) .warbar {
+  .prowl-view:not(:has(.raid-banner:not(.prize))) { --dock:clamp(238px,40%,345px); background:#171330; }
+  .prowl-view:not(:has(.raid-banner:not(.prize))) .stage { width:calc(100% - var(--dock)); }
+  .prowl-view:not(:has(.raid-banner:not(.prize))) .warbar {
     left:calc((100% - var(--dock))/2); max-width:calc(100% - var(--dock) - 4px); gap:3px;
   }
   .prowl-view .warbar .chip { font-size:13px!important; }
   .prowl-view .warbar button { font-size:15px; }
-  .prowl-view:not(:has(.raid-banner)) .strike {
+  .prowl-view:not(:has(.raid-banner:not(.prize))) .strike {
     top:0; bottom:0; left:auto; right:0; transform:none; width:var(--dock); overflow-y:auto;
     padding:5px 6px 10px; flex-flow:column nowrap; gap:6px; justify-content:safe center;
     background:radial-gradient(ellipse at top,#302b59,#13112f); border-left:2px solid #070922;
@@ -196,4 +196,40 @@
   .prowl-village { font-size:15px; padding-inline:4px; }
   .prowl-return { padding-inline:3px!important; }
   .tactic-links .tactic-practice { font-size:16px; }
+}
+
+.tactic-open small { color: var(--paper); font: 900 10px/1.1 var(--ui); letter-spacing: .06em; }
+.tactic-open:hover small { color: var(--ink); }
+.tactic-pulse {
+  display: grid; align-items: center; gap: 7px; grid-template-columns: auto auto 1fr;
+  background: #09112c; padding: 8px 10px; border-radius: 9px; margin-bottom: 12px;
+  color: var(--yellow); font: 20px/1 var(--boom);
+}
+.tactic-pulse span { color: #f1ebff; font: 800 13px/1.25 var(--ui); }
+.raid-after { overflow-wrap: anywhere; }
+.raid-after span { font-size: .92em; color: #d6d9ff; }
+.raid-after p { margin: 3px 0 0; }
+.raid-banner.prize:is(.empty,.retreat,.defeat) {
+  border-color: var(--cyan);
+  background: radial-gradient(ellipse at top,#034e80,#131634 85%);
+}
+.raid-banner.prize.defeat { border-color: var(--orange); background: radial-gradient(ellipse at top,#743154,#181737 85%); }
+.raid-banner.prize:is(.empty,.retreat,.defeat) strong { color: var(--paper); }
+@media (max-width: 420px), (max-height: 480px) {
+  .tactic-open { flex-wrap: wrap; max-width: 86px; justify-content: center; gap: 2px; }
+  .tactic-open small { display: block; width: 100%; font-size: 9px; }
+  .tactic-pulse { padding: 7px; gap: 4px; font-size: 17px; }
+  .tactic-pulse span { font-size: 12px; }
+  .raid-banner.prize strong { font-size: 27px; }
+}
+.tactic-sheet .tactic-home { color: #ffe1a4; }
+body[data-route=prowl] .sign:not(:has(.sign-b)) { pointer-events: none; }
+@media (orientation: landscape) and (max-height: 440px) and (min-width: 530px) {
+  .prowl-view .raid-banner.prize { display: flex; gap: 5px; }
+  .prowl-view .raid-banner.prize strong { font-size: 24px; }
+  .prowl-view .raid-banner.prize .raid-choices {
+    display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px; width: 100%;
+  }
+  .prowl-view .raid-banner.prize .raid-choices .cbtn { padding-inline: 3px; font-size: 16px; gap: 4px; }
+  .prowl-view .raid-banner.prize .raid-choices .raid-link:nth-child(3) { grid-column: 1/-1; }
 }

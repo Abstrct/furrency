@@ -8,6 +8,7 @@ import { audio } from '../core/audio';
 import { beastName } from '../lore';
 import { inRealm } from '../game/war';
 import { wallet } from '../wallet/wallet';
+import { enlisting } from '../game/enlist';
 import { bestGoals, readFestival, saveStars, sessionFestival, watchFestival } from '../game/lantern';
 import { scoutPath } from '../game/scout-path';
 import { capers, goals, nextGoal, phase, practiceHowl, practiceStrike, preview, recovery, rehearse, stars, type Rehearsal } from '../game/practice';
@@ -17,7 +18,7 @@ const fresh = (chapter: number): Turn => ({ board: rehearse(chapter), striker: 0
 
 export function practice(ctx: Ctx): Screen {
   const route = scoutPath(ctx.param);
-  const el = h('div', { class: 'screen scrolls drill' + (route.village ? ' drill-parade' : '') });
+  const el = h('div', { class: 'screen scrolls drill' + (route.village ? ' drill-parade' : ctx.param === 'den' ? ' drill-den' : '') });
   const stage = h('div', { class: 'drill-stage' });
   const status = h('p', { class: 'sr', role: 'status' });
   const guide = h('dialog', { class: 'drill-goals', 'aria-label': 'Star guide' });
@@ -42,12 +43,19 @@ export function practice(ctx: Ctx): Screen {
     if (guide.open) guidePage();
   }
   let stopScores = watchFestival(player, refreshBest);
+  let joining = ctx.param === 'den' && enlisting.running ? enlisting.current : null;
   function changePlayer() {
     if (owner() === player) return;
-    clearTimeout(timer); timer = 0;
-    stage.classList.remove('drill-impact');
-    stack.length = 0; turn = fresh(0);
-    guide.close(); status.textContent = '';
+    // A guest may be halfway through practice when their first Chief
+    // appears. Keep this turn only for the exact join they started with.
+    const sameJoin = !player && owner() && joining && joining === enlisting.current && joining.index === wallet.active?.index;
+    joining = null;
+    if (!sameJoin) {
+      clearTimeout(timer); timer = 0;
+      stage.classList.remove('drill-impact');
+      stack.length = 0; turn = fresh(0);
+      guide.close(); status.textContent = '';
+    }
     stopScores(); player = owner(); stopScores = watchFestival(player, refreshBest);
     refreshBest();
   }
@@ -202,7 +210,8 @@ export function practice(ctx: Ctx): Screen {
           'aria-pressed': String(i === chapter), onclick: () => start(i),
         }, best[i] ? '★' + best[i] : '0' + (i + 1)))),
         h('div', { class: 'drill-links' },
-          route.village ? h('a', { href: '#/lantern' }, 'VILLAGE') : null,
+          route.village ? h('a', { href: '#/lantern' }, 'VILLAGE') :
+            ctx.param === 'den' ? h('a', { href: '#/den', 'aria-label': 'Return to your Den' }, 'DEN') : null,
           h('a', { href: route.link('hunt'), 'aria-label': route.target ? 'Back to scout report' : 'Go to Hunt' },
             route.target ? 'REPORT' : won ? 'SCOUT' : 'HUNT', glyph('go', 17)))),
       h('header', null, h('h1', null, story.title.toUpperCase()), h('p', null, intro(chapter))),

@@ -1,5 +1,5 @@
 /* The Gate. No continuous canvas and no full roster download on the title screen. */
-import { worldLabel } from '../lore';
+import { beastName, worldLabel } from '../lore';
 import { h, svg, stable } from '../core/dom';
 import type { Ctx, Screen } from './types';
 import { glyph, type GlyphName } from '../ui/glyphs';
@@ -9,7 +9,9 @@ import { audio } from '../core/audio';
 import { grass } from '../grass/grass';
 import { roster } from '../net/roster';
 import { soundControls } from '../ui/audio-controls';
-import { readHome } from '../game/home';
+import { drawLantern } from '../art/paper-lantern';
+import { openPact } from '../ui/pact';
+import { gateProgress } from './gate-progress';
 import { enlisting } from '../game/enlist';
 import './gate.css';
 
@@ -36,7 +38,18 @@ export function gate(ctx: Ctx): Screen {
   const status = h('span', { class: 'gate-status' });
   const height = h('b');
   const beat = h('span', { class: 'gate-beat', hidden: true }, glyph('pulse', 20), 'BEAT ', height);
-  const info = h('div', { class: 'gate-info' }, status, beat);
+  const what = h('p');
+  const guide = h('dialog', { class: 'gate-guide', 'aria-labelledby': 'gate-guide-title' },
+    h('div', null, h('h2', { id:'gate-guide-title' }, 'Playing solo'),
+      h('button', { type:'button', 'aria-label':'Close', onclick:() => guide.close() }, glyph('close', 22))),
+    what,
+    h('p', null, 'Your Nook, Lantern Night, practice and the Arcade are solo games. Solo scores stay on this device.'),
+    h('nav', null, h('a', { href:'#/nook' }, glyph('nook',21), 'My Nook'),
+      h('a', { href:'#/lantern' }, glyph('star',21), 'Lantern Night')),
+    h('small', null, 'For next time, open More in your Nook while online. Choose Offline play if available, then reopen once the files are saved.'));
+  guide.addEventListener('click', e => { if (e.target === guide) guide.close(); });
+  const info = h('button', { type:'button', class: 'gate-info', 'aria-haspopup':'dialog', onclick:() => guide.showModal() },
+    status, beat, h('b', { 'aria-hidden':'true' }, '?'));
   const fullscreen = h('button', { class: 'ibtn', type: 'button', onclick: async () => {
     try {
       if (document.fullscreenElement) await document.exitFullscreen();
@@ -65,35 +78,71 @@ export function gate(ctx: Ctx): Screen {
     window.setTimeout(() => word.remove(), 850);
   } });
   const menu = h('div', { class: 'gate-menu' });
+  const tag = h('div', { class:'gate-tag' });
   function paintMenu() {
+    const player = wallet.active?.playerId;
+    const sworn = !!player && wallet.unlocked;
+    const guest = !player && wallet.state === 'empty' && !enlisting.running;
+    // A locked Paw and an unfinished sign-up get no other profile's greeting.
+    const progress = sworn || guest ? gateProgress(player) : null;
+    const returning = guest && !!progress?.returning;
+    stable(tag, (box) => {
+      if (!progress?.count) {
+        const hello = progress?.name ? 'Hey, ' + progress.name + '!' : returning || sworn ? 'Welcome back!' : 'Be the Alpha';
+        box.append(h('p', null, hello));
+        return;
+      }
+      const friends = progress.missing.map(id => beastName(id).split(' ').pop()!.toLowerCase());
+      const task = friends.length ? 'Find ' + friends.map(n => n[0].toUpperCase() + n.slice(1)).join(', ') : 'Start the parade!';
+      box.append(h('a', { class:'gate-trail', href:'#/lantern' },
+        h('canvas', { width:112, height:112, 'aria-hidden':'true' }),
+        h('span', null, h('b', null, 'Lantern Night · ' + progress.count + '/5'), h('small', null, task)), glyph('go', 22)));
+    });
+    const canvas = tag.querySelector('canvas');
+    if (canvas && progress) {
+      const c = canvas.getContext('2d')!;
+      c.clearRect(0,0,112,112);
+      drawLantern(c, progress.lantern, 56, 49, 80, true, 58);
+    }
     stable(menu, (box) => {
-      const sworn = !!wallet.active?.playerId && wallet.unlocked;
-      const guest = wallet.state === 'empty' && !enlisting.running ? readHome() : null;
-      const returning = !!guest && (guest.pastimes > 0 || guest.hearts.some(n => n > 0) || guest.stamps.length > 0);
-      const text = returning ? 'Continue' : sworn ? 'Enter den' : wallet.state === 'locked' ? 'Unlock paw' : enlisting.running ? 'Joining…' : wallet.unlocked ? 'Continue' : 'Play now';
+      const text = sworn ? 'Enter den'
+        : returning ? (progress?.count ? 'My Nook' : 'Continue')
+        : wallet.state === 'locked' ? 'Unlock paw'
+        : enlisting.running ? 'Joining…'
+        : wallet.unlocked ? 'Continue' : 'Play now';
       const play = svg('<svg viewBox="0 0 34 36" aria-hidden="true"><path fill="#fff9de" stroke="#160e29" stroke-linejoin="round" stroke-width="4" d="M5 4Q5 1 9 3L30 16Q33 18 30 20L9 33Q5 35 5 31Z"/></svg>');
       box.append(
-        h('button', { type: 'button', class: 'gate-play', onclick: () => { audio.click('pop'); if (returning) ctx.go('#/nook'); else if (sworn) ctx.go('#/den'); else ctx.pact(); } }, play, text),
+        h('button', { type: 'button', class: 'gate-play', onclick: () => {
+          audio.click('pop');
+          if (returning) ctx.go('#/nook');
+          else if (sworn) ctx.go('#/den');
+          else if (guest) openPact('play');
+          else ctx.pact();
+        } }, play, text),
         h('div', { class: 'gate-links' },
           h('a', { href: '#/chief' }, glyph('shirt', 26, 'var(--cyan)'), sworn || returning ? 'My Chief' : 'Make a Chief'),
-          returning ? h('button', { type: 'button', onclick: () => ctx.pact() }, glyph('paw',24,'#ff93bb'), 'Join live') : h('a', { href: '#/nook' }, glyph('nook', 26, '#ff93bb'), 'My Nook')));
+          guest ? h('button', { type: 'button', class:'gate-live', onclick: () => ctx.pact() }, glyph('paw',24,'#ff93bb'), 'Join live') : h('a', { href: '#/nook' }, glyph('nook', 26, '#ff93bb'), 'My Nook')));
     });
   }
   const branding = h('div', { class: 'gate-brand' },
     h('h1', null, h('img', { alt: 'Furrency', src: import.meta.env.BASE_URL + 'furrency.svg', draggable: false, width: 900, height: 279 })),
-    h('p', null, 'Be the Alpha'));
+    tag);
   const activity = h('div', { class: 'gate-news' });
   const foot = h('footer', { class: 'gate-foot' }, activity,
     h('a', { href: '#/glyphs', class: 'gate-help', 'aria-label': 'How to play' }, glyph('book', 23), h('span', null, 'How to play')),
     h('a', { href: '#/arcade', class: 'gate-rush' }, glyph('arcade', 26, 'var(--yellow)'), 'Arcade', glyph('go', 16)));
   const el = h('div', { class: 'screen gate' }, hero, glints, h('header', null, info, tools),
-    h('div', { class: 'gate-main' }, branding, menu), roar, foot);
+    h('div', { class: 'gate-main' }, branding, menu), roar, foot, guide);
 
   const paintLink = () => {
     const state = live.state;
     if (status.dataset.link !== state) {
       status.dataset.link = state;
       status.replaceChildren(h('i'), state === 'live' ? 'Live' : state === 'down' ? 'Offline' : 'Linking');
+      info.setAttribute('aria-label', status.textContent + ' · What can I play?');
+      what.textContent = state === 'live' ? 'The pack is online. A Paw lets you join a clan and raid live.' :
+        'Live clans and raids need a connection. We’ll keep trying while you play.';
+      showNews();
     }
     beat.hidden = !live.height || state !== 'live';
     if (!beat.hidden) height.textContent = '#' + live.height.toLocaleString('en-US');
@@ -102,6 +151,10 @@ export function gate(ctx: Ctx): Screen {
   let tip = 0;
   const recent: { symbol: GlyphName; message: string }[] = [];
   function showNews() {
+    if (live.state !== 'live') {
+      activity.replaceChildren(h('b', null, glyph('nook',19), 'Solo'), h('span', null, 'Play in your Nook or the Arcade while the pack reconnects.'));
+      return;
+    }
     const event = recent.shift();
     activity.replaceChildren(
       h('b', null, glyph(event?.symbol || 'glow', 19), event ? 'World' : 'Tip'),
@@ -130,10 +183,16 @@ export function gate(ctx: Ctx): Screen {
   });
   const offState = live.onState(paintLink), offBlock = live.onBlock(paintLink);
   const offW = wallet.onChange(paintMenu), offJoin = enlisting.onChange(paintMenu);
+  const storage = (event: StorageEvent) => {
+    if (!event.key || /^furrency\.(chief|nook|lantern|shelf|guest)\.v1(\.|$)/.test(event.key)) paintMenu();
+  };
+  window.addEventListener('storage', storage);
   const timer = window.setInterval(showNews, 6800);
-  paintMenu(); paintLink(); showNews();
+  paintMenu(); paintLink();
   return { el, title: '', leave() {
     clearInterval(timer);
+    window.removeEventListener('storage', storage);
+    guide.close();
     document.removeEventListener('fullscreenchange', fit);
     offTx(); offGrass(); offBlock(); offState(); offW(); offJoin();
   } };

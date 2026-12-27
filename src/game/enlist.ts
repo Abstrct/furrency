@@ -4,10 +4,12 @@
  * survives a reload (the pending request is kept and resumed on boot). */
 import { wallet } from '../wallet/wallet';
 import { explore, joinGuild } from './onboard';
+import { needsFirstDen } from './arrival';
 import { lcd } from '../chain/lcd';
 import { empire } from './empire';
 import { toast } from '../core/dom';
 import { audio } from '../core/audio';
+import { worldLabel } from '../lore';
 import { safeEach } from '../core/util';
 
 export interface Enlistment {
@@ -19,10 +21,11 @@ export interface Enlistment {
   steps: string[];
   error?: string;
   playerId?: string;
+  resumed?: boolean;
 }
 
 const KEY = 'furrency.oath.pending';
-type Pending = Pick<Enlistment, 'index' | 'name' | 'guildId' | 'guildName'>;
+type Pending = Pick<Enlistment, 'index' | 'name' | 'guildId' | 'guildName' | 'resumed'>;
 
 let current: Enlistment | null = null;
 const listeners = new Set<() => void>();
@@ -55,7 +58,7 @@ export function resumeEnlist() {
   if (!p || current) return;
   const a = wallet.account(p.index);
   if (!a || !wallet.unlocked) { if (!a) clear(); return; }
-  void run(p);
+  void run({ ...p, resumed: true });
 }
 
 /** Only reset when the clan declined or had no signup endpoint. An
@@ -84,7 +87,7 @@ function run(p: Pending): Promise<void> {
 }
 
 async function watch(p: Pending) {
-  const job: Enlistment = { index: p.index, name: p.name, guildId: p.guildId, guildName: p.guildName, status: 'running', steps: ['OTHER TAB'] };
+  const job: Enlistment = { index: p.index, name: p.name, guildId: p.guildId, guildName: p.guildName, resumed: p.resumed, status: 'running', steps: ['OTHER TAB'] };
   current = job;
   emit();
   for (let i = 0; i < 60 && current === job; i++) {
@@ -93,10 +96,17 @@ async function watch(p: Pending) {
     const pid = wallet.account(p.index)?.playerId;
     if (pid && current === job) { job.playerId = pid; job.status = 'done'; emit(); void empire.refresh(pid); return; }
   }
+  // A closed tab cannot finish a join. Let the player retry the same request
+  // instead of showing “joining” forever after the last check.
+  if (current === job) {
+    job.status = 'failed';
+    job.error = 'No confirmation from the other tab.';
+    emit();
+  }
 }
 
 async function work(p: Pending) {
-  const job: Enlistment = { index: p.index, name: p.name, guildId: p.guildId, guildName: p.guildName, status: 'running', steps: [] };
+  const job: Enlistment = { index: p.index, name: p.name, guildId: p.guildId, guildName: p.guildName, resumed: p.resumed, status: 'running', steps: [] };
   current = job;
   emit();
   // A forget mid-way abandons this job: nothing it learns afterwards is shown or acted on.
@@ -109,19 +119,24 @@ async function work(p: Pending) {
     // A player that landed while the page was closed may not have claimed its planet yet.
     const pl = await lcd.player(pid).catch(() => null);
     if (!live()) return;
-    if (!pl?.Player?.planetId) { step('ROAM'); explore(p.index, pid); }
+    if (needsFirstDen(pid, pl?.Player)) { step('ROAM'); explore(p.index, pid); }
+    // The ticket already updates in place. A second announcement would
+    // cover its controls on small phones.
+    const announced = typeof document !== 'undefined' && !!document.querySelector('.arrival-card');
     clear();
     job.status = 'done';
     emit();
     audio.stinger('secure', 0.6);
-    toast(`JOINED · ${p.guildName.toUpperCase()}`, 'player', 5000);
+    if (!announced) toast(`JOINED · ${worldLabel(p.guildName).toUpperCase()}`, 'player', 3500);
     void empire.refresh(pid);
   } catch (e) {
     if (!live()) return;
     job.status = 'failed';
     job.error = (e as Error).message;
     emit();
-    toast(job.error || 'NOPE', 'enemy', 7000, { label: 'AGAIN', run: retryEnlist });
+    if (typeof document !== 'undefined' && !document.querySelector('.arrival-card')) {
+      toast('JOIN UNCONFIRMED', 'enemy', 7000, { label: 'REVIEW', run: () => { location.hash = '#/den'; } });
+    }
   }
 }
 

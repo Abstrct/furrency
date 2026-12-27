@@ -1,5 +1,5 @@
 import { deepStrictEqual as equal } from 'node:assert';
-import { raidResult, recentRaid } from '../src/game/raid-result';
+import { raidResult, recentRaid, raidEnding, recentEnding } from '../src/game/raid-result';
 
 const thiefPlayerId = '1-10', victimPlayerId = '1-20', fleetId = '9-3', planetId = '2-4';
 const read = (...events: Parameters<typeof raidResult>[0]) =>
@@ -47,3 +47,26 @@ equal(restore([job, { ...trip, updatedAt: 25, status: 'pending' }]), null);
 equal(restore([trip, { ...job, status: 'failed' }]), null);
 equal(restore([trip, job], 600_030), null);
 console.log('raid-result passed');
+
+const ending = (status: unknown, height = 200) => raidEnding([raid({ eventRaidDetail: { ...win, status } })], height,
+  thiefPlayerId, victimPlayerId, fleetId, planetId);
+for (const status of [5, '5', 'attackerRetreated']) equal(ending(status), { kind: 'retreat', height: 200 });
+for (const status of [1, '1', 'attackerDefeated']) equal(ending(status), { kind: 'defeat', height: 200 });
+for (const status of [0, 2, 4, 6, 'ongoing', 'attacker']) equal(ending(status), null);
+for (const height of [0, -1, 1.5, Number.NaN]) equal(ending(5, height), null);
+equal(ending(3), { kind: 'won', height: 200, seized: 0 });
+const back = raid({ ...win, status: 'attackerRetreated' });
+equal(read(back, theft(loot)), null);
+equal(raidEnding([back], 200, thiefPlayerId, victimPlayerId, '9-4', planetId), null);
+equal(raidEnding([back], 200, thiefPlayerId, victimPlayerId, fleetId, '2-9'), null);
+const restoreEnd = (jobs: Parameters<typeof recentEnding>[0]) =>
+  recentEnding(jobs, thiefPlayerId, victimPlayerId, fleetId, planetId, 40);
+const left = { ...trip, height: 459, updatedAt: 25, events: [back] };
+equal(restoreEnd([job, left]), { kind: 'retreat', height: 459 });
+equal(restoreEnd([job, { ...left, status: 'failed' }]), null);
+equal(restoreEnd([job, { ...left, status: 'pending' }]), null);
+equal(restoreEnd([job, { ...left, events: [] }]), null);
+equal(restoreEnd([{ ...job, events: [raid(win)] }]), { kind: 'won', seized: 0, height: 450 });
+equal(restoreEnd([{ ...job, events: [] }]), null);
+equal(restoreEnd([{ ...job, updatedAt: 100 }]), null);
+console.log('raid-result: empty win, defeat, retreat and unresolved orders passed');

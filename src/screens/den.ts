@@ -30,7 +30,9 @@ import { spendableAlpha } from '../game/funds';
 import { parseAlpha } from '../core/util';
 import { bondName, festival, homeKey, readHome, saveHome, watchHome, type Home } from '../game/home';
 import { kinLine, kinMemory, kinMood, recallDeeds, type BondCue, type KinCue, type KinMemory } from '../game/personality';
-import { beeLine, denHello, denHost } from '../game/den-welcome';
+import { beeLine, denHello, denHost, firstDeed } from '../game/den-welcome';
+import { denQueue } from '../game/arrival';
+import { arrivalCard, checkDen, firstDen } from '../ui/arrival';
 import { denFrame } from '../scenes/den-layout';
 
 const flag = (k: string) => { try { return !!localStorage.getItem(k); } catch { return false; } };
@@ -81,6 +83,7 @@ export function den(ctx: Ctx): Screen {
   const omensEl = h('div', { class: 'omens', role: 'status' });
   const dockEl = h('nav', { class: 'dock', 'aria-label': 'Deeds' });
   const intro = h('section', { class: 'den-preview', 'aria-label': 'Den preview', hidden: true });
+  const landing = h('div', { class: 'den-landing', hidden: true });
   // Sun Lion wasn't kidding about the bee. Let fingers and keyboards
   // discover her, keeping the target still even while the wings flutter.
   const bee = h('button', { type: 'button', class: 'den-bee', 'aria-label': 'Say hello to the bee',
@@ -99,7 +102,7 @@ export function den(ctx: Ctx): Screen {
       <path d="M16 42Q20 47 24 42" fill="none" stroke-width="2.5" stroke-linecap="round"/>
       <path d="M10 41L13 41M27 41H30" stroke="#ff6968" stroke-linecap="round"/>
     </svg>`));
-  const el = h('div', { class: 'screen den-view' }, canvas, intro, bee, packEl, cardEl, omensEl, dockEl);
+  const el = h('div', { class: 'screen den-view' }, canvas, intro, bee, packEl, cardEl, omensEl, dockEl, landing);
 
   const scene = new DenScene();
   scene.onPick = (id) => {
@@ -109,7 +112,23 @@ export function den(ctx: Ctx): Screen {
   scene.onSlot = (s) => { const p = player(); if (p && mine()) callDialog(p, s); else if (!wallet.active?.playerId) ctx.pact(); };
   const stage = mountStage(canvas, scene, 'den');
 
-  const guest = () => !player() && !watching && !wallet.active?.playerId && !enlisting.running;
+  const guest = () => landing.hidden && !player() && !watching && !wallet.active?.playerId;
+  function paintLanding(p: PlayerState | null) {
+    const state = !watching && !p?.planetId && (!ctx.param || ctx.param === wallet.active?.playerId) ? firstDen() : null;
+    if (!state?.progress || (p && !state.join && !state.seek)) {
+      landing.hidden = true;
+      if (landing.childNodes.length) clear(landing);
+      return;
+    }
+    const { action } = state.progress;
+    const id = wallet.active?.playerId;
+    landing.hidden = false;
+    stable(landing, b => b.append(arrivalCard(state, [
+      action === 'read' && id ? checkDen(id) :
+        h('button', { class: 'cbtn yellow', type: 'button', onclick: () => ctx.pact() },
+          action === 'unlock' ? 'UNLOCK' : action === 'join' ? 'REVIEW JOIN' : action === 'roam' ? 'REVIEW ROAM' : 'DETAILS'),
+    ])!));
+  }
 
   // The Nook's friendship follows the species. A personal memory belongs to
   // one specific pack member, even when two identical kin stand side by side.
@@ -207,7 +226,8 @@ export function den(ctx: Ctx): Screen {
     const count = home.hearts[type] ?? (m.pet + m.play);
     const asleep = s && !s.online;
     const cue = asleep ? 'rest' : reply?.cue === 'rest' ? 'greet' : reply?.cue ?? 'greet';
-    const line = cue === 'greet' ? reply?.line ?? denHello(type, home, m) : kinLine(type, cue, reply?.variant ?? (count ? 1 : 0));
+    const guidance = s && !reply && !hasProwled(livePlayer) ? firstDeed(type, s.online, !!wakeBlock(s)) : '';
+    const line = guidance || (cue === 'greet' ? reply?.line ?? denHello(type, home, m) : kinLine(type, cue, reply?.variant ?? (count ? 1 : 0)));
     const friend = [bondName(count), count ? [glyph('fur', 14), count] : null];
     const button = (action: BondCue, icon: GlyphName, label: string) =>
       h('button', { type: 'button', class: 'den-' + action, onclick: () => bond(s?.id ?? null, type, action) }, glyph(icon, 18), label);
@@ -247,7 +267,7 @@ export function den(ctx: Ctx): Screen {
           h('button', { type: 'button', class: 'cbtn yellow', onclick: () => ctx.pact() },
             glyph('paw', 20), wallet.state === 'locked' ? 'UNLOCK' : 'JOIN'),
           h('a', { class: 'cbtn cyan', href: '#/nook', title: 'Decorate your Nook' }, glyph('home', 20), 'NOOK'),
-          h('a', { class: 'cbtn paper', href: '#/hunt' }, glyph('hunt', 20), 'HUNT')));
+          h('a', { class: 'cbtn paper den-drill', href: '#/practice/den' }, glyph('pounce', 20), 'PRACTICE')));
     });
   }
 
@@ -356,6 +376,7 @@ export function den(ctx: Ctx): Screen {
   function cardWait(s: OwnedStruct): string {
     if (s.built) return etaOf(s) || '';
     if (!pow.settings.enabled) return 'Turn on Howl to finish this call.';
+    if (!pow.settings.autoSubmit) return 'Auto claim is off. Check Howl to finish the call.';
     const eta = etaOf(s);
     return (eta ? eta + ' · ' : '') + 'Keep this tab open while you scout.';
   }
@@ -500,7 +521,8 @@ export function den(ctx: Ctx): Screen {
     else if (d) card.append(h('div', { class: 'den-eta' }, cardWait(s)));
     const acts = h('div', { class: 'acts' });
     let blocked = '';
-    if (!s.built) acts.append(h('a', { class: 'cbtn small yellow', href: '#/hunt' }, glyph('hunt', 20), 'SCOUT'));
+    if (!s.built) acts.append(h('a', { class: 'cbtn small yellow', href: '#/practice/den' }, glyph('pounce', 20), 'PRACTICE'),
+      h('a', { class: 'cbtn small cyan', href: '#/hunt' }, glyph('hunt', 20), 'SCOUT'));
     for (const v of verbsFor(p, s)) {
       const block = v.id === 'on' ? wakeBlock(s) : '';
       if (block) blocked = block;
@@ -560,16 +582,16 @@ export function den(ctx: Ctx): Screen {
       h('div', null, h('strong', null, title), h('p', null, words)));
     const guide = h('div', { class: 'den-trip' },
       h('p', { class: 'den-trip-intro' }, glyph('king', 26),
-        'Sun Lion is awake. Scout now, even before your first dig.'),
+        'Sun Lion says, “Have a look in Hunt. I’ll stand guard… from here.”'),
       h('ol', null,
         step(3, '1 · Find a shard', 'In Hunt, filter by Shard. Look for “No king on guard”. Plan Raid previews the matchup.'),
-        step(1, '2 · Decide whether to go', 'Send Pack takes your king and fighters away. Shards at home are then at risk.'),
+        step(1, '2 · Compare the cost', 'Tap Tactics to preview Pulse and risk. Send Pack takes your king away, exposing shards at home.'),
         step(8, '3 · Watch their king', 'King on guard? Check your odds and Pounce. Leap changes zones. Pulse refills as you wait.'),
         step(14, '4 · Stay for the snatch', 'No king on guard? Keep this tab open with Howl and auto claim on. Wait for the result.')),
       h('p', { class: 'den-trip-foot' }, 'Friendship and arcade scores never change live loot.'),
       h('div', { class: 'den-trip-actions' },
         h('a', { class: 'cbtn yellow', href: '#/hunt' }, glyph('hunt', 21), 'SCOUT NOW'),
-        h('button', { type: 'button', class: 'cbtn paper', onclick: () => dismissTrip(chief) }, 'HIDE TIP')));
+        h('a', { class: 'cbtn paper', href: '#/practice/den' }, glyph('pounce', 21), 'PRACTICE')));
     const veil = dialog('FIRST PROWL', 'var(--yellow)', [guide]);
     veil.classList.add('den-trip-dialog');
     briefing = { chief, veil };
@@ -586,6 +608,17 @@ export function den(ctx: Ctx): Screen {
       const m = mine();
       const king = [...p.structs.values()].find((s) => s.typeId === 1 && !s.destroyed);
       const ready = !!(king?.built && king.online && p.online && p.fleet);
+      const progress = m && txq.active.find(j => j.playerId === p.playerId &&
+        j.msgs.some(x => /MsgStruct(BuildInitiate|Activate|BuildComplete)$/.test(x.typeUrl)));
+      const building = m && [...p.structs.values()].find(s => s.type && !s.destroyed && !s.built);
+      const practice: [string, () => void] = ['PRACTICE', () => ctx.go('#/practice/den')];
+      if (progress) {
+        const wake = progress.msgs.some(x => x.typeUrl.endsWith('MsgStructActivate'));
+        add(1, 'var(--cyan)', 'wait', (wake ? 'WAKE · ' : 'CALL · ') + denQueue(progress), practice);
+      } else if (building && building.typeId !== 1) {
+        const howl = !pow.settings.enabled ? 'HOWL OFF' : !pow.settings.autoSubmit ? 'AUTO CLAIM OFF' : 'KEEP TAB OPEN';
+        add(1, 'var(--cyan)', 'wait', beastName(building.typeId) + ' · ' + howl, practice);
+      }
       // Recovery is always visible, even when both slots would otherwise go to loss and revenge.
       // These shortcuts open the call picker or the king's card. Only the player can send a deed.
       if (m && p.planetId && p.fleet) {
@@ -648,7 +681,8 @@ export function den(ctx: Ctx): Screen {
           omens.append(h('div', { class: 'path' },
             h('button', { type: 'button', class: 'den-trip-open', 'aria-haspopup': 'dialog', 'aria-label': 'First prowl guide',
               onclick: () => firstTrip(chief) }, glyph('book', 18), 'FIRST PROWL'),
-            h('a', { href: '#/hunt' }, 'Scout for shards', glyph('go', 16)),
+            h('a', { class: 'den-trip-line', href: '#/hunt', 'aria-label': 'Sun Lion says, scout for shards in Hunt' },
+              kinIcon(1, 40, { crown: true, still: true }), h('span', null, '“Scout in Hunt. I’ll guard!”'), glyph('go', 16)),
             h('button', { type: 'button', class: 'den-trip-hide', 'aria-label': 'Dismiss first prowl tip',
               onclick: () => dismissTrip(chief) }, glyph('close', 16))));
         }
@@ -883,13 +917,14 @@ export function den(ctx: Ctx): Screen {
     }
     if (p && sel && (!p.structs.has(sel) || p.structs.get(sel)?.destroyed)) { sel = null; scene.selected = null; }
     checkRaiders();
+    paintLanding(p);
     if (!p || !intro.hidden) preview();
     sceneView(p);
     // panels keep their buttons between repaints (stable), so every handler reads the chief as they are
     // at the moment of the click, never as they were when the button was drawn
-    const lp = p ? livePlayer : null;
-    keepFocus(el, () => { stable(packEl, (b) => paintPack(lp, b)); stable(cardEl, (b) => paintCard(lp, b)); stable(omensEl, (b) => paintOmens(lp, b)); stable(dockEl, (b) => paintDock(lp, b)); });
-    if (p && !hatched && !watching) {
+    const lp = p && landing.hidden ? livePlayer : null;
+    keepFocus(el, () => { stable(packEl, (b) => paintPack(lp, b)); stable(cardEl, (b) => paintCard(lp, b)); stable(omensEl, (b) => landing.hidden ? paintOmens(lp, b) : clear(b)); stable(dockEl, (b) => paintDock(lp, b)); });
+    if (p?.planetId && !hatched && !watching) {
       hatched = true;
       let fresh = false; try { fresh = sessionStorage.getItem('furrency.hatch') === '1'; sessionStorage.removeItem('furrency.hatch'); } catch { /* none */ }
       if (fresh) setTimeout(() => { scene.word(null, 'WELCOME!', '#FFE53B', '#FF2E88'); audio.howl(0.1); stage.shake(8); }, 900);
@@ -928,7 +963,7 @@ export function den(ctx: Ctx): Screen {
   let refreshedAt = 0;
   const timer = setInterval(() => {
     const p = player();
-    if (!p || document.hidden) return;
+    if (!p || document.hidden || !landing.hidden) return;
     sceneView(p);
     const eta = cardEl.querySelector('.den-eta');
     const active = sel ? p.structs.get(sel) : null;
@@ -949,14 +984,19 @@ export function den(ctx: Ctx): Screen {
   const offEsc = () => document.removeEventListener('keydown', onEsc);
   let queued = '';
   function paintQueue() {
-    const next = txq.active.map((j) => j.id).join();
+    const next = txq.active.map((j) => [j.id, j.status, j.waitReason].join('/')).join();
     if (next !== queued) { queued = next; paint(); }
   }
   const offAll = [() => geometry.disconnect(), () => stopHome(), offEsc, losses.onChange(paint), empire.onChange(paint), wallet.onChange(paint), enlisting.onChange(paint), live.onState(() => { if (!player()) paint(); }), pow.onChange(paintDay), txq.onChange(paintQueue), offBeat, onLanded, offTx];
   paint();
 
   return {
-    el, title: watching ? 'PEEK' : 'DEN', enter: resize,
+    el, title: watching ? 'PEEK' : 'DEN', enter() {
+      resize();
+      // A call, a join or a return home may have landed during practice.
+      const id = !watching && (ctx.param || wallet.active?.playerId);
+      if (id && empire.commands(id)) void empire.refresh(id);
+    },
     leave: () => {
       gone = true;
       clearInterval(timer);

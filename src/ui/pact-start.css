@@ -1,0 +1,31 @@
+/* The live path keeps the Paw first. Opening Play now highlights solo play. */
+.veil:has(.pact-start) { z-index:81; } /* A lingering room-save notice must not cover a choice. */
+.pact-start { display:grid; grid-template-columns:minmax(0,1fr); gap:13px; }
+.pact-panel .pact-start .choice { min-height:69px; margin:0; line-height:1; }
+.pact-panel .pact-start .choice small { margin-top:4px; line-height:1.25; }
+.pact-panel .pact-start.solo-first .main-choice { background:var(--paper); }
+.pact-panel .pact-start.solo-first .pact-guest {
+  background:linear-gradient(#ffed83,#ffca2d); box-shadow:inset 0 -4px #f59d1a,0 3px var(--ink);
+}
+.pact-panel .pact-start.solo-first .pact-guest svg { transform:rotate(-7deg); }
+.pact-panel .pact-start .choice:focus-visible { outline:3px solid #6b38c3; outline-offset:2px; }
+.pact-body:has(.pact-start) .pact-intro { margin:4px 0 15px; }
+@media (max-width:359px) {
+  .pact-panel .pact-start .choice { font-size:22px; }
+  .pact-body:has(.pact-start) .pact-intro { font-size:14px; }
+  .pact-body:has(.pact-start) .pact-foot { font-size:10px; }
+}
+@media (max-height:460px) and (min-width:500px) {
+  .veil > .pact-panel:has(.pact-start) { padding:8px 13px; }
+  .pact-body:has(.pact-start) .dlg-head { padding:0; margin:0 0 4px; top:-8px; }
+  .pact-body:has(.pact-start) .dlg-head h2 { font-size:27px; }
+  .pact-body:has(.pact-start) .pact-intro { margin:0 0 8px; font-size:13px; line-height:1.2; }
+  .pact-start { grid-template-columns:1fr 1.35fr; gap:9px; }
+  .pact-panel .pact-start .choice { padding:6px 9px; gap:7px; font-size:21px; min-height:59px; }
+  .pact-panel .pact-start .choice svg { width:31px; }
+  .pact-panel .pact-start .choice small { font-size:12px; }
+  .pact-panel .pact-start .choice:first-child {
+    grid-row:span 2; flex-direction:column; text-align:center; justify-content:center;
+  }
+  .pact-body:has(.pact-start) .pact-foot { padding-top:4px; }
+}

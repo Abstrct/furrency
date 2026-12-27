@@ -428,7 +428,7 @@
 .den-view.den-side .dock { inset: 5px 6px 5px auto; transform: none; width: 74px; flex-direction: column; overflow-y: auto; padding: 2px 5px 6px; }
 .den-view.den-side .dock .cbtn { min-height: 39px; padding: 1px; font-size: 14px; }
 .den-view.den-side .dock svg { width: 17px; height: 17px; }
-.den-view.den-side .omens { inset: 5px auto auto 50%; max-width: calc(100% - 214px); max-height: min(36%, 105px); }
+.den-view.den-side .omens { inset: 5px auto auto 50%; max-width: calc(100% - 214px); max-height: min(46%, 112px); }
 .den-view.den-side .den-card { inset: 5px 86px 5px auto; width: min(420px, calc(100% - 185px)); height: auto; max-height: none; }
 .den-side .den-identity { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 3px 6px; }
 .den-side .den-identity > .row, .den-side .den-identity h3 { grid-column: span 2; }
@@ -467,3 +467,28 @@
 @media(max-width:540px) {
   .den-dialog .call-jumps button { flex-direction:column; gap:3px; font-size:15px; letter-spacing:.02em; }
 }
+
+/* A ticket on the island while a fresh Paw is still finding its Den. */
+.den-landing {
+  position: absolute; inset: 0; z-index: 10; display: flex; align-items: safe center;
+  overflow-y: auto; padding: 12px 12px 18px; background: #0e0d313d;
+}
+.den-view .path .den-trip-line { gap: 8px; text-align: left; padding-inline: 4px; }
+.den-trip-line canvas { flex: none; border-radius: 50%; background: #fff4bb; }
+.den-trip-line span { flex: 1; }
+.den-view .path .den-trip-line:hover { color: var(--yellow); }
+.den-view .path .den-trip-hide { flex-shrink: 0; }
+.den-view.den-side .path .den-trip-open { font-size: 16px; padding: 5px 13px 5px 7px; }
+.den-view.den-side .path .den-trip-line { font-size: 12px; }
+.den-view.den-side .path .den-trip-line svg, .den-view.den-side .path .den-trip-open svg { display: none; }
+@container (max-width: 620px) {
+  .den-trip-line canvas { display: none; }
+}
+.den-view .den-join .den-drill { padding-inline: 8px; }
+@container (max-width: 390px) {
+  .den-view .den-join .den-drill { padding-inline: 4px; }
+  .den-view .den-join .den-drill svg { display: none; }
+}
+/* The ticket and the guided first turn carry their own queue feedback. */
+body[data-route=den]:has(.den-landing:not([hidden]),.den-trip-open) .deed:not(.failed) { display: none; }
+body[data-route=den] .sign:not(:has(.sign-b)) { pointer-events: none; }

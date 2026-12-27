@@ -57,18 +57,7 @@ export function scoutStamp(s: {
   return '';
 }
 
-/** Keep raw queue reasons and remote error strings out of the HUD. */
-export function raidWait(reason?: string) {
-  const text = reason || '';
-  const pulse = /^charging (\d+)\/(\d+)$/.exec(text);
-  if (pulse) return 'PULSE ' + pulse[1] + '/' + pulse[2];
-  if (/not in this soulstone/i.test(text)) return 'CHECK PAW';
-  if (/locked|sealed/i.test(text)) return 'UNLOCK PAW';
-  if (/behind another action|previous action landing|^signing$/.test(text)) return 'OTHER MOVE FIRST';
-  if (text === 'next bell') return 'NEXT BEAT';
-  if (/network|timed? out|ECONN|fetch|unavailable/i.test(text)) return 'WAITING FOR LINK';
-  return text ? 'RETRYING' : 'IN LINE';
-}
+export { waitLabel as raidWait } from './arrival';
 
 /** The striker's forecast covers a single blow. It says nothing about
  * leaving your den, or about another pack striking your king later. */

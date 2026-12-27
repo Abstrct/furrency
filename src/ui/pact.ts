@@ -6,8 +6,9 @@ import { wallet } from '../wallet/wallet';
 import { phraseProblem } from '../wallet/keys';
 import { canEditEnlistment, editEnlistment, enlist, enlisting, retryEnlist } from '../game/enlist';
 import { explore } from '../game/onboard';
+import { arrivalCard, checkDen, firstDen } from './arrival';
 import { guilds, guildsNow, DEFAULT_GUILD, type GuildEntry } from '../guild/directory';
-import { worldLabel, clanColor, clanName, speak, tag } from '../lore';
+import { worldLabel, clanColor, clanName, speak } from '../lore';
 import { glyph } from './glyphs';
 import { empire } from '../game/empire';
 import { txq } from '../wallet/queue';
@@ -18,6 +19,8 @@ import { pow } from '../pow/pow';
 import { roster } from '../net/roster';
 import { nameProblem as checkName, skeleton } from '../game/names';
 import { LCD_URL } from '../chain/lcd';
+import { rememberGuest } from '../screens/gate-progress';
+import './pact-start.css';
 
 /** Which network this build plays: a test chain carries no money. */
 const NET = (() => { try { const host = new URL(LCD_URL).hostname; return /^(127\.|localhost|\[::1\])/.test(host) ? 'DEVNET' : /test/i.test(host) ? 'TESTNET' : 'MAINNET'; } catch { return 'TESTNET'; } })();
@@ -47,10 +50,13 @@ function nameProblem(n: string) {
 export function openPact(start?: unknown) {
   if (open) return;
   const body = h('div', { class: 'pact-body' });
-  // Only joining and hunting need the full roster.
-  if (!wallet.active?.playerId) void roster.load().then(() => {
-    if (veil.isConnected && body.querySelector('#chief-name')) paint();
-  }).catch(() => { /* the clan still checks the submitted name */ });
+  // Browsing the Play menu and playing solo never need the live roster.
+  function loadNames() {
+    if (!wallet.active?.playerId) void roster.load().then(() => {
+      if (veil.isConnected && body.querySelector('#chief-name')) paint();
+    }).catch(() => { /* the clan still checks the submitted name */ });
+  }
+  if (start !== 'play') loadNames();
   const veil = h('div', { class: 'veil', onclick: (e: Event) => { if (e.target === veil) close(); } },
     h('section', { class: 'panel pact-panel', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'pact-title' }, body));
   open = veil;
@@ -149,7 +155,7 @@ export function openPact(start?: unknown) {
 
   async function join() {
     const g = clans?.find((c) => c.id === clan);
-    if (busy || !g || nameProblem(name)) return;
+    if (busy || joinedHere || !g || nameProblem(name)) return;
     busy = true; err = ''; paint();
     try { await enlist(name, g.id, clanName(g.id, g.meta?.name)); joinedHere = true; audio.pop(); }
     catch (e) { err = (e as Error).message; }
@@ -171,7 +177,8 @@ export function openPact(start?: unknown) {
   function draw() {
     clear(body);
     const a = wallet.active;
-    const job = enlisting.current;
+    const state = firstDen();
+    const { join: job, progress, seek } = state;
 
     if (mode === 'words' && revealed && wallet.unlocked) {
       body.append(head('PAW WORDS', 'var(--yellow)'),
@@ -192,24 +199,37 @@ export function openPact(start?: unknown) {
     }
     if (mode === 'words' && !revealed && wallet.unlocked) { void reveal('words'); body.append(head('PAW WORDS', 'var(--yellow)'), h('p', { class: 'boomtxt', style: { fontSize: '24px' } }, 'READING…')); return; }
 
-    if (joinedHere && (a?.playerId || job?.status === 'done')) {
-      const clanWord = (job?.guildName || clanOf(clan)).toUpperCase();
-      if (!empire.commander?.planetId) {
-        const seek = txq.jobs.filter((j) => a?.playerId && j.playerId === a.playerId && j.msgs.some((m) => /MsgPlanetExplore$/.test(m.typeUrl))).pop();
-        const failed = seek?.status === 'failed' ? seek : null;
-        if (seek && !failed) claimJob(seekClaim = seek.id);
-        body.append(head(failed ? 'NO DEN' : 'ROAMING…', 'var(--cyan)'), road(3),
-          h('p', { class: 'boomtxt', style: { fontSize: '26px', margin: '0 0 10px' } }, `${worldLabel(job?.name || name).toUpperCase()} · ${worldLabel(clanWord)}`),
-          failed ? h('p', null, h('span', { class: 'refusal' }, tag(failed.error))) : h('div', { class: 'row' }, glyph('roam', 40, '#22E4FF'), h('span', { class: 'boomtxt', style: { fontSize: '24px' } }, 'FINDING DEN')),
-          h('div', { class: 'row end', style: { marginTop: '14px' } }, failed
-            ? h('button', { type: 'button', class: 'cbtn yellow', onclick: () => { if (a?.playerId) explore(a.index, a.playerId); } }, glyph('roam', 20, '#0A0612'), 'ROAM AGAIN')
-            : h('button', { type: 'button', class: 'cbtn small paper', onclick: close }, 'LOOK AROUND')));
-        return;
-      }
+    // A returning player can open the same ticket from the Paw or Den.
+    // Rechecking reads the map. Only an explicit retry can send a new order.
+    if (progress && wallet.unlocked && (joinedHere || job || (seek && (empire.commander || seek.status !== 'success')))) {
+      const clanStep = progress.stage === 'clan';
+      const failed = progress.action === 'join';
+      joinedHere = true;
+      if (seek && ['queued', 'waiting', 'signing', 'pending'].includes(seek.status)) claimJob(seekClaim = seek.id);
+      const controls = [
+        failed ? h('button', { type: 'button', class: 'cbtn yellow', onclick: retryEnlist }, 'TRY AGAIN') : null,
+        failed && job && canEditEnlistment() ? h('button', { type: 'button', class: 'cbtn paper', onclick: () => {
+          name = job.name; clan = job.guildId; mode = 'clan'; joinedHere = false; editEnlistment();
+        } }, 'EDIT NAME OR CLAN') : null,
+        progress.action === 'roam' ? h('button', { type: 'button', class: 'cbtn yellow', onclick: () => {
+          if (a?.playerId && wallet.active?.playerId === a.playerId && firstDen().progress?.action === 'roam') {
+            try { explore(a.index, a.playerId); } catch (e) { err = (e as Error).message; paint(); }
+          }
+        } }, glyph('roam', 20), seek ? 'ROAM AGAIN' : 'ROAM') : null,
+        progress.action === 'read' && a?.playerId ? checkDen(a.playerId, 'paper') : null,
+        !progress.action ? h('button', { type: 'button', class: 'cbtn paper', onclick: close }, 'LOOK AROUND') : null,
+      ];
+      body.append(head(clanStep ? 'JOIN CLAN' : 'FIRST DEN', 'var(--cyan)'), road(clanStep ? 2 : 3),
+        arrivalCard(state, controls, close)!, errLine());
+      return;
+    }
+
+    if (joinedHere && a?.playerId && empire.commander?.planetId && wallet.unlocked) {
+      const clanWord = (job?.guildName || clanOf(empire.commander.guildId || clan)).toUpperCase();
       body.append(head('DEN FOUND!', 'var(--yellow)'), road(4),
         h('div', { class: 'row center', style: { margin: '6px 0 12px' } }, kinIcon(1, 140, { crown: true })),
-        h('p', { class: 'boomtxt', style: { fontSize: '30px', margin: '0', textAlign: 'center' } }, `${worldLabel(job?.name || name).toUpperCase()} · ${worldLabel(clanWord)}`),
-        h('p', { class: 'pact-intro', style: { textAlign: 'center' } }, 'Your Sun Lion is ready. Call a fighter or scout your first rival in Hunt.'),
+        h('p', { class: 'boomtxt', style: { fontSize: '30px', margin: '0', textAlign: 'center' } }, `${worldLabel(job?.name || name || empire.commander.name).toUpperCase()} · ${worldLabel(clanWord)}`),
+        h('p', { class: 'pact-intro', style: { textAlign: 'center' } }, 'Sun Lion says, “Scout in Hunt. I’ll bravely guard the Den from here.”'),
         h('div', { class: 'row center', style: { marginTop: '16px' } },
           h('button', { type: 'button', class: 'cbtn big yellow', onclick: () => {
             try { sessionStorage.setItem('furrency.hatch', '1'); } catch { /* none */ }
@@ -217,19 +237,6 @@ export function openPact(start?: unknown) {
             if (location.hash === '#/den') window.dispatchEvent(new HashChangeEvent('hashchange')); else location.hash = '#/den';
           } }, glyph('den', 30, '#0A0612'), 'ENTER DEN')),
         !wallet.backedUp ? h('div', { class: 'row center', style: { marginTop: '14px' } }, glyph('warn', 22, '#FF2E88'), h('button', { type: 'button', class: 'cbtn small pink', onclick: () => void reveal('words') }, 'KEEP WORDS')) : '');
-      return;
-    }
-
-    if (job && job.status !== 'done' && !a?.playerId) {
-      body.append(head(job.status === 'failed' ? 'STUCK' : 'JOINING…', 'var(--cyan)'), road(2),
-        h('p', { class: 'boomtxt', style: { fontSize: '26px', margin: '0 0 8px' } }, `${worldLabel(job.name).toUpperCase()} · ${worldLabel(job.guildName).toUpperCase()}`),
-        h('div', { class: 'stack', style: { gap: '4px' } }, ...job.steps.map((s, i) => h('div', { class: 'row', style: { gap: '8px' } }, glyph(i === job.steps.length - 1 && job.status === 'running' ? 'wait' : 'done', 20, '#0A0612'), h('span', { class: 'boomtxt', style: { fontSize: '22px' } }, s === 'READ' ? 'CHECKING YOUR PAW' : s === 'ASK CLAN' ? 'SENDING REQUEST' : s === 'WAIT CLAN' ? 'WAITING FOR YOUR CLAN' : s === 'ROAM' ? 'FINDING A DEN' : s)))),
-        job.status === 'failed'
-          ? h('div', { class: 'stack', style: { marginTop: '12px' } }, h('p', { style: { margin: 0 } }, h('span', { class: 'refusal' }, tag(job.error))), h('button', { type: 'button', class: 'cbtn yellow', onclick: () => retryEnlist() }, 'TRY AGAIN'),
-              canEditEnlistment() ? h('button', { type: 'button', class: 'cbtn paper', onclick: () => {
-                name = job.name; clan = job.guildId; mode = 'clan'; joinedHere = false; editEnlistment();
-              } }, 'EDIT NAME OR CLAN') : null)
-          : h('div', { class: 'row end', style: { marginTop: '12px' } }, h('button', { type: 'button', class: 'cbtn small paper', onclick: close }, 'LOOK AROUND')));
       return;
     }
 
@@ -280,19 +287,28 @@ export function openPact(start?: unknown) {
     }
 
     if (mode === 'choose') {
-      body.append(head('BECOME A CHIEF', 'var(--yellow)'), road(0),
-        h('p', { class: 'pact-intro' }, 'Your Paw is your key to Furrency. Create one here to claim a den and lead your pack.'),
-        h('div', { class: 'stack', style: { marginTop: '6px' } },
+      const solo = start === 'play';
+      const guest = h('button', { type: 'button', class: 'choice pact-guest', disabled: busy, onclick: () => {
+        rememberGuest();
+        close(); location.hash = '#/nook';
+      } }, glyph('nook', 40, '#472a74'), h('span', null, 'PLAY AS GUEST', h('small', null, 'Meet a pal in your Nook. No Paw needed.')));
+      const choices = h('div', { class:'pact-start' + (solo ? ' solo-first' : '') },
+          solo ? guest : null,
           h('button', { type: 'button', class: 'choice main-choice', disabled: busy, onclick: async () => {
+            if (solo) loadNames();
             busy = true; paint();
             try { if (wallet.state === 'empty') await wallet.createInstant(); revealed = await wallet.revealPhrase(''); mode = 'keep'; audio.pop(); }
             catch (e) { err = (e as Error).message; }
             busy = false; paint();
-          } }, glyph('paw', 40, '#0A0612'), h('span', null, busy ? 'MAKING…' : 'NEW PAW', h('small', null, 'Create a key on this browser'))),
-          h('button', { type: 'button', class: 'choice', disabled: busy, onclick: () => { mode = 'speak'; paint(); } }, glyph('words', 40, '#0A0612'), h('span', null, 'I HAVE WORDS', h('small', null, 'Bring back my Paw')))),
-        h('button', { type: 'button', class: 'choice pact-guest', disabled: busy, onclick: () => {
-          close(); location.hash = '#/nook';
-        } }, glyph('nook', 40, '#472a74'), h('span', null, 'PLAY AS GUEST', h('small', null, 'Meet a pal and earn your first comic without a Paw'))),
+          } }, glyph('paw', 40, '#0A0612'), h('span', null, busy ? 'MAKING…' : 'NEW PAW', h('small', null, 'Create a key on this browser.'))),
+          h('button', { type: 'button', class: 'choice', disabled: busy, onclick: () => {
+            if (solo) loadNames();
+            mode = 'speak'; paint();
+          } }, glyph('words', 40, '#0A0612'), h('span', null, 'I HAVE WORDS', h('small', null, 'Restore my existing Paw.'))),
+          solo ? null : guest);
+      body.append(head(solo ? 'PLAY YOUR WAY' : 'JOIN LIVE', 'var(--yellow)'),
+        h('p', { class: 'pact-intro' }, 'A Paw is your key to a live clan, a Den and raids against other players.'),
+        choices,
         h('div', { class: 'pact-foot' }, h('span', null, NET === 'MAINNET' ? 'MAINNET' : NET + ' · NO MONEY'),
           h('a', { href: '#/den', onclick: close }, 'PEEK AT A DEN', glyph('go', 15))),
         errLine());
@@ -331,8 +347,8 @@ export function openPact(start?: unknown) {
       const why = nameProblem(name);
       rule.textContent = why === 'empty' ? '3–20 · A-Z 0-9 _ -' : why || 'GOOD NAME';
       rule.style.color = why && why !== 'empty' ? 'var(--pink)' : !why ? '#1a8a1a' : '';
-      go.disabled = busy || !clan || !!why;
-      clear(go); go.append(glyph('clan', 28, '#0A0612'), busy ? 'JOINING…' : !clan ? 'PICK CLAN' : why === 'empty' ? 'NAME FIRST' : why ? why : 'JOIN & FIND DEN');
+      go.disabled = busy || joinedHere || !clan || !!why;
+      clear(go); go.append(glyph('clan', 28, '#0A0612'), busy || joinedHere ? 'JOINING…' : !clan ? 'PICK CLAN' : why === 'empty' ? 'NAME FIRST' : why ? why : 'JOIN & FIND DEN');
     };
     const nameIn = h('input', { id: 'chief-name', value: name, maxLength: 20, autocomplete: 'nickname', placeholder: 'VexTail', 'aria-describedby': 'name-rule', oninput: (e: Event) => {
       const el = e.target as HTMLInputElement;
