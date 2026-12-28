@@ -9,6 +9,11 @@ const options=(day=100,reduced=false):GameOptions=>({
 function advance(g:Round,secs:number,fps=60) {
   for(let i=0;i<Math.round(secs*fps);i++)g.tick(1/fps);
 }
+function holdFor(g:Round,secs:number,fps:number) {
+  // Include the partial frame so every input lands at the same instant.
+  for(let t=0;t<secs-1e-10;t+=1/fps)g.tick(Math.min(1/fps,secs-t));
+}
+const rates=[60,90,120,144,165,240];
 function compact(g:Round) {
   assert(g.say.length<=65 && g.result.length<=38 && g.hint.length<=46);
   assert(g.buttons.length<=4 && g.buttons.every(b=>b.length<=(g.buttons.length===4?5:8)));
@@ -64,6 +69,39 @@ for(let day=1;day<=24;day++) {
   assert.deepEqual(regular,deliver(day,3,90));
 }
 assert.notDeepEqual(deliver(10,1,60),deliver(11,1,60));
+
+// Same load and hold duration, same heart position. A 3-pack held for
+// 830 ms on this route used to make the green zone at 60 Hz but miss at 144 Hz.
+for(const load of [1,2,3])for(const hold of [.09,.31,.83,.85,1.12]){
+  let stop:number|undefined;
+  for(const fps of rates){
+    const g=rhino(options(1));
+    g.button(load-1,true);g.key('ArrowRight',true);
+    holdFor(g,hold,fps);
+    g.key('ArrowRight',false);
+    stop??=g.stop;
+    assert(Math.abs(stop-g.stop)<1e-6,'Stopping heart drift at '+fps+' Hz');
+    if(load===3 && (hold===.83 || hold===.85))assert.equal(g.ready,hold===.85);
+  }
+}
+{
+  const g=rhino(options());
+  // The second thumb may already be steering when the bag finger lifts.
+  g.pointer('down',{x:65,y:294});g.button(2,true);
+  g.pointer('up',{x:65,y:294});
+  assert.equal(g.drive,1);
+  g.button(2,false);advance(g,.5);
+  const start=g.x;
+  for(const x of [33,340]){
+    g.pointer('down',{x,y:29});g.pointer('up',{x,y:29});
+    advance(g,.5);
+  }
+  assert.equal(g.x,start,'Scoreboard taps nudged the scooter');
+  g.pointer('down',{x:60,y:250});
+  g.key('ArrowRight',true);g.pointer('cancel',{x:60,y:250});
+  assert.equal(g.drive,1);
+  g.key('ArrowRight',false);assert.equal(g.drive,0);
+}
 
 // Even the smallest late-game green window admits a human reaction.
 {
@@ -142,6 +180,7 @@ function shift(day:number,wait:boolean){
   const g=trolley(day,wait);
   const favorites=new Map<number,number[]>();
   let score=0,bonus=0;
+  let reply='';
   const route:number[]=[];
   for(let n=0;n<14;n++){
     const v=g.visitor;
@@ -169,6 +208,7 @@ function shift(day:number,wait:boolean){
     score+=v.order.length;
     assert.equal(g.score,score+bonus*2);
     assert.equal(g.cups,n+1);assert.equal(g.remembered,bonus);
+    if(g.bonus)reply=g.say;
     // Don't spill the next order if someone taps during a toast.
     g.button(0,true);
     assert.equal(g.spill,0);
@@ -180,6 +220,8 @@ function shift(day:number,wait:boolean){
   assert(!g.done);
   advance(g,43);compact(g);
   assert(g.done);
+  if(wait)assert.match(g.say,/\+2/);
+  else assert.equal(g.say,reply,'The last remembered guest gets the final word');
   for(const i of g.visitor.order)g.button(i,true);
   assert.equal(g.cups,14);
   return route;
@@ -264,6 +306,17 @@ for(const fps of [100,200])for(const early of [0,1]){
   advance(g,1.85-early/fps,fps);
   for(const i of g.visitor.order)g.button(i,true);
   assert.equal(g.remembered,early);
+}
+// The toast ends between animation frames. Time left in that frame
+// belongs to the returning guest's recall clock.
+for(const fps of rates)for(const early of [0,.001]){
+  const g=trolley(4);
+  for(let i=0;i<2;i++){
+    for(const k of g.visitor.order)g.button(k,true);
+    holdFor(g,i===0?1:.86+1.85-early,fps);
+  }
+  for(const k of g.visitor.order)g.button(k,true);
+  assert.equal(g.remembered,early?1:0,'Recall deadline at '+fps+' Hz');
 }
 for(const fps of [60,90,120])for(const g of [rhino(options()),trolley(42)]) {
   advance(g,g.left,fps);

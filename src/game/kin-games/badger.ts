@@ -34,6 +34,7 @@ class Trolley implements Round {
   streams=[0,0,0]; pot=0;
   private queue:number[];
   private seen=new Set<number>();
+  private thankYou='';
   constructor(readonly o:GameOptions) {
     const [a,b,d]=shuffle(o.random,[0,1,2]);
     const [e,f]=shuffle(o.random,[3,4]);
@@ -84,6 +85,8 @@ class Trolley implements Round {
       if(this.bonus)this.remembered++;
       this.score+=this.paid; this.cups++; this.serving=toast;
       this.say=v.name[0]+v.name.slice(1).toLowerCase()+' says, “'+v.thanks+'”';
+      // Keep a regular's reply to read at leisure after the rush.
+      if(this.bonus)this.thankYou=this.say;
       this.o.sound(this.bonus?'great':'good');
     } else {
       this.say=(this.bonus?'Remembered! +2 when served. ':'')+'Pour '+tea[v.order[this.steps]]+' next.';
@@ -120,18 +123,23 @@ class Trolley implements Round {
     if(this.left<1e-8){
       this.left=0; this.done=true;
       this.result=this.cups+' cup'+(this.cups===1?'':'s')+' · '+this.remembered+' by heart';
-      this.say=this.cups?'There’s the whistle! Last cup’s mine. Union rules.':'Next shift, match each pot to a symbol from the left.';
+      this.say=this.thankYou || (this.cups>=2?'Know a regular? Pour before the ? fades for +2 next time!':
+        this.cups?'There’s the whistle! Last cup’s mine. Union rules.':'Next shift, match each pot to a symbol from the left.');
       return;
     }
     this.spill=Math.max(0,this.spill-dt);
     for(let i=0;i<3;i++)this.streams[i]=Math.max(0,this.streams[i]-dt);
+    if(this.serving>0) {
+      // The first pour's deadline runs from the end of the toast,
+      // including any fraction of a frame left when the visitor arrives.
+      if(this.serving-dt>1e-8){this.serving-=dt;return;}
+      dt=dt-this.serving<1e-8?0:dt-this.serving;
+      this.serving=0;
+      this.next();
+    }
     if(this.mystery>0) {
       this.mystery=this.mystery-dt<1e-8?0:this.mystery-dt;
       if(!this.mystery)this.say='Start with '+tea[this.visitor.order[0]]+'. Try for +2 on their next visit.';
-    }
-    if(this.serving>0) {
-      this.serving=this.serving-dt<1e-8?0:this.serving-dt;
-      if(!this.serving)this.next();
     }
   }
   draw(c:C) {
@@ -322,8 +330,9 @@ function recipe(c:C,g:Trolley) {
     if(j===0&&g.mystery>0){
       c.beginPath();c.arc(0,0,23,-Math.PI*.5,Math.PI*(2*g.mystery/recall-.5));c.strokeStyle='#ec5f71';c.lineWidth=5;c.stroke();
       label(c,'?',0,1,32,ink,0);
-      label(c,'+2',-21,-14,20,gold,4);
     } else ingredient(c,v.order[j]);
+    if(j===0 && (g.mystery>0 || (g.bonus && !g.serving)))
+      label(c,'+2',-21,-14,20,g.bonus?yes:gold,4);
     if(served){
       oval(c,16,13,10,10,ink);
       path(c,'M11 13L15 17L22 9','',3,yes);

@@ -49,6 +49,7 @@ class Express implements Round {
   stage:'pack'|'ride'|'poem'='pack';
   left=40; stops=0; sent=0; load=0;
   x=64; v=0; target:number; drive=0;
+  private roadHeld=false;
   skid=0; clock=0; verse:number; celebration=0;
   constructor(readonly o:GameOptions) {
     this.target=this.nextBox();
@@ -80,7 +81,7 @@ class Express implements Round {
   private post() {
     this.score+=fare[this.load]; this.sent+=this.load; this.stops++;
     this.o.sound(this.load===3?'great':'good');
-    this.drive=0; this.celebration=1;
+    this.drive=0; this.roadHeld=false; this.celebration=1;
     if(this.stops===1) {
       this.stage='poem'; this.buttons=['NEXT'];
       this.hint='Clock paused. Space for the next stop.';
@@ -103,9 +104,10 @@ class Express implements Round {
     if(this.stage==='poem'){ if(down)this.reload(); return; }
     if(this.stage==='pack'){ if(down)this.pack(i+1); return; }
     if(!down){
-      if(this.drive===i-1)this.drive=0;
+      if(!this.roadHeld && this.drive===i-1)this.drive=0;
       return;
     }
+    this.roadHeld=false;
     this.drive=i-1;
     if(this.drive){
       // A tap shorter than one frame still kicks the scooter forward.
@@ -126,12 +128,20 @@ class Express implements Round {
     if(this.stage==='ride' && (k==='ArrowLeft'||k==='ArrowRight'))this.button(k==='ArrowLeft'?0:2,down);
   }
   pointer(kind:'down'|'move'|'up'|'cancel',p:Point) {
-    if(kind==='up'||kind==='cancel'){ this.drive=0; return; }
+    // A release from the bag or an older road press can't stop a newer
+    // hold on the direction pads or keyboard.
+    if(kind==='up'||kind==='cancel'){
+      if(this.roadHeld)this.drive=0;
+      this.roadHeld=false;
+      return;
+    }
     if(kind!=='down')return;
     if(this.stage==='ride'){
+      if(p.y<48)return; // Clock, progress and cargo
       const boxHit=Math.abs(p.x-this.target)<=54&&p.y>=95&&p.y<=224;
       if(boxHit && (this.ready || this.canBrake))this.button(1,true);
       else this.button((boxHit?this.target>this.stop:p.x>=200)?2:0,true);
+      this.roadHeld=!!this.drive;
     }
     else if(this.stage==='pack'&&p.y>=253)this.button(Math.floor(p.x*3/400),true);
     else if(this.stage==='poem'&&p.y>=245)this.button(0,true);
@@ -152,8 +162,12 @@ class Express implements Round {
     if(this.skid>0){this.skid-=dt; return;}
     const origin=this.x, speed=Math.abs(this.v), cap=144+this.load*11+Math.min(25,3*this.stops);
     if(this.drive) {
-      this.v=Math.max(-cap,Math.min(cap,this.v+this.drive*370*dt));
-      this.x=clamp(this.x+this.v*dt);
+      // Cover the accelerating part at the average velocity, then cruise
+      // for the rest of the frame. The release window is the same at
+      // every refresh rate, even when the speed cap falls between frames.
+      const start=this.v, ramp=Math.min(dt,(cap-this.drive*start)/370);
+      this.v=ramp<dt?this.drive*cap:start+this.drive*370*ramp;
+      this.x=clamp(this.x+(start+this.v)*ramp/2+this.v*(dt-ramp));
     } else if(speed>0) {
       const t=Math.min(dt,speed/this.brake);
       this.x=clamp(this.x+this.v*t/2);

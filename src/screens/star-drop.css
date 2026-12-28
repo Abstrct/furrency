@@ -13,7 +13,9 @@
   background:var(--night); color:var(--paper); font:24px/1 var(--boom); padding:0;
   display:grid; place-items:center; touch-action:manipulation; box-shadow:0 3px var(--ink);
 }
-.sd-dialog button:focus-visible { outline:3px solid var(--cyan); outline-offset:1px; }
+.sd-dialog button:focus-visible {
+  outline:3px solid var(--cyan); outline-offset:0; box-shadow:none!important;
+}
 .sd-dialog button:active { translate:0 2px; box-shadow:none; }
 .sd-dialog .sd-close { border-radius:50%; width:44px; }
 .sd-tally { margin-left:auto; padding:6px 12px; border-radius:10px; color:var(--cyan); background:var(--night); font:24px/1 var(--boom); }

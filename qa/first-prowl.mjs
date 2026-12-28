@@ -306,7 +306,7 @@ try {
       }
       throw Error('Tab unreachable '+sel);
     };
-    const tap=async sel=>{
+    const tap=async (sel,during='')=>{
       await ready(sel);
       if(!mobile)await tab(sel);
       const [x,y,visible]=await p.eval(`
@@ -318,11 +318,23 @@ try {
       assert(visible,sel+' covered or disabled at '+width);
       if(mobile) {
         await p.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y,id:1}]});
+        if(during)await p.eval(during);
         await p.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+      } else if(during) {
+        await p.send('Input.dispatchMouseEvent',{type:'mouseMoved',x,y});
+        await p.send('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',buttons:1,clickCount:1,x,y});
+        await p.eval(during);
+        await p.send('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',buttons:0,clickCount:1,x,y});
       } else await p.key('Enter');
       await sleep(85);
     };
     const noMore=async n=>assert.equal(await p.eval('out.length'),n,'Order count');
+    const holdSpace=async during=>{
+      const space={key:' ',code:'Space',windowsVirtualKeyCode:32,nativeVirtualKeyCode:32};
+      await p.send('Input.dispatchKeyEvent',{...space,type:'keyDown',text:' '});
+      await p.eval(during);
+      await p.send('Input.dispatchKeyEvent',{...space,type:'keyUp'});
+    };
     const confirm=async(sel,kind)=>{
       await tap(sel);
       await ready('.rp-choice[open][data-action="'+kind+'"]');
@@ -375,6 +387,8 @@ try {
       await confirm(send,'send');
       await p.eval('const old=document.querySelector(".rp-confirm");report(true);old.click()');
       await wait('!'+q('.rp-choice[open]'));await check('King on guard');
+      await check('Report changed · Review again');
+      await noMore(0);
       await fit();await shot('guarded');
       for(const [mode,tip] of [['calling','Wait for Boulder Boar'],['gone','Call a guard'],['asleep','Wake Boulder Boar']]){
         await p.eval('solo('+JSON.stringify(mode)+')');
@@ -477,7 +491,11 @@ try {
       await confirm(auto,'auto');await check('Auto stays on under the map');await tap(back);await p.eval('beat()');await noMore(1);
       await confirm(auto,'auto');await tap(yes);
       await check('Auto fight on');await check('Howl handles claims separately');await shot('auto');
-      await tap(auto+'[aria-pressed="true"]');await p.eval('beat()');await noMore(1);
+      if(!mobile)assert(await p.eval('document.activeElement.matches(".raid-auto")'),'Focus lost on starting Auto');
+      // Stop is already down when the next beat gives Auto a chance to move.
+      if(mobile)await tap(auto+'[aria-pressed="true"]','beat()');
+      else await holdSpace('beat()');
+      await noMore(1);
       await check('you’re in control');
       await confirm(auto,'auto');await tap(yes);
       await p.eval('const id=rival.fleetId;rival.fleetId="9-66";beat();rival.fleetId=id;empire.emit()');
@@ -556,12 +574,27 @@ try {
         assert(!/Badger/i.test(row) && /DAMAGE\s*2/i.test(row) && /BACK\s*2/i.test(row),row);
       }
       await shot('king-odds');await p.key('Escape');
+      // A new guard switches the suggested pairing mid-press. Neither
+      // the old nor the new target should receive an attack on release.
+      await sleep(425);
+      const uncover='rival.structs.delete("5-78");rival.structs.get("5-22").defenders=[];empire.emit()';
+      await tap(strike,'cover()');await noMore(6);
+      await check('Pack changed · Pick again');
+      assert.match(await p.eval(q(mark)+'.textContent'),/Boulder Boar/i);
+      await p.eval(uncover);
+      if(!mobile){
+        await tab(strike);
+        await holdSpace('cover()');await noMore(6);
+        await p.eval(uncover);
+      }
       await tap(mark);await check('Side target');
       assert.match(await p.eval(q(mark)+'.textContent'),/Badger/i);
       await confirm(auto,'auto');await tap(yes);await p.eval('beat()');await noMore(7);
       assert.deepEqual(await target(),['5-22'],'Auto inherited a manual worker target');
       await shot('king-queue');
-      await tap('.raid-auto');await p.eval('update("cancelled",{},true);charge(8)');
+      // The receipt can move Stop into a new panel before release.
+      await tap(auto,'update("success",{height:live.height},true);report(true,true,live.height);charge(8);beat()');
+      await check('you’re in control');await noMore(7);
       await p.eval('me.structs.get("5-37").health=1;empire.emit()');
       await confirm(auto,'auto');await tap(yes);await p.eval('beat()');await noMore(8);
       assert.deepEqual(await target(),['5-22'],'Auto picked a worker when the king counters');

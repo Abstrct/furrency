@@ -1,9 +1,26 @@
 /** One device record per Paw and game. The original Star Drop keys stay valid. */
 type RecordBook={day:number; best:number; today:number; attempts:number};
 const scores=new Map<string,RecordBook>();
+const listeners=new Set<()=>void>();
 const valid=(n:unknown,max:number)=>typeof n==='number' && Number.isSafeInteger(n) && n>=0 && n<=max;
 const utcDay=86_400_000;
 export const gameDay = () => Math.floor(Date.now()/utcDay);
+
+/** The Den also shows daily progress when a round starts from a friend
+ * card. Same-tab finishes don't emit a browser storage event. */
+export function watchGameScores(changed:()=>void){
+  const storage=(e:StorageEvent)=>{
+    if(!e.key || e.key.startsWith('furrency.star-drop.') || e.key.startsWith('furrency.kin-game.'))changed();
+  };
+  const stop=watchGameDay(changed);
+  listeners.add(changed);
+  window.addEventListener('storage',storage);
+  return ()=>{
+    listeners.delete(changed);
+    window.removeEventListener('storage',storage);
+    stop();
+  };
+}
 
 /** One wake-up at midnight, also catch up when returning from a suspended tab. */
 export function watchGameDay(changed:()=>void) {
@@ -69,6 +86,7 @@ export function recordBook(game:string,limit=999999) {
     scores.set(key(owner),record);
     let saved=true;
     try{localStorage.setItem(key(owner),JSON.stringify(record));}catch{saved=false;}
+    for(const changed of listeners)changed();
     return {old,record,saved};
   }
   return {read,finish,watch};

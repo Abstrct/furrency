@@ -69,8 +69,8 @@ export function prowl(ctx: Ctx): Screen {
   const tactics = h('dialog', { class: 'tactic-sheet', 'aria-label': 'Compare moves' });
   const map=briefing(), choice=choicePanel(()=>{
     if(left)return;
-    note='REPORT CHANGED';
-    laterOnTrip(()=>{if(note==='REPORT CHANGED'){note='';paint();}},2600);
+    note='REPORT CHANGED · REVIEW AGAIN';
+    laterOnTrip(()=>{if(note==='REPORT CHANGED · REVIEW AGAIN'){note='';paint();}},5200);
     queueMicrotask(paint);
   });
   el.append(tactics,map.el,choice.el);
@@ -286,7 +286,7 @@ export function prowl(ctx: Ctx): Screen {
       if (left || fightOn || ending || pendingStrike() || p.playerId !== me()?.playerId || f.playerId !== foe()?.playerId) return;
       if(tacticalSnapshot!==expected()) return;
       const legal = allMoves().some(x => x.a.id === m.a.id && x.t.id === m.t.id);
-      if (!legal) { toast('That pairing changed. Check tactics again.', 'warn'); return; }
+      if (!legal) { toast('PAIR CHANGED · CHECK TACTICS', 'warn'); return; }
       atk = m.a.id; mark = m.t.id; chose = true; note = fightNote = ''; armed = null; paint();
     };
     const fighter = (unit: OwnedStruct, enemy: boolean) => {
@@ -524,6 +524,62 @@ export function prowl(ctx: Ctx): Screen {
     lastPress=now;fightNote='';pounce();
   }
 
+  // A fresh report can change both faces under a held Pounce. A receipt
+  // can even move Cancel into the spot where a different button was.
+  let pressedOrder:string|undefined;
+  function orderPress(cancel?:TxJob) {
+    const key=()=>cancel?'cancel/'+cancel.id:[revision,atk,mark,expected()].join('/');
+    return {
+      onpointerdown:(e:PointerEvent)=>{if(e.isPrimary && !e.button)pressedOrder=key();},
+      onkeydown:(e:KeyboardEvent)=>{
+        if(e.key!==' ' && e.key!=='Enter')return;
+        if(e.repeat)e.preventDefault();else pressedOrder=key();
+      },
+      onclick:(e:MouseEvent)=>{
+        const held=pressedOrder;
+        pressedOrder=undefined;
+        if(!(e.currentTarget as HTMLElement).isConnected)return;
+        if((e.detail || held) && held!==key()){
+          if(held)toast('PACK CHANGED · PICK AGAIN','warn',2400);
+          return;
+        }
+        press(cancel);
+      },
+    };
+  }
+
+  // Keep Stop on the persistent panel across Pulse and receipt updates.
+  // Pause new decisions while pressed. A drag off the button cancels it.
+  let stopping:{id:number;box:DOMRect}|undefined;
+  const autoControl={
+    'data-key':'auto',onclick:toggleAuto,
+    onpointerdown:(e:PointerEvent)=>{
+      if(!fightOn || !e.isPrimary || e.button)return;
+      strikeEl.setPointerCapture(e.pointerId);
+      stopping={id:e.pointerId,box:(e.currentTarget as HTMLElement).getBoundingClientRect()};
+    },
+    // Some phones synthesize a second click at the same coordinates after
+    // pointerup. Stop may already have given that spot back to Pounce.
+    ontouchstart:(e:TouchEvent)=>{if(stopping && e.cancelable)e.preventDefault();},
+    onkeydown:(e:KeyboardEvent)=>{
+      if(e.key!==' ' && e.key!=='Enter')return;
+      if(e.repeat)e.preventDefault();
+      // Space normally waits for keyup, which can miss the next beat.
+      else if(fightOn && e.key===' '){e.preventDefault();toggleAuto();}
+    },
+  };
+  strikeEl.addEventListener('pointerdown',()=>{pressedOrder=undefined;},true);
+  strikeEl.addEventListener('lostpointercapture',e=>{
+    if(stopping?.id===e.pointerId)stopping=undefined;
+  });
+  strikeEl.addEventListener('pointerup',e=>{
+    if(stopping?.id!==e.pointerId)return;
+    const {box}=stopping;
+    stopping=undefined;
+    if(fightOn && e.clientX>=box.left && e.clientX<=box.right &&
+       e.clientY>=box.top && e.clientY<=box.bottom)toggleAuto();
+  });
+
   // A beat is a chance to act, never proof that the reports have caught up.
   // Remember which packs the feed actually touched, including a change
   // of guard between two Pounces. Empire already re-reads those players.
@@ -677,7 +733,7 @@ export function prowl(ctx: Ctx): Screen {
     if(silent){stopAuto('LINK LOST');return;}
     lastAutoBeat=height;lastAutoAt=now;
     if(wardOpen()){stopAuto('');return;}
-    if(waiting(p))return;
+    if(waiting(p) || stopping && strikeEl.hasPointerCapture(stopping.id))return;
     const plan=planAuto(p,f,onRoute(allMoves()));
     if(plan.kind==='stop'){stopAuto(plan.why);return;}
     if(plan.kind==='busy')return;
@@ -900,10 +956,8 @@ export function prowl(ctx: Ctx): Screen {
       h('button',{type:'button',class:'raid-check',disabled:rechecking,onclick:recheck},rechecking?'Checking…':'Check report'));
     if(!wallet.unlocked)controls.append(h('button',{type:'button',onclick:()=>ctx.pact()},'Open Paw'));
     if(which==='Pounce' && raidStage(job)==='queued' && job===pendingStrike())
-      controls.append(h('button',{type:'button',class:'raid-cancel',onclick:()=>{
-        press(job);
-      }},'Cancel Pounce'));
-    if(fightOn)controls.append(h('button',{type:'button',class:'raid-auto',onclick:toggleAuto},'Stop Auto'));
+      controls.append(h('button',{type:'button',class:'raid-cancel',...orderPress(job)},'Cancel Pounce'));
+    if(fightOn)controls.append(h('button',{type:'button',class:'raid-auto','aria-pressed':'true',...autoControl},'Stop Auto'));
     const msg=job.msgs.length===1 && which==='Pounce' && job.playerId===p.playerId && job.account===p.account ?
       job.msgs[0].value:undefined;
     const striker=msg && p.structs.get(String(msg.operatingStructId));
@@ -948,7 +1002,7 @@ export function prowl(ctx: Ctx): Screen {
         glyph('howl',17),setup+' · Howl settings'):
         (busy?'Auto checks Pulse after your move.':step?'Auto checks again next beat.':'Orders wait for fresh reports.')+
         (abroad()?' Howl handles claims separately.':' Stop Auto to take over.')),
-      h('button',{type:'button',class:'cbtn yellow raid-auto','aria-pressed':'true',onclick:toggleAuto},
+      h('button',{type:'button',class:'cbtn yellow raid-auto','aria-pressed':'true',...autoControl},
         glyph('stop',19),'STOP AUTO')));
   }
 
@@ -1105,7 +1159,7 @@ export function prowl(ctx: Ctx): Screen {
     if (armed && armed.key === `${atk}>${mark}`) { word = 'SURE? AGAIN'; color = 'pink'; }
     const btn=h('button',{type:'button','data-key':'big',class:'cbtn big '+color,
       style:{position:'relative',overflow:'hidden'},
-      onclick:inFight()?()=>press():()=>{arena=false;paint();},
+      ...(inFight()?orderPress():{onclick:()=>{arena=false;paint();}}),
       disabled:inFight() && !!(fightOn || waiting(p) || !a || !t || !r?.weapon && !r?.soar)},
       inFight() && cost>0 && h('span',{class:'raid-meter','aria-hidden':'true',style:{
         '--charge':Math.min(100,100*ch/cost)+'%','--steps':Math.min(12,cost),
@@ -1120,7 +1174,7 @@ export function prowl(ctx: Ctx): Screen {
       const linking=live.state==='live' && !live.receivingBlocks;
       row.append(h('button',{type:'button',class:'cbtn raid-auto ink',disabled:linking,
         title:linking?'Auto needs a fresh beat':'Review automatic combat orders','aria-haspopup':'dialog',
-        'aria-pressed':'false',onclick:toggleAuto},glyph(linking?'wait':'play',19),linking?'LINKING…':'AUTO FIGHT'));
+        'aria-pressed':'false',...autoControl},glyph(linking?'wait':'play',19),linking?'LINKING…':'AUTO FIGHT'));
     }
     strike.append(row);
     if (note && inFight()) strike.append(h('span', { class: 'refusal', title: tag(note) }, tag(note) === 'NOPE' && /^[A-Z ·]+$/.test(note) ? note : tag(note)));

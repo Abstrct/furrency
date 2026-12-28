@@ -2,7 +2,8 @@
  * Only real game actions pass through deed(). Visiting another den is read-only. */
 import './den.css';
 import { kinGames } from '../game/kin-games/catalogue';
-import { packGames, gameHosts } from './den-games';
+import { packGames, gameHosts, dailyStars } from './den-games';
+import { gameDay, watchGameScores } from '../game/kin-games/records';
 import { h, svg, clear, toast, confirmBox, keepFocus, stable, modal } from '../core/dom';
 import type { Ctx, Screen } from './types';
 import { mountStage } from '../art/stage';
@@ -544,6 +545,15 @@ export function den(ctx: Ctx): Screen {
     const d = dayOf(s);
     return d ? steps(d) : null;
   }
+  // Live beats repaint this panel frequently. Only read the nine books
+  // when a score, the day or the active Paw changes.
+  let progress:{owner:string; day:number; stars:number}|undefined;
+  function refreshStars(){
+    progress=undefined;
+    if(!gone && landing.hidden && packEl.querySelector('.den-games'))
+      stable(packEl,b=>paintPack(player(),b));
+  }
+  const stopScores=watchGameScores(refreshStars);
   function paintPack(p: PlayerState | null, pack: HTMLElement = packEl) {
     clear(pack);
     pack.hidden = !p;
@@ -564,9 +574,15 @@ export function den(ctx: Ctx): Screen {
         'aria-label':fresh?'Homecoming · New mail':'Homecoming' },glyph('letter',22),
         h('span',{class:'nm'},'HOME',h('br'),'COMING'),glyph('go',17)));
       const count=new Set(list.filter(s=>s.built && kinGames[s.typeId]).map(s=>s.typeId)).size;
+      const day=gameDay(),total=gameHosts.length;
+      if(progress?.owner!==p.playerId || progress.day!==day)
+        progress={owner:p.playerId,day,stars:dailyStars(p.playerId,day)};
+      const stars=progress.stars,full=stars===total;
+      const label='Kin Games · '+count+' of '+total+' ready · '+stars+' daily stars'+(full?' · Pack Photo unlocked':'');
       pack.append(h('button',{type:'button',class:'kinrow den-games','aria-haspopup':'dialog',
-        'aria-label':'Kin Games · '+count+' of '+gameHosts.length+' ready',onclick:()=>openGames(p.playerId)},
-        glyph('arcade',22),h('span',{class:'nm'},'GAMES'),h('small',null,count+'/'+gameHosts.length)));
+        'data-stars':String(stars),'aria-label':label,title:label,onclick:()=>openGames(p.playerId)},
+        glyph('arcade',22),h('span',{class:'nm'},'GAMES'),
+        h('small',{class:full?'dg-earned':''},glyph('star',14),full?'PHOTO':stars+'/'+total)));
     }
     const away = p.fleet?.status === 'away';
     for (const s of list) {
@@ -1446,6 +1462,7 @@ export function den(ctx: Ctx): Screen {
     if (!p || document.hidden || !landing.hidden) return;
     paintDay();
     report.update();
+    if(progress && progress.day!==gameDay())refreshStars();
     games?.update();
     updatePoem(p);
     const eta = cardEl.querySelector('.den-eta');
@@ -1500,6 +1517,7 @@ export function den(ctx: Ctx): Screen {
       details?.close();
       poem?.page.close();
       stopBonds();
+      stopScores();
       clearTimeout(clearCheer);
       callReview?.veil.remove();
       report.reset();

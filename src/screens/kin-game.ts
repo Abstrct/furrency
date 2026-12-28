@@ -4,7 +4,7 @@ import { drawKin } from '../art/totem';
 import { kinIcon } from '../ui/portrait';
 import { glyph } from '../ui/glyphs';
 import { kinGames } from '../game/kin-games/catalogue';
-import type { GamesMenu } from './den-games';
+import { earnedStar, type GamesMenu } from './den-games';
 import { gameDay, recordBook } from '../game/kin-games/records';
 import { readPoem } from '../game/kin-games/poem';
 import { randomFor, type GameFactory, type GameOptions, type Point } from '../game/kin-games/play';
@@ -229,7 +229,7 @@ export function visit(type:number,id:string,owner:string,name:string,available:(
     plaque.hidden=false;
     plaque.replaceChildren(h('strong',null,title),h('b',null,points()),h('small',null,game.result));
     hint.textContent=!saved?'Score kept for this visit only':day!==gameDay()?'New challenge ready!':
-      !old.attempts?'★ Daily star earned · Den → Games':
+      !old.attempts?earnedStar(owner,day):
       gain>0?'+'+gain+' over your previous best today':
       gain<0?-gain+' shy of today’s best':'New challenge daily at 00:00 UTC';
     go.textContent='PLAY AGAIN';controls(false);

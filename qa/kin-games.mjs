@@ -270,6 +270,21 @@ try{
       assert.deepEqual(overflow,[]);
       const stars='document.querySelectorAll(".dg-stamp:not([hidden])").length';
       assert.equal(await p.eval(stars),1);
+      const badge=q('.den-games')+'.dataset.stars';
+      assert.equal(await p.eval(badge),'1','Ready hosts counted as stars');
+      assert.match(await p.eval(q('.dg-sheet footer')+'.innerText'),/Pack Photo/);
+      if(!mobile){
+        const space={key:' ',code:'Space',windowsVirtualKeyCode:32,nativeVirtualKeyCode:32};
+        await p.eval('arrive(2,false,true);document.querySelector(".dg-next").focus()');
+        await wait(q('.dg-next')+'.ariaLabel.includes("Echo Chamber")');
+        await p.send('Input.dispatchKeyEvent',{...space,type:'keyDown',text:' '});
+        await p.eval('arrive(2,true,true)');
+        await wait(q('.dg-next')+'.ariaLabel.includes("Hush Orbit")');
+        await p.send('Input.dispatchKeyEvent',{...space,type:'keyUp'});
+        await sleep(180);
+        assert(!await p.eval('!!'+q('.sd-dialog[open]')),'Space launched a different game');
+        await p.eval('arrive(14,true,true)');
+      }
       await tap('.dg-next');
       await ready('.kg[open][data-type="2"]');
       if(width===1360){
@@ -297,6 +312,7 @@ try{
         dispatchEvent(new StorageEvent('storage',{key:'furrency.star-drop.v1.1-11'}));
       `);
       await wait(stars+'===9');
+      await wait(badge+'==="9"');
       assert(await p.eval(q('.dg-next')+'.hidden'));
       assert(await p.eval('document.activeElement.matches(".dg-sheet .x")'),'Focus lost after last star');
       await sleep(400);
@@ -306,6 +322,7 @@ try{
       assert.equal(await p.eval(stars),9);
       await p.eval('arrive(14,true,true);const before=Date.now;Date.now=()=>before()+86400000');
       await wait(stars+'===0');
+      await wait(badge+'==="0"');
       assert.match(await p.eval(q(card(14)+' .dg-score')+'.textContent'),/Best 100/);
       await ready('.dg-next');
       await shot('game-reset');
@@ -360,6 +377,7 @@ try{
       }
       await ready('.sd-result');
       assert.equal(await p.eval(stars),9);
+      assert.equal(await p.eval(badge),'9');
       assert.match(await p.eval(q('.dg-follow')+'.innerText'),/PACK PHOTO/);
       await shot('game-ninth');
       const rename=nickname=>p.eval(`
@@ -400,6 +418,16 @@ try{
       assert.equal(await p.eval(stars),9);
       await p.eval('arrive(14,true,true)');
       await wait(label+'.includes("Custard")');
+      if(width===390){
+        const finger=await p.eval(`const r=document.querySelector('.dg-print .dg-next').getBoundingClientRect();
+          return {x:r.left+r.width/2,y:r.top+r.height/2,id:1}`);
+        await p.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[finger]});
+        await rename('NewName');
+        await wait(label+'.includes("NewName")');
+        await p.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+        await wait(q('.dg-print small')+'.textContent.includes("Photo changed")');
+        await rename('Custard');
+      }
       await tap('.dg-names');
       assert.doesNotMatch(await p.eval(label),/Custard/);
       assert(await p.eval('window.firstPhoto!=='+image),'Nickname still visible in photo');
@@ -408,14 +436,20 @@ try{
       await browser.send('Browser.setDownloadBehavior',{behavior:'allow',browserContextId:targetInfo.browserContextId,downloadPath:folder});
       await tap('.dg-print .dg-next');
       const date=await p.eval('new Date(Date.now()).toISOString().slice(0,10)');
-      const png=await downloadedPNG(join(folder,'Furrency-Nine-Stars-'+date+'.png'));
+      const png=await downloadedPNG(join(folder,'Furrency-Nine-Stars-'+date+'-Twilight-Species.png'));
       assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)],[1080,1200]);
       assert(png.equals(Buffer.from(await p.eval(image+'.split(",")[1]'),'base64')),'Export differs from preview');
       if(!mobile)assert(await p.eval('document.activeElement.matches(".dg-print .dg-next")'));
+      await tap('.dg-sky button:last-child');
       await tap('.dg-print .x');
       await ready('.dg-photo');
       assert(await p.eval('document.activeElement.matches(".dg-photo")'),'Focus lost on return from photo');
       await tap('.dg-photo');
+      await ready('.dg-print canvas');
+      assert.match(await p.eval(label),/Aurora.*DIG MOLE/);
+      assert.doesNotMatch(await p.eval(label),/Custard/);
+      assert.deepEqual(await p.eval('JSON.parse(localStorage.getItem("furrency.pack-photo.v1.1-11"))'),{sky:'Aurora',hideNames:true});
+      await shot('game-retake');
       await tap('.dg-print .x');
       for(const [type,title] of [...games,[14,'Star Drop']]){
         await tap(card(type)+'[data-state=ready]');

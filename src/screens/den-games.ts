@@ -7,9 +7,18 @@ import { gameDay, recordBook } from '../game/kin-games/records';
 import { beastName } from '../lore';
 import { glyph } from '../ui/glyphs';
 import { kinIcon } from '../ui/portrait';
+import { previewPress } from '../ui/preview-press';
 import { callWait } from './den-call';
 
 export const gameHosts=Object.keys(kinGames).map(Number);
+const books=gameHosts.map(type=>kinGames[type]!.load?recordBook('kin-game.'+type):recordBook('star-drop',600));
+export function dailyStars(owner:string,day:number) {
+  return books.filter(book=>book.read(owner,day).attempts).length;
+}
+export function earnedStar(owner:string,day:number) {
+  const count=dailyStars(owner,day);
+  return '★ Daily star earned · '+(count===gameHosts.length?'Photo unlocked!':count+'/'+gameHosts.length+' in Games');
+}
 export interface GamesMenu { button:HTMLButtonElement; show:()=>void }
 
 // The same host must still be present after a slow download and at scoring time.
@@ -62,17 +71,10 @@ export function packGames(owner:string,read:()=>PlayerState|null,review:(type:nu
   // A host can arrive, fall, or earn a star in another tab between
   // pointerdown and click. Never substitute a new game under a finger.
   function bindDestination(button:HTMLButtonElement,activate:()=>void) {
-    let pressed:string|undefined;
-    const disarm=()=>{pressed=undefined;};
-    button.addEventListener('pointerdown',()=>{pressed=destination;});
-    button.addEventListener('pointercancel',disarm);
-    button.addEventListener('click',e=>{
-      const advertised=e.detail?pressed:destination;
-      disarm();
+    return previewPress(button,()=>destination,advertised=>{
       update();
       if(advertised===destination && sheet.open && !button.hidden)activate();
     });
-    return disarm;
   }
   function focusShelf(fallback:HTMLButtonElement) {
     if(sheet.open && !sheet.contains(document.activeElement)){
@@ -95,7 +97,7 @@ export function packGames(owner:string,read:()=>PlayerState|null,review:(type:nu
         return {type,name:kin?.built?kinName(owner,kin.id,type):beastName(type),attempts,today};
       });
       if(pack.every(s=>s.attempts)){
-        const print=picture=packPhoto(day,pack);
+        const print=picture=packPhoto(owner,day,pack);
         print.sheet.addEventListener('close',()=>{
           if(picture!==print)return;
           picture=undefined;
@@ -164,7 +166,7 @@ export function packGames(owner:string,read:()=>PlayerState|null,review:(type:nu
     }
   }
   // Preserve the position of every button as Calls finish, even under a finger.
-  const tiles=gameHosts.map(type=>{
+  const tiles=gameHosts.map((type,i)=>{
     const activity=kinGames[type]!;
     const name=h('small');
     const score=h('span',{class:'dg-score'});
@@ -175,8 +177,7 @@ export function packGames(owner:string,read:()=>PlayerState|null,review:(type:nu
       h('span',{class:'dg-art'},kinIcon(type,100,{still:true,seedFrom:'game'+type}),stamp),
       h('span',{class:'dg-info'},name,h('strong',null,activity.title),score),action);
     list.append(button);
-    const records=activity.load?recordBook('kin-game.'+type):recordBook('star-drop',600);
-    return {button,name,score,action,records,stamp};
+    return {button,name,score,action,records:books[i],stamp};
   });
   function update() {
     if(!sheet.open)return;
@@ -217,17 +218,18 @@ export function packGames(owner:string,read:()=>PlayerState|null,review:(type:nu
     strip.classList.toggle('dg-full',full);
     progress.textContent=full?'ALL '+count+' STARS!':count+'/'+tiles.length+' TODAY';
     stars.forEach((star,i)=>star.classList.toggle('lit',i<count));
-    note.textContent=full?'You played all nine! Take a pack photo.':
+    note.textContent=full?'Take a photo or beat today’s bests.':
       nextType?'Next up · '+kinGames[nextType]!.title:
       waiting?'Choose View to check on a traveling Kin.':
       n?'Call another Kin to play their game.':'Each Kin brings a game when they arrive.';
     if(resultAction){
+      resultAction.classList.toggle('dg-prize',full);
       resultAction.replaceChildren(h('span',null,full?'PACK PHOTO':nextType?'PLAY NEXT':'KIN GAMES'),
         h('small',null,nextType?kinGames[nextType]!.title:count+'/'+tiles.length+' stars today'));
     }
     const reset=new Date();
     reset.setUTCHours(24,0,0,0);
-    footer.textContent='Finish a game for a star · No Pulse needed · Stars reset at '+
+    footer.textContent=(full?'Retake your photo after a new best':'One star per game · All nine unlock Pack Photo')+' · No Pulse needed · Stars reset at '+
       reset.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})+' · Bests stay on this device';
     tiles.forEach(({button,name,action,score,stamp},i)=>{
       const kin=hosts[i];

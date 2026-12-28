@@ -2,6 +2,7 @@ import { drawKinNow } from '../art/totem';
 import { stillInk } from '../art/ink';
 import { h } from '../core/dom';
 import { glyph } from '../ui/glyphs';
+import { previewPress } from '../ui/preview-press';
 import { beastName } from '../lore';
 
 type Guest={type:number;name:string;today:number};
@@ -104,19 +105,46 @@ function pose(canvas:HTMLCanvasElement,date:string,pack:Guest[],scene:typeof ski
   c.restore();
 }
 
-export function packPhoto(day:number,pack:Guest[]){
+// Only remember presentation choices. Never copy names, scores or image
+// data into preferences. Keep a session fallback if storage is blocked.
+type Look={sky:string; hideNames:boolean};
+const temporary=new Map<string,Look>();
+function readLook(key:string):Look {
+  const fallback=temporary.get(key);
+  if(fallback)return fallback;
+  try{
+    const saved=JSON.parse(localStorage.getItem(key)||'null');
+    return {sky:saved?.sky,hideNames:saved?.hideNames===true};
+  }catch{return {sky:skies[0].name,hideNames:false};}
+}
+
+export function packPhoto(owner:string,day:number,pack:Guest[]){
   const date=new Date(day*86400000).toISOString().slice(0,10);
   const canvas=h('canvas',{width:1080,height:1200,role:'img'});
-  let frame=0,showNames=true,version=0;
+  const key='furrency.pack-photo.v1.'+owner;
+  const look=readLook(key);
+  let frame=Math.max(0,skies.findIndex(s=>s.name===look.sky)),showNames=!look.hideNames,version=0;
+  function customize(){
+    const chosen={sky:skies[frame].name,hideNames:!showNames};
+    try{localStorage.setItem(key,JSON.stringify(chosen));temporary.delete(key);}
+    catch{temporary.set(key,chosen);}
+    paint();
+  }
+  // A different tab can tighten privacy but never reveal names here.
+  function storage(e:StorageEvent){
+    if(e.key!==key)return;
+    temporary.delete(key);
+    if(showNames && readLook(key).hideNames){showNames=false;paint();}
+  }
   const back=h('button',{type:'button',class:'x','aria-label':'Back to Kin Games',onclick:()=>sheet.close()},glyph('close'));
   const save=h('button',{type:'button',class:'dg-next'},glyph('out',18),'SAVE PNG');
   const notice=h('small',{role:'status'});
   const title=h('strong',{'aria-live':'polite'});
-  const step=(by:number)=>{frame=(frame+by+skies.length)%skies.length;paint();};
+  const step=(by:number)=>{frame=(frame+by+skies.length)%skies.length;customize();};
   const choose=h('div',{class:'dg-sky',role:'group','aria-label':'Photo backdrop'},
     h('button',{type:'button','aria-label':'Previous backdrop',onclick:()=>step(-1)},glyph('back',22)),title,
     h('button',{type:'button','aria-label':'Next backdrop',onclick:()=>step(1)},glyph('go',22)));
-  const names=h('button',{type:'button',class:'dg-names',onclick:()=>{showNames=!showNames;paint();}});
+  const names=h('button',{type:'button',class:'dg-names',onclick:()=>{showNames=!showNames;customize();}});
   const tools=h('div',{class:'dg-photo-tools'},choose,notice,h('div',{class:'dg-save'},names,save));
   const sheet=h('dialog',{class:'dg-print','aria-label':'Pack photo'},
     h('header',null,h('h2',null,'PACK PHOTO'),back),canvas,tools);
@@ -126,6 +154,7 @@ export function packPhoto(day:number,pack:Guest[]){
     const guests=showNames?pack:pack.map(s=>({...s,name:beastName(s.type)}));
     title.textContent=scene.name;
     names.hidden=pack.every(s=>s.name===beastName(s.type));
+    sheet.classList.toggle('dg-private',!showNames);
     names.textContent=showNames?'HIDE NICKNAMES':'SHOW NICKNAMES';
     notice.textContent=names.hidden || !showNames?'Species names · Today’s bests':'Nicknames included · Today’s bests';
     canvas.setAttribute('aria-label','Nine Stars · '+scene.name+' · '+date+' · '+
@@ -137,22 +166,26 @@ export function packPhoto(day:number,pack:Guest[]){
     e.preventDefault();e.stopPropagation();
     if(!e.repeat)step(e.key==='ArrowLeft'?-1:1);
   });
-  save.addEventListener('click',()=>{
+  const changed=()=>{notice.textContent='Photo changed · Check it and save again';};
+  previewPress(save,()=>version,preview=>{
     if(save.hasAttribute('aria-busy'))return;
-    const preview=version;
+    if(preview!==version)return changed();
+    const mode=showNames && !names.hidden?'Nicknames':'Species';
     save.setAttribute('aria-busy','true');
     notice.textContent='Preparing PNG…';
     canvas.toBlob(blob=>{
       save.removeAttribute('aria-busy');
-      if(!sheet.open || preview!==version)return;
+      if(!sheet.open)return;
+      if(preview!==version)return changed();
       if(!blob){notice.textContent='Couldn’t save. Try again.';return;}
       const url=URL.createObjectURL(blob);
-      h('a',{href:url,download:'Furrency-Nine-Stars-'+date+'.png'}).click();
-      notice.textContent='PNG ready · 1080 × 1200';
+      h('a',{href:url,download:['Furrency-Nine-Stars',date,skies[frame].name,mode].join('-')+'.png'}).click();
+      notice.textContent='PNG ready · '+(mode==='Species'?'Species only':'Nicknames included');
       setTimeout(()=>URL.revokeObjectURL(url),20000);
     },'image/png');
   });
-  sheet.addEventListener('close',()=>sheet.remove(),{once:true});
+  window.addEventListener('storage',storage);
+  sheet.addEventListener('close',()=>{window.removeEventListener('storage',storage);sheet.remove();},{once:true});
   document.body.append(sheet);
   sheet.showModal();
   // The canvas inherits text rendering from the mounted dialog. Give

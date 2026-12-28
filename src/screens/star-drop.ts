@@ -1,7 +1,7 @@
 import { h } from '../core/dom';
 import { audio } from '../core/audio';
 import { kinIcon } from '../ui/portrait';
-import type { GamesMenu } from './den-games';
+import { earnedStar, type GamesMenu } from './den-games';
 import { glyph } from '../ui/glyphs';
 import { drawStarDrop, type DropRow } from '../art/star-drop';
 import { dropDay, dropRecord, finishDrop, land, padX, starRun, STEPS, tally, watchDrops, type Catch } from '../game/star-drop';
@@ -122,7 +122,7 @@ export function starDrop(owner:string,name:string,available:()=>boolean,menu?:Ga
     pause.hidden=true;
     const gain=score-result.old.today;
     hint.textContent=!result.saved?'Score kept for this visit only':day!==dropDay()?'A new cave is ready!':
-      !result.old.attempts?'★ Daily star earned · Den → Games':
+      !result.old.attempts?earnedStar(owner,day):
       gain>0?'+'+gain+' over your previous best today':
       gain<0?-gain+' shy of today’s best':'New cave daily at 00:00 UTC';
     menu?.show();
