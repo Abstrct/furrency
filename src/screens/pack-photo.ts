@@ -1,18 +1,54 @@
 import { drawKinNow } from '../art/totem';
+import { stillInk } from '../art/ink';
 import { h } from '../core/dom';
 import { glyph } from '../ui/glyphs';
+import { beastName } from '../lore';
 
 type Guest={type:number;name:string;today:number};
+const skies=[
+  {name:'Twilight',sky:['#23154d','#7446a1','#ff777e','#ffbf63'],steps:['#563178','#3a245b','#190f38'],trim:['#de95e2','#ffa98d','#ffe65e']},
+  {name:'Aurora',sky:['#0d1547','#155887','#1bf5bd','#98ffe9'],steps:['#116078','#134461','#081e38'],trim:['#8dffee','#27edad','#9efbff']},
+  {name:'Sunrise',sky:['#b12e67','#ff8865','#ffd878','#fff4c7'],steps:['#9c385b','#692758','#361538'],trim:['#ffe38b','#ff9c81','#ffebaa']},
+];
 
 // A still print, drawn only on request. No account identifiers or network data.
-function pose(canvas:HTMLCanvasElement,date:string,pack:Guest[]){
-  const c=canvas.getContext('2d')!;
-  const night='#190f38',gold='#ffe65e',paper='#fff4d6';
+function pose(canvas:HTMLCanvasElement,date:string,pack:Guest[],scene:typeof skies[number]){
+  // A print is read back for export. Keep the same renderer on repeat
+  // saves, even in browsers that switch after a few canvas reads.
+  const c=canvas.getContext('2d',{willReadFrequently:true})!;
+  c.save();
+  const night=scene.steps[2],gold='#ffe65e',paper='#fff4d6';
   const sky=c.createLinearGradient(0,0,0,1200);
-  sky.addColorStop(0,'#23154d');sky.addColorStop(.36,'#7446a1');
-  sky.addColorStop(.78,'#ff777e');sky.addColorStop(1,'#ffbf63');
+  scene.sky.forEach((color,i)=>sky.addColorStop([0,.36,.78,1][i],color));
   c.fillStyle=sky;c.fillRect(0,0,1080,1200);
   c.textAlign='center';c.lineJoin='round';
+  if(scene.name==='Aurora'){
+    for(let i=0;i<3;i++){
+      const light=c.createLinearGradient(0,76,0,398+i*65);
+      light.addColorStop(0,'#67ffe100');
+      light.addColorStop(1,['#45ffda','#7ddbff','#9a8fff'][i]);
+      c.fillStyle=light;
+      for(let x=0;x<1080;x+=5){
+        const y=292+i*65+Math.sin(x/126+i)*74+Math.sin(x/43+i)*20;
+        c.globalAlpha=.5+.24*Math.cos(x/19);
+        c.fillRect(x,76,5,y-76);
+      }
+    }
+    c.globalAlpha=1;
+  }else if(scene.name==='Sunrise'){
+    c.save();c.translate(540,580);
+    for(let i=0;i<24;i++){
+      c.rotate(Math.PI/12);
+      c.fillStyle='#ffe69444';
+      c.beginPath();c.moveTo(0,0);c.lineTo(790,-54);c.lineTo(790,54);c.fill();
+    }
+    c.fillStyle='#ffdd85';c.beginPath();c.arc(0,0,314,0,Math.PI*2);c.fill();
+    c.restore();
+    for(const side of [0,1080])for(const [offset,y,r] of [[0,327,94],[106,385,76],[200,412,46]]){
+      c.fillStyle='#ffffe2';
+      c.beginPath();c.arc(side?side-offset:offset,y,r,0,Math.PI*2);c.fill();
+    }
+  }
   function star(x:number,y:number,r:number,fill:string){
     c.beginPath();
     for(let i=0;i<8;i++){
@@ -49,9 +85,9 @@ function pose(canvas:HTMLCanvasElement,date:string,pack:Guest[]){
   const rows=[[[6,146],[2,188],[4,146]],[[10,151],[9,196],[7,154]],[[15,187],[14,195],[11,187]]] as const;
   for(const [j,row] of rows.entries()){
     const y=451+j*307;
-    c.fillStyle=['#563178','#3a245b',night][j];
+    c.fillStyle=scene.steps[j];
     c.beginPath();c.ellipse(540,y+90,785,142,0,0,2*Math.PI);c.fill();
-    c.strokeStyle=['#de95e2','#ffa98d',gold][j];c.lineWidth=8;c.stroke();
+    c.strokeStyle=scene.trim[j];c.lineWidth=8;c.stroke();
     for(const [i,[type,size]] of row.entries()){
       const guest=pack.find(s=>s.type===type)!;
       const x=540+(i-1)*343,feet=y+(i===1?-30:0);
@@ -65,31 +101,67 @@ function pose(canvas:HTMLCanvasElement,date:string,pack:Guest[]){
   c.fillStyle=night;c.fillRect(0,1138,1080,62);
   label('FURRENCY    /    KIN GAMES    /    '+date,540,1176,34,'#94fff6',960);
   c.strokeStyle=paper;c.lineWidth=14;c.strokeRect(7,7,1066,1186);
+  c.restore();
 }
 
 export function packPhoto(day:number,pack:Guest[]){
   const date=new Date(day*86400000).toISOString().slice(0,10);
-  const canvas=h('canvas',{width:1080,height:1200,role:'img',
-    'aria-label':'Nine Stars · '+date+' · '+pack.map(s=>s.name+' '+s.today+' points').join(', ')});
+  const canvas=h('canvas',{width:1080,height:1200,role:'img'});
+  let frame=0,showNames=true,version=0;
   const back=h('button',{type:'button',class:'x','aria-label':'Back to Kin Games',onclick:()=>sheet.close()},glyph('close'));
   const save=h('button',{type:'button',class:'dg-next'},glyph('out',18),'SAVE PNG');
-  const notice=h('small',{role:'status'},'Includes Kin names and today’s scores');
+  const notice=h('small',{role:'status'});
+  const title=h('strong',{'aria-live':'polite'});
+  const step=(by:number)=>{frame=(frame+by+skies.length)%skies.length;paint();};
+  const choose=h('div',{class:'dg-sky',role:'group','aria-label':'Photo backdrop'},
+    h('button',{type:'button','aria-label':'Previous backdrop',onclick:()=>step(-1)},glyph('back',22)),title,
+    h('button',{type:'button','aria-label':'Next backdrop',onclick:()=>step(1)},glyph('go',22)));
+  const names=h('button',{type:'button',class:'dg-names',onclick:()=>{showNames=!showNames;paint();}});
+  const tools=h('div',{class:'dg-photo-tools'},choose,notice,h('div',{class:'dg-save'},names,save));
   const sheet=h('dialog',{class:'dg-print','aria-label':'Pack photo'},
-    h('header',null,h('h2',null,'PACK PHOTO'),back),canvas,notice,save);
+    h('header',null,h('h2',null,'PACK PHOTO'),back),canvas,tools);
+  function paint(){
+    version++;
+    const scene=skies[frame];
+    const guests=showNames?pack:pack.map(s=>({...s,name:beastName(s.type)}));
+    title.textContent=scene.name;
+    names.hidden=pack.every(s=>s.name===beastName(s.type));
+    names.textContent=showNames?'HIDE NICKNAMES':'SHOW NICKNAMES';
+    notice.textContent=names.hidden || !showNames?'Species names · Today’s bests':'Nicknames included · Today’s bests';
+    canvas.setAttribute('aria-label','Nine Stars · '+scene.name+' · '+date+' · '+
+      guests.map(s=>s.name+' '+s.today+' points').join(', '));
+    stillInk(()=>pose(canvas,date,guests,scene));
+  }
+  sheet.addEventListener('keydown',e=>{
+    if(e.ctrlKey || e.altKey || e.metaKey || !['ArrowLeft','ArrowRight'].includes(e.key))return;
+    e.preventDefault();e.stopPropagation();
+    if(!e.repeat)step(e.key==='ArrowLeft'?-1:1);
+  });
   save.addEventListener('click',()=>{
-    save.disabled=true;
+    if(save.hasAttribute('aria-busy'))return;
+    const preview=version;
+    save.setAttribute('aria-busy','true');
+    notice.textContent='Preparing PNG…';
     canvas.toBlob(blob=>{
-      if(!sheet.open)return;
-      save.disabled=false;
+      save.removeAttribute('aria-busy');
+      if(!sheet.open || preview!==version)return;
       if(!blob){notice.textContent='Couldn’t save. Try again.';return;}
       const url=URL.createObjectURL(blob);
       h('a',{href:url,download:'Furrency-Nine-Stars-'+date+'.png'}).click();
+      notice.textContent='PNG ready · 1080 × 1200';
       setTimeout(()=>URL.revokeObjectURL(url),20000);
     },'image/png');
   });
   sheet.addEventListener('close',()=>sheet.remove(),{once:true});
-  pose(canvas,date,pack);
   document.body.append(sheet);
   sheet.showModal();
-  return sheet;
+  // The canvas inherits text rendering from the mounted dialog. Give
+  // the first print and each later backdrop exactly the same context.
+  paint();
+  return {sheet,update(guests:Guest[]){
+    if(guests.some((s,i)=>s.today!==pack[i].today || s.name!==pack[i].name)){
+      pack=guests;
+      paint();
+    }
+  }};
 }

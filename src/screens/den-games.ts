@@ -40,9 +40,9 @@ export function packGames(owner:string,read:()=>PlayerState|null,review:(type:nu
   const progress=h('strong');
   const stars=gameHosts.map(()=>glyph('star',17));
   const note=h('span',{role:'status'});
-  let nextType:number|undefined;
-  const next=h('button',{type:'button',class:'dg-next','aria-haspopup':'dialog',
-    onclick:()=>{if(nextType)void choose(nextType);}});
+  let nextType:number|undefined, destination='';
+  const next=h('button',{type:'button',class:'dg-next','aria-haspopup':'dialog'});
+  bindDestination(next,()=>{if(nextType)void choose(nextType,destination);});
   const photo=h('button',{type:'button',class:'dg-next dg-photo','aria-haspopup':'dialog',
     onclick:()=>void showPhoto()},'PACK PHOTO');
   const strip=h('div',{class:'dg-strip'},h('div',null,
@@ -54,16 +54,39 @@ export function packGames(owner:string,read:()=>PlayerState|null,review:(type:nu
     h('header',null,glyph('arcade',27),h('h2',null,'KIN GAMES'),ready,exit),
     strip,list,footer);
   let game:Awaited<ReturnType<typeof visitKin>>;
-  let picture:HTMLDialogElement|undefined;
+  let picture:ReturnType<typeof import('./pack-photo').packPhoto>|undefined;
+  let loadingPhoto=false;
   let resultAction:HTMLButtonElement|undefined;
   let playing:OwnedStruct|undefined;
   let last='';
+  // A host can arrive, fall, or earn a star in another tab between
+  // pointerdown and click. Never substitute a new game under a finger.
+  function bindDestination(button:HTMLButtonElement,activate:()=>void) {
+    let pressed:string|undefined;
+    const disarm=()=>{pressed=undefined;};
+    button.addEventListener('pointerdown',()=>{pressed=destination;});
+    button.addEventListener('pointercancel',disarm);
+    button.addEventListener('click',e=>{
+      const advertised=e.detail?pressed:destination;
+      disarm();
+      update();
+      if(advertised===destination && sheet.open && !button.hidden)activate();
+    });
+    return disarm;
+  }
+  function focusShelf(fallback:HTMLButtonElement) {
+    if(sheet.open && !sheet.contains(document.activeElement)){
+      (!photo.hidden?photo:!next.hidden?next:fallback).focus({preventScroll:true});
+    }
+  }
   async function showPhoto(){
-    if(photo.disabled || picture?.open || playing)return;
-    photo.disabled=true;
+    if(loadingPhoto || picture?.sheet.open || playing || photo.hidden)return;
+    loadingPhoto=true;
+    photo.setAttribute('aria-busy','true');
     const day=gameDay();
     try{
-      const {packPhoto}=await import('./pack-photo');
+      const [{packPhoto}]=await Promise.all([import('./pack-photo'),
+        document.fonts.load('41px Signs').catch(()=>{}),document.fonts.load('22px AlphaSign','α').catch(()=>{})]);
       const p=read();
       if(!p || !sheet.open || playing || day!==gameDay())return;
       const pack=tiles.map(({records},i)=>{
@@ -73,11 +96,15 @@ export function packGames(owner:string,read:()=>PlayerState|null,review:(type:nu
       });
       if(pack.every(s=>s.attempts)){
         const print=picture=packPhoto(day,pack);
-        print.addEventListener('close',()=>{if(picture===print)picture=undefined;},{once:true});
+        print.sheet.addEventListener('close',()=>{
+          if(picture!==print)return;
+          picture=undefined;
+          focusShelf(exit);
+        },{once:true});
       }
     }catch{
       note.textContent='Couldn’t open the photo. Try again when connected.';
-    }finally{photo.disabled=false;}
+    }finally{loadingPhoto=false;photo.removeAttribute('aria-busy');}
   }
   function current() {
     const s=playing && read()?.structs.get(playing.id);
@@ -85,35 +112,33 @@ export function packGames(owner:string,read:()=>PlayerState|null,review:(type:nu
   }
   function close() {
     playing=undefined;
-    picture?.close();
+    picture?.sheet.close();
     game?.close();
     sheet.close();
     sheet.remove();
     window.removeEventListener('storage',storage);
   }
-  async function choose(type:number) {
+  async function choose(type:number,advertised?:string) {
     const p=read();
-    if(!p || !sheet.open || playing)return;
+    if(!p || !sheet.open || playing || picture?.sheet.open)return;
     const kin=host(p,type);
+    if(advertised && (!kin?.built || advertised!==gameDay()+'/'+kin.id))return;
     if(!kin){close();review(type);return;}
     if(!kin.built){close();select(kin.id);return;}
     playing=kin;
     note.textContent='Opening '+kinGames[type]!.title+'…';
     // Hold the advertised destination through the dialog close. Recheck
     // eligibility before opening another game, even on a slow connection.
-    let follow:number|'photo'|undefined;
-    let armed=false;
-    const button=h('button',{type:'button',class:'dg-follow',hidden:true,onclick:(e:MouseEvent)=>{
-      if((e.detail && !armed) || !current())return;
-      armed=false;
-      follow=photo.hidden?nextType:'photo';
+    let follow:string|undefined;
+    const button=h('button',{type:'button',class:'dg-follow',hidden:true});
+    const disarm=bindDestination(button,()=>{
+      if(!current())return;
+      follow=destination;
       game?.close();
-    }});
-    button.addEventListener('pointerdown',()=>{armed=true;});
-    button.addEventListener('pointercancel',()=>{armed=false;});
+    });
     try{
       game=await visitKin(owner,kin.id,type,current,{button,show(){
-        armed=false;
+        disarm();
         resultAction=button;
         button.hidden=false;
         last='';
@@ -127,8 +152,10 @@ export function packGames(owner:string,read:()=>PlayerState|null,review:(type:nu
           last='';
           update();
           if(!sheet.open)return;
-          if(follow==='photo' && !photo.hidden)void showPhoto();
-          else if(follow && follow===nextType)void choose(follow);
+          focusShelf(tiles[gameHosts.indexOf(type)].button);
+          if(follow!==destination)return;
+          if(!photo.hidden)void showPhoto();
+          else if(nextType)void choose(nextType,follow);
         },{once:true});
       }else close();
     }catch{
@@ -178,11 +205,13 @@ export function packGames(owner:string,read:()=>PlayerState|null,review:(type:nu
     const waiting=hosts.some(s=>s && !s.built);
     const iNext=hosts.findIndex((s,i)=>s?.built && !scores[i].attempts);
     nextType=iNext<0?undefined:gameHosts[iNext];
+    destination=day+'/'+(full?'photo':hosts[iNext]?.id??'shelf');
     // A dialog can return focus to Play Next just as its last star lands.
     if((!nextType && document.activeElement===next) || (!full && document.activeElement===photo))exit.focus({preventScroll:true});
     next.hidden=!nextType;
     photo.hidden=!full;
-    if(!full)picture?.close();
+    if(!full)picture?.sheet.close();
+    else if(picture?.sheet.open)picture.update(gameHosts.map((type,i)=>({type,name:names[i],today:scores[i].today})));
     next.textContent=nextType?'PLAY NEXT':'';
     next.setAttribute('aria-label',nextType?'Play next · '+kinGames[nextType]!.title:'Play next');
     strip.classList.toggle('dg-full',full);
@@ -209,12 +238,12 @@ export function packGames(owner:string,read:()=>PlayerState|null,review:(type:nu
       if(kin && !kin.built)button.removeAttribute('aria-haspopup');
       else button.setAttribute('aria-haspopup','dialog');
       action.textContent=kin?.built?'PLAY':kin?'VIEW':'REVIEW';
-      if(!kin)score.textContent=best?'Best '+best+' · Call again':'Call to unlock';
+      if(!kin)score.textContent=attempts || best?'Best '+best+' · Call again':'Call to unlock';
       else if(kin.built)score.textContent=attempts?'Today '+today+' · Best '+best:best?'Best '+best+' · New day':'First run today';
     });
   }
   function storage(e:StorageEvent) {
-    if(!e.key || e.key.endsWith('.v1.'+owner)){last='';update();}
+    if(!e.key || e.key.endsWith('.v1.'+owner) || e.key.startsWith('furrency.kin.v1.'+owner+'.')){last='';update();}
   }
   window.addEventListener('storage',storage);
   sheet.addEventListener('cancel',e=>{e.preventDefault();close();});

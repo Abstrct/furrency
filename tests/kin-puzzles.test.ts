@@ -218,6 +218,26 @@ for(let day=0;day<24;day++){
   g.button(0,true);
   assert.match(g.say,/clear for now/,'Do not tell players to choose a nonexistent path threat');
 }
+{
+  const sounds:string[]=[],g=owl(options(0,4,sounds));
+  const tap=(x:number,y:number)=>g.pointer!('down',{x,y});
+  // Book three, wave two has adjacent red marks on 16, 17 and 22.
+  for(const line of [[15],[13,18],[15]]){
+    for(const i of line)tap(86+i%5*57,80+Math.floor(i/5)*56);
+    if(g.buttons[0]==='NEXT')g.button(0,true);
+  }
+  const before=sounds.length;
+  for(const [x,y] of [[171.5,248],[200,276]]){
+    tap(x,y);
+    assert.match(g.say,/Two marks/);
+    assert.equal(g.buttons[1],'SEAL');
+    assert.equal(sounds.length,before,'An ambiguous tap cannot spend a wave');
+  }
+  g.key!('ArrowRight',true);
+  assert.match(g.say,/my path/);
+  tap(165,248);
+  assert.equal(g.buttons[0],'NEXT','A deliberate tap on the first badge still seals it');
+}
 for(const input of ['tap','keys','buttons']) {
   const g=owl(options(8,4));
   frames(g,4000);assert(!g.done);
@@ -297,6 +317,18 @@ for(const day of [3,4,40,121]){
     frames(g,82);
   }
   assert.match(g.result,/3 swept clean · 0 clams woke/);frozen(g);
+}
+// The same finger stroke must clean the same sand, including a tile grazed
+// between frames or as the rock first leaves its starting patch.
+for(const [x,y,tiles,woken] of [[58,305,10,0],[64,85,40,0],[180,204,29,1],[370,85,56,2]]){
+  const expected=Math.floor(100*tiles/190)-5*woken;
+  for(const fps of [60,90,120,240]){
+    const sounds:string[]=[],g=otter(options(7,11,sounds));
+    g.pointer!('down',{x,y});g.pointer!('up',{x,y});
+    for(let i=0;i<2*fps;i++)g.tick(1/fps);
+    assert.equal(g.score,expected,'Swipe toward '+[x,y]+' at '+fps+' Hz');
+    assert.equal(sounds.filter(s=>s==='miss').length,woken);
+  }
 }
 // A fast right-angle drag passes the clam at (134,236) on two safe
 // segments. Replacing the corner with a diagonal would wake it.

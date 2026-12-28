@@ -11,11 +11,14 @@ type Speck=Point & {size:number;life:number};
 type Sand=Point & {tint:number;clean:boolean};
 const origin=()=>({x:42,y:313});
 
-function crosses(a:Point,b:Point,clam:Clam) {
+// Both the foamy brush and the pebble sweep a continuous segment between
+// frames. Sampling only the end misses grazed sand on lower refresh rates.
+function segmentDistanceSquared(a:Point,b:Point,p:Point) {
   const dx=b.x-a.x,dy=b.y-a.y;
-  const u=clamp(((clam.x-a.x)*dx+(clam.y-a.y)*dy)/(dx*dx+dy*dy||1),0,1);
-  return (clam.x-a.x-dx*u)**2+(clam.y-a.y-dy*u)**2<wakeRadius**2;
+  const u=clamp(((p.x-a.x)*dx+(p.y-a.y)*dy)/(dx*dx+dy*dy||1),0,1);
+  return (p.x-a.x-dx*u)**2+(p.y-a.y-dy*u)**2;
 }
+const crosses=(a:Point,b:Point,clam:Clam)=>segmentDistanceSquared(a,b,clam)<wakeRadius**2;
 
 export function tidePools(random:()=>number) {
   return times.map((_,pool)=>{
@@ -171,7 +174,11 @@ const otter:GameFactory=({random,reduced,kin,sound})=>{
   function brush(from:Point) {
     const {sand,clams}=pools[pool];
     const before=polished;
-    for(const tile of sand)if(!tile.clean && distance(tile,rock)<=brushRadius**2){
+    const x0=Math.min(from.x,rock.x)-brushRadius,x1=Math.max(from.x,rock.x)+brushRadius;
+    const y0=Math.min(from.y,rock.y)-brushRadius,y1=Math.max(from.y,rock.y)+brushRadius;
+    for(const tile of sand){
+      if(tile.clean || tile.x<x0 || tile.x>x1 || tile.y<y0 || tile.y>y1)continue;
+      if(segmentDistanceSquared(from,rock,tile)>brushRadius**2)continue;
       tile.clean=true;polished++;
       if(!reduced)bubbles.push({x:tile.x,y:tile.y,size:2+tile.tint,life:.42});
     }

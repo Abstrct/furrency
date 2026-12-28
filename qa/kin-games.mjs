@@ -272,6 +272,16 @@ try{
       assert.equal(await p.eval(stars),1);
       await tap('.dg-next');
       await ready('.kg[open][data-type="2"]');
+      if(width===1360){
+        await tap(go);
+        const [draws,duration]=await p.eval(`
+          const c=document.querySelector('.den-view canvas.stage').getContext('2d');
+          let draws=0;const original=c.setTransform, start=performance.now();
+          c.setTransform=function(...args){draws++;return original.apply(this,args)};
+          await new Promise(resolve=>setTimeout(resolve,550));
+          c.setTransform=original;return [draws,performance.now()-start];`);
+        assert(draws<=Math.ceil(duration/100)+1,'Covered Den drawing at full speed');
+      }
       await tap('.sd-close');
       await ready('.dg-sheet[open]');
       assert.equal(await p.eval(stars),1,'Leaving a game early earned a star');
@@ -322,6 +332,18 @@ try{
       await ready('.dg-follow');
       assert.match(await p.eval(q('.dg-follow')+'.innerText'),/Star Drop/i);
       await layout('game-follow');
+      if(width===390){
+        const finger=await p.eval(`const r=document.querySelector('.dg-follow').getBoundingClientRect();
+          return {x:r.left+r.width/2,y:r.top+r.height/2,id:1}`);
+        await p.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[finger]});
+        await p.eval('arrive(14,false,true)');
+        await wait(q('.dg-follow')+'.innerText.includes("KIN GAMES")');
+        await p.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+        await sleep(180);
+        assert(await p.eval('!!'+q('.kg[open][data-type="4"]')),'Release activated a different destination');
+        await p.eval('arrive(14,true,true)');
+        await wait(q('.dg-follow')+'.innerText.includes("Star Drop")');
+      }
       if(mobile)await tap('.dg-follow');
       else{
         await p.key('Tab');
@@ -340,12 +362,47 @@ try{
       assert.equal(await p.eval(stars),9);
       assert.match(await p.eval(q('.dg-follow')+'.innerText'),/PACK PHOTO/);
       await shot('game-ninth');
+      const rename=nickname=>p.eval(`
+        const key='furrency.kin.v1.1-11.5-114';
+        localStorage.setItem(key,JSON.stringify({nickname:${JSON.stringify(nickname)}}));
+        dispatchEvent(new StorageEvent('storage',{key}));
+      `);
+      await rename('MapleSprinkle');
       await tap('.dg-follow');
       await ready('.dg-print[open] canvas');
       assert(await p.eval(`const e=document.querySelector('.dg-print');
         return e.scrollWidth<=e.clientWidth+1 && e.scrollHeight<=e.clientHeight+1
           && e.querySelector('canvas').toDataURL('image/png').length>100000`),'Photo did not render or fit');
       await shot('game-photo');
+      const label=q('.dg-print canvas')+'.getAttribute("aria-label")';
+      const image=q('.dg-print canvas')+'.toDataURL()';
+      assert.match(await p.eval(label),/MapleSprinkle/);
+      await p.eval('window.firstPhoto='+image);
+      if(mobile)await tap('.dg-sky button:last-child');
+      else await p.key('ArrowRight');
+      assert.match(await p.eval(label),/Aurora/);
+      assert(await p.eval('window.firstPhoto!=='+image));
+      await shot('game-aurora');
+      await tap('.dg-sky button:last-child');
+      await tap('.dg-names');
+      assert.match(await p.eval(label),/Sunrise.*DIG MOLE/);
+      await shot('game-sunrise');
+      await tap('.dg-sky button:last-child');
+      await tap('.dg-names');
+      assert(await p.eval('window.firstPhoto==='+image),'Same photo rendered different pixels');
+      await rename('Custard');
+      await wait(label+'.includes("Custard")');
+      // A raid can cost a host while the player is framing the picture.
+      const moleScore=await p.eval(label+'.match(/Custard (\\d+ points)/)[1]');
+      await p.eval('arrive(14,true,true);leave("destroy")');
+      await wait(label+'.includes("DIG MOLE '+moleScore+'")');
+      assert.doesNotMatch(await p.eval(label),/Custard/);
+      assert.equal(await p.eval(stars),9);
+      await p.eval('arrive(14,true,true)');
+      await wait(label+'.includes("Custard")');
+      await tap('.dg-names');
+      assert.doesNotMatch(await p.eval(label),/Custard/);
+      assert(await p.eval('window.firstPhoto!=='+image),'Nickname still visible in photo');
       const {targetInfo}=await browser.send('Target.getTargetInfo',{targetId:p.targetId});
       const folder=join(browser.profile,'photo-'+width);
       await browser.send('Browser.setDownloadBehavior',{behavior:'allow',browserContextId:targetInfo.browserContextId,downloadPath:folder});
@@ -353,8 +410,11 @@ try{
       const date=await p.eval('new Date(Date.now()).toISOString().slice(0,10)');
       const png=await downloadedPNG(join(folder,'Furrency-Nine-Stars-'+date+'.png'));
       assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)],[1080,1200]);
+      assert(png.equals(Buffer.from(await p.eval(image+'.split(",")[1]'),'base64')),'Export differs from preview');
+      if(!mobile)assert(await p.eval('document.activeElement.matches(".dg-print .dg-next")'));
       await tap('.dg-print .x');
       await ready('.dg-photo');
+      assert(await p.eval('document.activeElement.matches(".dg-photo")'),'Focus lost on return from photo');
       await tap('.dg-photo');
       await tap('.dg-print .x');
       for(const [type,title] of [...games,[14,'Star Drop']]){

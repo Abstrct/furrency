@@ -151,7 +151,9 @@ export function mountStage(canvas: HTMLCanvasElement, scene: Scene, place = 'sta
     // a dialog over the stage hides most of it: a few frames a second is plenty, and those slow
     // frames are chosen, so they tell the governor nothing about the machine
     const wasCovered = covered;
-    covered = !!document.querySelector('.veil');
+    // Kin Games and Pack Photo use native dialogs. Let the foreground
+    // game keep the display's refresh rate while the Den idles behind it.
+    covered = !!document.querySelector(place === 'den' ? '.veil, dialog[open]' : '.veil');
     if ((covered && now - last < 100) || (reduced && now - last < 1000 / 30 - 1)) return;
     const gap = (now - last) / 1000;
     const dt = Math.min(0.1, gap);

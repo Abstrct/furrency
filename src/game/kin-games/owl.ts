@@ -180,6 +180,8 @@ const owl:GameFactory=({random,reduced,kin,sound})=>{
     if(i===1)point(red[cursor]);
     else if(i===0||i===2){
       cursor=(cursor+(i?1:-1)+red.length)%red.length;
+      game.say=route.includes(red[cursor])?'This mark is on my path. Shield it or save a detour!':
+        'This mark is off my path. Keep a way to the book!';
       sound('tap');
     }
   }
@@ -203,11 +205,17 @@ const owl:GameFactory=({random,reduced,kin,sound})=>{
       if(game.done || splash || kind!=='down')return;
       const col=Math.round((p.x-x(0))/57),row=Math.round((p.y-y(0))/56);
       const i=col<0||col>4||row<0||row>4?-1:col+row*5;
-      // Give edge taps a few extra pixels on phones. A direct hit always
-      // wins and ambiguous taps in a gap never spend a wave.
-      if(red.includes(i))return point(i);
-      const near=red.filter(j=>Math.hypot(x(j)-p.x,y(j)-p.y)<35);
+      // Aim assist can straddle two marks. Only spend the wave if a tap
+      // hits the visible badge or has one unambiguous nearby target.
+      const distance=(j:number)=>Math.hypot(x(j)-p.x,y(j)-p.y);
+      if(red.includes(i)&&distance(i)<=22)return point(i);
+      const near=red.filter(j=>distance(j)<35);
+      if(near.length>1){
+        game.say='Two marks there! Tap the middle of the one to shield.';
+        return;
+      }
       if(near.length===1)return point(near[0]);
+      if(red.includes(i))return point(i);
       switch(board.tiles[i]){
         case 'O':game.say='I follow the dotted trail. Shield one red mark each wave.';break;
         case 'B':game.say='My book! Leave a path to it until the last wave.';break;

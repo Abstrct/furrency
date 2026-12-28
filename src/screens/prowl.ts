@@ -569,7 +569,7 @@ export function prowl(ctx: Ctx): Screen {
         (witnessedFalls.has(s.id) || (s.online && !(s.health>0)) ||
          (s.locationId && s.locationId!==side.fleetId)));
   }
-  const feedMissing=()=>live.state!=='live' || navigator.onLine===false || !live.height ||
+  const feedMissing=()=>!live.receivingBlocks || navigator.onLine===false ||
     !live.lastBlockAt || Date.now()-live.lastBlockAt>45_000;
   function autoUnavailable(p:PlayerState) {
     if(!wallet.unlocked || wallet.active?.playerId!==p.playerId)return 'PAW LOCKED';
@@ -1048,7 +1048,7 @@ export function prowl(ctx: Ctx): Screen {
     const blocked=orders(p).blocking;
     if(blocked){waitingPanel(strike,blocked,p,f);return;}
     if(watchingDen){watchDen(strike,p);return;}
-    if(claimView(f) && (!keepFighting || submittingClaim(p))) {holdSky(p,f,strike);return;}
+    if(claimView(f) && !keepFighting) {holdSky(p,f,strike);return;}
     if(fightOn){autoPanel(strike,p);return;}
     const r = a && t ? reach(a, t) : null;
     if(!t && inFight()) {
@@ -1116,9 +1116,12 @@ export function prowl(ctx: Ctx): Screen {
         h('b',null,(charging?ch+'/':'')+cost+' PULSE'),h('small',null,charging?'+1 PER BEAT':'READY')));
     const row=h('div',{class:'row center prowl-actions'},btn);
     if(wardOpen()) row.append(h('button',{type:'button',class:'cbtn cyan',onclick:()=>{keepFighting=false;paint();}},'VIEW CLAIM'));
-    else if(inFight()) row.append(h('button',{type:'button',class:'cbtn raid-auto ink',
-      title:'Review automatic combat orders','aria-haspopup':'dialog',
-      'aria-pressed':'false',onclick:toggleAuto},glyph('play',19),'AUTO FIGHT'));
+    else if(inFight()) {
+      const linking=live.state==='live' && !live.receivingBlocks;
+      row.append(h('button',{type:'button',class:'cbtn raid-auto ink',disabled:linking,
+        title:linking?'Auto needs a fresh beat':'Review automatic combat orders','aria-haspopup':'dialog',
+        'aria-pressed':'false',onclick:toggleAuto},glyph(linking?'wait':'play',19),linking?'LINKING…':'AUTO FIGHT'));
+    }
     strike.append(row);
     if (note && inFight()) strike.append(h('span', { class: 'refusal', title: tag(note) }, tag(note) === 'NOPE' && /^[A-Z ·]+$/.test(note) ? note : tag(note)));
     if (fightNote) strike.append(h('div',{class:'raid-stopped',role:'status'},fightNote,
@@ -1178,14 +1181,23 @@ export function prowl(ctx: Ctx): Screen {
     }
     watchingDen=!ending && defending() && !ourKin(p).some(s=>s.online && s.health>0);
     if(!f || !claimView(f))autoFinished=false;
-    if(!wardOpen() || feedMissing())keepFighting=false;
     if(p && f && inFight()) {
       if(feedMissing())missedFeed=true;
       else if(missedFeed) {
         missedFeed=false;
         requireFreshPacks(p,f);
+        // The reconnect read can finish before the first new beat.
+        // Claims have no Auto fallback to ask for a newer pair.
+        if(!ending && claimView(f)) {
+          void empire.refresh(p.playerId);
+          void empire.refresh(f.playerId);
+        }
       }
     }
+    // Fight Back is an optional detour. Return to the claim when the
+    // report changes or the Paw locks, and don't revive the old target
+    // automatically when the pack comes back.
+    if(keepFighting && (!p || !f || !wallet.unlocked || submittingClaim(p) || claimIssue(p,f)))keepFighting=false;
     if(fightOn) {
       const why=stopReason(p,f);
       if(why || watchingDen || wardOpen() || ending)stopAuto(why || '');

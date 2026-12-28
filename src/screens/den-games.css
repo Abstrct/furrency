@@ -78,9 +78,19 @@
 .dg-print header { display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; }
 .dg-print h2 { font:25px/1 var(--boom); }
 .dg-print .x { display:grid; place-items:center; width:44px; height:44px; border-radius:50%; background:var(--ink); color:white; }
-.dg-print canvas { display:block; width:min(100%,max(150px,(100dvh - 178px)*.9)); margin:auto; }
+.dg-print canvas { display:block; width:min(100%,max(150px,(100dvh - 248px)*.9)); margin:auto; }
+.dg-photo-tools { max-width:360px; margin:8px auto 0; }
+.dg-sky,.dg-save { display:flex; align-items:center; justify-content:center; gap:6px; }
+.dg-sky strong { flex:1; color:var(--paper); font:23px/1 var(--boom); text-transform:uppercase; }
+.dg-sky button,.dg-names {
+  display:grid; place-items:center; min-height:44px; min-width:44px; padding:0 6px;
+  background:var(--ink); color:var(--cyan); border-radius:12px; font:17px/1 var(--boom);
+}
+.dg-names { color:var(--paper); }
+.dg-print button:focus-visible { outline:3px solid white; outline-offset:2px; }
+.dg-print button:active { transform:translateY(2px); }
 .dg-print small { display:block; margin:7px auto; font:800 12px/1.2 var(--ui); color:var(--paper); }
-.dg-print .dg-next { display:inline-flex; align-items:center; gap:6px; }
+.dg-print .dg-next { display:inline-flex; align-items:center; gap:6px; font-size:18px; padding-inline:8px; }
 .dg-stamp {
   position:absolute; left:3px; top:3px; filter:drop-shadow(1px 2px var(--ink));
 }
@@ -153,9 +163,14 @@
     width:min(630px,100vw - 14px); display:grid; align-items:center;
     grid-template-columns:minmax(0,1.3fr) minmax(170px,1fr); gap:8px;
   }
-  .dg-print canvas { grid-column:1; grid-row:1/4; width:min(100%,(100dvh - 48px)*.9); }
-  .dg-print header { align-self:start; }
-  .dg-print .dg-next { justify-content:center; }
+  .dg-print canvas { grid-column:1; grid-row:1/3; width:min(100%,(100dvh - 48px)*.9); }
+  .dg-print header { align-self:end; margin:0; }
+  .dg-print h2 { font-size:21px; }
+  .dg-print .dg-next { justify-content:center; font-size:16px; padding-inline:4px; }
+  .dg-print .dg-next svg { display:none; }
+  .dg-photo-tools { width:100%; margin-top:0; align-self:start; }
+  .dg-sky strong { font-size:17px; }
+  .dg-names { font-size:15px; }
   .dg-follow small { font-size:10px; }
   .sd-dialog .sd-controls:has(.dg-follow:not([hidden])) .sd-go { font-size:16px; }
   .sd-dialog .dg-follow { font-size:16px; }

@@ -578,7 +578,13 @@ try {
       if(shots)await wait('!document.querySelector(".deed.failed")');
       await p.eval('openDuel()');
       await confirm(auto,'auto');await tap(yes);
-      await p.eval('linkState("down");linkState("live");beat()');
+      // A fast reconnect retains a recent height. A report before the
+      // socket's first beat must not let Auto use that stale height.
+      await p.eval('linkState("down");live.lastBlockAt=Date.now()-200;live.openedAt=Date.now();linkState("live");report(true,true,live.height)');
+      assert(await p.eval(q(auto)+'.disabled'));
+      await p.eval('document.querySelector(".raid-auto").click()');
+      assert(!await p.eval('!!document.querySelector(".rp-choice[open]")'));
+      await p.eval('beat()');
       await noMore(8);await check('Auto stopped');await check('Link lost');await shot('link');
       await confirm(auto,'auto');await tap(yes);
       await p.eval('beat()');await noMore(8);await check('Checking both packs');
@@ -803,12 +809,28 @@ try {
         assert(!await p.eval('!!document.querySelector(".raid-hold progress,.prowl-actions,.raid-auto,.raid-finish")'),label);
         await noMore(26);
       };
+      // Optional targets must yield to the claim when the Paw locks,
+      // our king falls or a new report is needed. Never revive the
+      // previous selection when the interrupted view recovers.
+      const fightBack='.raid-hold .raid-links button:last-child';
+      await tap(fightBack);await ready(strike);
+      await p.eval('locked=true;empire.emit()');await noEta('Paw locked');
+      await p.eval('locked=false;empire.emit()');await ready('.raid-hold progress');
+      await tap(fightBack);await ready(strike);
+      await p.eval('me.structs.get("5-11").destroyed=true;empire.emit()');await noEta('Your king fell');
+      await p.eval('me.structs.get("5-11").destroyed=false;empire.emit()');await ready('.raid-hold progress');
+      await tap(fightBack);await ready(strike);
+      await p.eval('rival.readSuperseded=true;empire.emit()');await noEta('Updating packs');
+      await p.eval('report(true,true,live.height)');await ready('.raid-hold progress');
       await p.eval('claim.objectId="9-44";empire.emit()');await noEta('Waiting for Howl');
       await p.eval('claim.objectId=me.fleetId;live.lastBlockAt=Date.now()-47000;empire.emit()');
       await noEta('Waiting for link');
       await p.eval('linkState("connecting");beat()');await noEta('Waiting for link');await shot('claim-link');
-      await p.eval('linkState("live")');await noEta('Updating packs');
-      await p.eval('report(true,true,live.height)');await ready('.raid-hold progress');
+      await p.eval('live.lastBlockAt=Date.now()-200;live.openedAt=Date.now();linkState("live");report(true,true,live.height)');
+      await noEta('Waiting for link');
+      await p.eval('holdReads();beat()');await noEta('Updating packs');
+      assert.deepEqual(await p.eval('delayed'),['1-11','1-22']);
+      await p.eval('releaseReads();report(true,true,live.height)');await ready('.raid-hold progress');
       await p.eval('window.priorFleet=rival.fleet;rival.fleet=null;empire.emit()');
       await noEta('Checking the sky');
       assert.equal(await p.eval('document.querySelectorAll(".raid-hold button").length'),1);

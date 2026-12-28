@@ -167,12 +167,12 @@ try {
       await wait(q('.prowl-view .stage')+'.__hits?.length==='+(hits-1));
       assert.equal(await p.eval('document.querySelectorAll(".fray li").length'),2,'duplicate callback');
       await p.eval('collect()');await ready('.raid-finish.loot');await sleep(790);
-      assert.match(await p.eval(q('.raid-star')+'.innerText'),/MoonberryBread.*KING KO/is);
+      assert.match(await p.eval(q('.raid-star')+'.innerText'),/MoonberryBread.*BEAT THEIR KING/is);
       assert.equal(await p.eval(q('.raid-finish canvas')+'.dataset.sig'),'ending-loot-'+(withBoar?8:1));
       assert.equal(await p.eval(q('.prowl-view .stage')+'.__hits.length'),0);
       await snap('loot');await tap('.raid-link');await ready('.raid-journal[open]');
       const recap=await p.eval(q('.raid-journal ol')+'.innerText');
-      assert.equal(await p.eval(q('.raid-journal .featured strong')+'.textContent'),'KING KO');
+      assert.equal(await p.eval(q('.raid-journal .featured strong')+'.textContent'),'BEAT THEIR KING');
       assert.match(recap,/MoonberryBread/i);assert.match(recap,/BACK/);
       assert.deepEqual(recap.match(/#\d+/g),['#264','#268']);
       assert(!recap.includes('DontShowMe'));await sleep(160);await snap('log');

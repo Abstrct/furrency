@@ -140,6 +140,47 @@ function hush(mode:Input,day:number,reduced:boolean) {
   wrong.button((side+1)%4,true);wrong.button(side,true);
   advance(wrong,()=>cues.includes('miss'));assert.equal(wrong.score,0);
 }
+{
+  const {game:g,cues}=start(orbit);
+  for(let i=0;i<54;i++)g.tick(step);
+  for(const point of [[35,28],[370,334]])tap(g,'touch',0,bearKeys,point);
+  assert.deepEqual(cues,[],'Scoreboard taps must not use the pulse cooldown');
+  g.key!(' ',true);
+  assert.equal(g.score,135);
+}
+// Fire just before contact. The 250ms pulse can end between frames even
+// though the rock entered the ring while it was active.
+for(const fps of [60,90,120,144,165,240]){
+  for(const lead of [.249,.251]){
+    const {game:g}=start(orbit,99);
+    let time=0;
+    const tickTo=(target:number)=>{
+      while(time<target){
+        const dt=Math.min(1/fps,target-time);
+        g.tick(dt);time+=dt;
+      }
+    };
+    tickTo(.9);g.key!(' ',true);
+    tickTo(1.78+21/36.62-lead);
+    const side=g.buttons.findIndex(d=>g.say.startsWith('Pulse '+d+' '));
+    assert(side>=0);
+    g.button(side,true);
+    tickTo(2.6);
+    assert.equal(g.score,135+(lead<.25?90:0),lead+'s lead at '+fps+' Hz');
+  }
+}
+{
+  const {game:g}=start(orbit);
+  let at=-.47,time=0;
+  for(let i=0;i<20;i++){
+    while(time<at){g.tick(step);time+=step;}
+    assert.match(g.say,/^Pulse /,'Call the direction at spawn even after a late miss');
+    at+=2.25-i*.056;
+  }
+  advance(g,()=>g.done);
+  assert.equal(g.score,0);
+  assert.doesNotMatch(g.say,/next one/);
+}
 
 const hogKeys=['ArrowLeft',' ','ArrowRight'];
 {

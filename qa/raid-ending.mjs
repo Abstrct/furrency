@@ -452,7 +452,7 @@ try {
           assert.match(await p.eval(q('.raid-finish p')+'.textContent'),mode==='watch'?/guarded your king/:/blocked for your king/);
           assert.equal(await p.eval(q('.raid-finish canvas')+'.dataset.sig'),'ending-loot-1-guard-2');
         }
-        assert.match(await p.eval(q('.raid-star')+'.innerText'),/SUN LION.*KING KO/s);
+        assert.match(await p.eval(q('.raid-star')+'.innerText'),/SUN LION.*BEAT THEIR KING/s);
         await fit(); if(mode==='block') await shot('team');
         await tap('.raid-link'); await wait(q('.raid-lineup'));
         const roll=await p.eval(q('.raid-lineup')+'.innerText');

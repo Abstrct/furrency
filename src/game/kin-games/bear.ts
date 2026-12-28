@@ -6,7 +6,7 @@ import type { GameFactory, Round } from './play';
 const dirs=['Left','Up','Down','Right'];
 const pi=Math.PI,angles=[pi,-pi/2,pi/2,0];
 const gold='#ffde66',cyan='#57fcff',white='#fff9d2',pink='#ff75ae';
-const inside=87,outside=139,center=113,shots=20;
+const inside=87,outside=139,center=113,shots=20,pulseTime=.25;
 const flare='M-17 11 Q-27 -3 -18 -20 L-11 -14 Q-5 -31 8 -39 L5 -20 16 -26 Q26 -8 16 11Z';
 
 function nursery(c:C,t:number){
@@ -69,7 +69,11 @@ function sleepyMoon(c:C,t:number,startled:boolean) {
 function rock(c:C,t:number,angle:number,r:number,active:boolean) {
   const x=Math.cos(angle)*r,y=Math.sin(angle)*r;
   c.save();c.translate(x,y);
-  if(active)oval(c,0,0,26,26,'#ffd45344',2,gold);
+  if(active){
+    const perfect=Math.abs(r-center)<=9;
+    oval(c,0,0,26,26,perfect?'#ffd45366':'#58f8ff3b',perfect?4:2,perfect?gold:cyan);
+    if(perfect)for(const dx of [-1,1])shine(c,dx*24,-12,7,white);
+  }
   c.save();c.rotate(angle+pi/2);c.scale(1,.94+.08*Math.cos(t*17));
   path(c,flare,'#ff4565',4);path(c,'M-14 0 Q-9 -10 -12 -16 L-5 -10 4 -29 8 -12 14 -17 13 0Z',gold);
   c.restore();
@@ -106,13 +110,15 @@ const bear:GameFactory=({kin,random,reduced,sound})=>{
     const at=next;
     next+=2.25-i*.056;
     last=side;
-    return {side,at,speed:35+i*1.62};
+    const speed=35+i*1.62;
+    return {side,at,speed,entry:at+(160-outside)/speed,
+      cue:'Pulse '+dirs[side]+' on the dotted line! The blue ring still counts.'};
   });
   let time=0,index=0,streak=0,hits=0,perfect=0;
   let face=eggs[0].side,angle=angles[face],fired=-1,until=-1,feedback='',value=0;
   let hitLane=0,hitRadius=0,finished=false,wake=-1;
   const radius=()=>160-(time-eggs[index].at)*eggs[index].speed;
-  const cue=()=> 'Pulse '+dirs[eggs[index].side]+' when the fireball enters the blue ring!';
+  const cue=()=>eggs[index].cue;
   function resolve(ok:boolean){
     const r=radius(),clean=ok&&Math.abs(r-center)<=9;
     hitLane=eggs[index].side;hitRadius=r;
@@ -122,7 +128,7 @@ const bear:GameFactory=({kin,random,reduced,sound})=>{
     feedback=ok?(clean?'HUSH! +':'+')+value:'BONK!';
     until=time+.68;
     if(ok){hits++;if(clean)perfect++;game.say=clean?'Right on the dotted line. Sweet dreams!':'A little quieter up here already.';}
-    else {wake=time+.72;game.say='Oof! Catch the next one in the blue ring.';}
+    else {wake=time+.72;game.say=index===shots-1?'Oof! What a loud last bonk.':'Oof! Catch the next one in the blue ring.';}
     sound(ok?clean?'great':'good':'miss');
     if(index===shots-1)finished=true;
     else index++;
@@ -144,6 +150,8 @@ const bear:GameFactory=({kin,random,reduced,sound})=>{
     pointer(kind,p){
       if(kind!=='down')return;
       const x=p.x-200,y=p.y-180;
+      // The counters sit over the corners of the up and down lanes.
+      if((x<=-100 && y<=-138)||(x>=111 && y>=137))return;
       pulse(x*x+y*y<900?face:Math.abs(x)>Math.abs(y)?x>0?3:0:y>0?2:1);
     },
     tick(dt){
@@ -152,21 +160,29 @@ const bear:GameFactory=({kin,random,reduced,sound})=>{
       const diff=angles[face]-angle;
       angle+=Math.atan2(Math.sin(diff),Math.cos(diff))*Math.min(1,dt*20);
       if(finished){
-        if(time>=until){game.done=true;game.result=hits+' of '+shots+' hushed · '+perfect+' perfect';}
+        if(time>=until){
+          game.done=true;game.result=hits+' of '+shots+' hushed · '+perfect+' perfect';
+          game.say=hits===shots?'Twenty soft snores! You tucked the whole sky in.':
+            hits?'The moon’s going back to sleep. I’ll keep watch!':'Try pulsing as a fireball reaches the blue ring.';
+        }
         return;
       }
       const egg=eggs[index],r=radius();
       if(r<inside)resolve(false);
-      else if(r<=outside&&time-fired<=.25&&face===egg.side)resolve(true);
-      else if(time>=until&&time>=egg.at-.36)game.say=cue();
+      // A pulse may intercept between two frames and expire before the
+      // next paint. Judge contact at ring entry, across all refresh rates.
+      else if(time>=egg.entry && fired+pulseTime>=egg.entry && face===egg.side)resolve(true);
+      // Even after a late miss, call the next lane by the time it appears.
+      else if(time>=egg.at || (time>=until&&time>=egg.at-.36))game.say=cue();
     },
     draw(c){
       const t=reduced?0:time;
       c.save();c.translate(200,180);c.lineJoin=c.lineCap='round';
-      nursery(c,t);orbit(c,t,time-fired<.25?face:-1);
+      nursery(c,t);orbit(c,t,time-fired<pulseTime?face:-1);
       sleepyMoon(c,t,wake>time);
       box(c,-192,-171,91,32,13,ink,2,'#988cfb');
-      label(c,(index+1)+' / '+shots,-146,-155,21,white,0,78);
+      const number=finished||time>=eggs[index].at?index+1:index;
+      label(c,number+' / '+shots,-146,-155,21,white,0,78);
       box(c,112,138,79,32,13,ink,2,'#8971d6');
       label(c,'RUN '+streak,151,154,20,gold,0,69);
       if(wake<time)label(c,'Zzz',-144,110+Math.sin(t*2)*3,24,'#d2dcff',4,60);

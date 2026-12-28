@@ -201,7 +201,7 @@ function raidStar(blows: ReturnType<typeof confirmedBlows>): Star|undefined {
     for(const shot of blow.shots) {
       if(shot.evaded || !(shot.damage>0 || shot.hits || shot.targetFelled || shot.blockerFelled))continue;
       const crown=shot.targetFelled && shot.targetType===KING_TYPE;
-      const feat=crown?'KING KO':shot.blockerFelled?'GUARD KO':shot.targetFelled?'KNOCKOUT':'POUNCE';
+      const feat=crown?'BEAT THEIR KING':shot.blockerFelled?'BEAT A GUARD':shot.targetFelled?'KNOCKOUT':'POUNCE';
       if(!highlight || feat!=='POUNCE' || highlight.feat==='POUNCE')
         highlight={id:blow.attackerId,type:blow.attackerType,height,feat};
       if(crown)return highlight;
