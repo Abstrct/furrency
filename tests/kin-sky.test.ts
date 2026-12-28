@@ -84,6 +84,31 @@ function echoes(mode:Input,day:number,reduced:boolean) {
   assert.equal(g.score,70,'Slower echo is still good, with no streak carried');
 }
 
+// A tentative choice can still be changed in the same group. The cue must
+// offer that correction before the other half commits the answer.
+for(const wrong of [0,2]) {
+  const {game:g,cues}=start(echo,4);
+  assert.match(g.say,/Wave to the right/);
+  tap(g,'touch',wrong,batKeys,[53+wrong*96,273]);
+  assert.match(g.say,wrong===0?/Switch to Wave/:/Switch to Right/);
+  assert.equal(g.score,0);
+  if(wrong===0)g.key!('W',true);else g.button(3,true);
+  assert.match(g.say,/matched/);
+  g.key!(wrong===0?'ArrowRight':'w',true);
+  assert.equal(g.score,100);assert.equal(cues.at(-1),'great');
+}
+// Exact half time is still a quick response on every refresh rate.
+for(const fps of [60,90,120,240,300]){
+  const half=Math.round(fps*2.4);
+  for(const [frames,score] of [[half,100],[half+1,70],[half*2,0]]) {
+    const {game:g,cues}=start(echo,4);
+    for(let f=0;f<frames;f++)g.tick(1/fps);
+    g.key!('w',true);g.button(3,true);
+    assert.equal(g.score,score,`${frames} frames at ${fps} Hz`);
+    assert.equal(cues.at(-1),score===100?'great':score?'good':'miss');
+  }
+}
+
 const bearKeys=['ArrowLeft','ArrowUp','ArrowDown','ArrowRight'];
 const lanes=[[47,180],[200,34],[200,326],[353,180]];
 function hush(mode:Input,day:number,reduced:boolean) {
@@ -117,6 +142,47 @@ function hush(mode:Input,day:number,reduced:boolean) {
 }
 
 const hogKeys=['ArrowLeft',' ','ArrowRight'];
+{
+  const {game:g,cues}=start(patrol);
+  const i=g.buttons.findIndex(s=>g.say.includes(s));
+  tap(g,'touch',i,hogKeys,[70+i*130,18]);
+  assert.equal(g.score,0,'The score and streak panel is not a target');
+  assert.deepEqual(cues,[]);
+  tap(g,'touch',(i+1)%3,hogKeys,[70+(i+1)%3*130,161]);
+  assert(g.say.includes(g.buttons[i]),'A kite mistake must still identify the live storm');
+  for(let f=0;f<210;f++)g.tick(step);
+  tap(g,'pad',i,hogKeys);
+  assert.equal(g.score,90,'A broken kite must not shorten the deadline');
+}
+for(const mode of ['touch','keys','pad'] as const){
+  const {game:g}=start(patrol,44,mode==='touch');
+  let frames=0,double=false;
+  for(let wave=0;wave<14;wave++){
+    const targets=g.buttons.map((s,i)=>g.say.includes(s)?i:-1).filter(i=>i>=0);
+    assert(targets.length>0,g.say);
+    for(const [n,i] of targets.entries()){
+      const before=g.score;
+      if(n && !double){
+        // Wait past halfway in the first two-storm wave. The second storm
+        // still has its full flight, even if the first was hit immediately.
+        const span=2.74-wave*.095;
+        const t=Math.ceil(.86*span/step);
+        for(let f=0;f<t;f++)g.tick(step);
+        frames+=t;double=true;
+        assert(g.say.includes(g.buttons[i]));
+        tap(g,mode,i,hogKeys,[70+i*130,225]);
+        assert(g.score-before>=90 && g.score-before<=115);
+      }else tap(g,mode,i,hogKeys,[70+i*130,99]);
+    }
+    assert.match(g.say,/Hold fire/);
+    const remaining=advance(g,()=>g.done||g.say.startsWith('Pop '));
+    if(!wave)assert(remaining*step<1.6,'No four-second lull after the teaching shot');
+    frames+=remaining;
+  }
+  assert(double && g.done);
+  assert.match(g.result,/0 slips/);
+  assert(frames*step>=20 && frames*step<26);
+}
 function watch(mode:Input,day:number,reduced:boolean){
   const {game:g}=start(patrol,day,reduced);
   let score=0,pops=0;

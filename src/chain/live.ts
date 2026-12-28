@@ -42,6 +42,11 @@ class LiveFeed {
   private everConnected = false;
   private openedAt = 0;
 
+  /** A reconnect retains the old height until this socket sees a beat. */
+  get receivingBlocks() {
+    return this.state==='live' && this.height>0 && this.lastBlockAt>=this.openedAt;
+  }
+
   start() {
     if (this.started) return;
     this.started = true;

@@ -106,7 +106,51 @@ for(const play of ['drag','keys','buttons']){
   frames(g,3000);
   assert.equal(g.result,'1 lamp lit · 1 star');
 }
-console.log('Ribbon Relay · 1,000 solved courses, drag, keyboard, undo-safe scoring, puddle and timeout');
+// A tap on the ribbon cuts back along the *laid* path. A straight line
+// from 29 to 17 crosses puddle 23. The original bend via 28 and 22 does not.
+{
+  const cues:string[]=[],g=hare(options(1,7,cues));
+  for(const i of [17,16,22,28,29,17]){
+    g.pointer!('down',tile(i));g.pointer!('up',tile(i));
+  }
+  assert.match(g.say,/rewind/);
+  assert.deepEqual(cues,[]);
+  g.pointer!('down',tile(12));assert.equal(g.score,125);
+}
+{
+  const cues:string[]=[],g=hare(options(1,7,cues));
+  g.pointer!('down',tile(17));
+  g.pointer!('move',{x:tile(23).x,y:tile(23).y-25});
+  assert(!cues.length,'A graze on a corner is not a splash');
+  g.pointer!('move',tile(29));
+  assert.deepEqual(cues,['miss'],'A fast drag to a fresh tile cannot skip a puddle');
+}
+for(const mode of ['keys','buttons']){
+  const cues:string[]=[],g=hare(options(1,7,cues));
+  const input=(i:number,on:boolean)=>mode==='buttons'?g.button(i,on):
+    g.key!(['ArrowLeft','ArrowUp','ArrowDown','ArrowRight'][i],on);
+  const hold=(i:number,n:number)=>{input(i,true);frames(g,n);input(i,false);};
+  hold(1,40); // 17 → 11 → 5. Stay on the border until release.
+  hold(0,23); // 5 → 4 → 3. Release on the first star.
+  frames(g,45);
+  assert.deepEqual(cues,['zap']);
+  hold(2,90); // 3 → 9 → 15. Stop before the water at 21.
+  assert.match(g.say,/Puddle ahead/);
+  assert(!cues.includes('miss'));
+  hold(0,120); // Cross the lamp. The held direction must not restart.
+  assert.equal(g.score,150);
+  assert.match(g.say,/Another lamp/);
+  assert(!cues.includes('miss'));
+}
+{
+  const cues:string[]=[],g=hare(options(1,7,cues));
+  g.pointer!('down',tile(5));g.pointer!('up',tile(3));
+  g.key!(' ',true);frames(g,60);g.key!(' ',false);
+  assert.match(g.say,/rewind/);
+  g.key!('ArrowDown',true);frames(g,2);
+  assert.deepEqual(cues,['zap','miss'],'A fresh press can still enter a puddle');
+}
+console.log('Ribbon Relay · 1,000 solved courses, drag, held directions, bent undo, puddle and timeout');
 
 // Exhaust the legal decision tree, including turns that trap Owl. Verify
 // moves against the visible frontier and calculate a winning input trace.

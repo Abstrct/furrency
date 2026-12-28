@@ -4,6 +4,7 @@ import { drawKin } from '../art/totem';
 import { kinIcon } from '../ui/portrait';
 import { glyph } from '../ui/glyphs';
 import { kinGames } from '../game/kin-games/catalogue';
+import type { GamesMenu } from './den-games';
 import { gameDay, recordBook } from '../game/kin-games/records';
 import { readPoem } from '../game/kin-games/poem';
 import { randomFor, type GameFactory, type GameOptions, type Point } from '../game/kin-games/play';
@@ -14,7 +15,7 @@ import './kin-game.css';
 const tips:Record<number,string>={
   9:'Hold either side of the road to drive',
   6:'Answer in either order · Be quick for a bonus',
-  15:'Tap the kettles from the recipe on top',
+  15:'Tap ? for a hint · Remember it for +2',
   11:'Drag a trail · Tap to change course',
   7:'Drag back along the ribbon to undo',
   10:'Tap a lane with a purple balloon',
@@ -26,7 +27,7 @@ const cheers:Record<number,string>={
   7:'LIGHTS ON!',10:'CLEAR SKIES!',2:'SWEET DREAMS!',4:'BOOK RESCUE!',
 };
 
-export function visit(type:number,id:string,owner:string,name:string,available:()=>boolean,create:GameFactory) {
+export function visit(type:number,id:string,owner:string,name:string,available:()=>boolean,create:GameFactory,menu?:GamesMenu) {
   const {title,color}=kinGames[type]!;
   const records=recordBook('kin-game.'+type);
   const touch=matchMedia('(pointer: coarse)');
@@ -72,14 +73,14 @@ export function visit(type:number,id:string,owner:string,name:string,available:(
   go.addEventListener('pointerdown',()=>{armed=true;});
   go.addEventListener('pointercancel',()=>{armed=false;});
   const pause=h('button',{type:'button',class:'sd-pause',hidden:true,'aria-label':'Pause game',onclick:rest},glyph('pause',20));
-  const closeButton=h('button',{type:'button',class:'sd-close','aria-label':'Back to friend card',onclick:close},glyph('close',22));
+  const closeButton=h('button',{type:'button',class:'sd-close','aria-label':menu?'Back to Kin Games':'Back to friend card',onclick:close},glyph('close',22));
   const pads=h('div',{class:'kg-pads',hidden:true});
   const sheet=h('dialog',{class:'sd-dialog kg','data-type':type,'aria-label':title+' with '+name,style:{'--accent':color}},
     h('header',null,glyph('star',23),h('h2',null,title),top,closeButton),
     h('div',{class:'sd-field'},canvas,plaque),
     h('div',{class:'sd-rail'},
       h('div',{class:'sd-host'},kinIcon(type,94,{seedFrom:name}),h('div',{class:'sd-bubble'},h('b',null,name),speech)),
-      stats,h('div',{class:'sd-controls'},go,pads,pause),hint));
+      stats,h('div',{class:'sd-controls'},go,pads,pause,menu?.button),hint));
 
   function draw(){
     ctx.setTransform(canvas.width/400,0,0,canvas.height/360,0,0);
@@ -164,7 +165,11 @@ export function visit(type:number,id:string,owner:string,name:string,available:(
     return {x:400*(e.clientX-r.left)/r.width,y:360*(e.clientY-r.top)/r.height};
   };
   canvas.addEventListener('pointerdown',e=>{
-    if(mode!=='playing'||e.button!==0||finger!==undefined)return;
+    if(mode!=='playing'||e.button!==0)return;
+    // Echo Chamber accepts two taps as a chord. Every other canvas
+    // tracks a single stroke, including its release and cancellation.
+    if(type===6){e.preventDefault();game.pointer?.('down',point(e));return;}
+    if(finger!==undefined)return;
     e.preventDefault();canvas.setPointerCapture(finger=e.pointerId);
     game.pointer?.('down',pos=point(e));
   });
@@ -196,6 +201,7 @@ export function visit(type:number,id:string,owner:string,name:string,available:(
   function play(){
     if(!available())return close();
     if(mode==='playing')return;
+    if(menu)menu.button.hidden=true;
     if(mode==='result' || (mode==='intro' && day!==gameDay())){
       day=gameDay();
       game=newRun();
@@ -227,6 +233,7 @@ export function visit(type:number,id:string,owner:string,name:string,available:(
       gain>0?'+'+gain+' over your previous best today':
       gain<0?-gain+' shy of today’s best':'New challenge daily at 00:00 UTC';
     go.textContent='PLAY AGAIN';controls(false);
+    menu?.show();
   }
   function tick(now:number){
     frame=0;
@@ -264,8 +271,8 @@ export function visit(type:number,id:string,owner:string,name:string,available:(
     const code=e.code||e.key;
     if(e.repeat||keys.has(code))return;
     let i=/^[1-4]$/.test(e.key)?Number(e.key)-1:activate?action:-1;
-    // The two steering games share held directions with their arrow pads.
-    if(i<0 && type===11)i=['ArrowLeft','ArrowUp','ArrowDown','ArrowRight'].indexOf(e.key);
+    // Steering games share held directions with their arrow pads.
+    if(i<0 && (type===11 || type===7))i=['ArrowLeft','ArrowUp','ArrowDown','ArrowRight'].indexOf(e.key);
     if(i<0 && type===9 && game.buttons[1]==='BRAKE')i=['ArrowLeft',' ','ArrowRight'].indexOf(e.key);
     if(i>=game.buttons.length)return;
     if(i>=0)keys.set(code,press(i));

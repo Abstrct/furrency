@@ -124,6 +124,12 @@ async function run({ route, view, mode }) {
     const seen = outside.length;
     await page.goto(app + route.hash, { timeout: 30000 });
     await sleep(SETTLE[mode]);
+    // A socket can open just before sampling. Both the visible beat and
+    // the live indicator must arrive before we inspect the gate.
+    if (mode === 'online' && route.hash === '#/') {
+      await page.waitFor(`document.querySelector('.gate-status')?.dataset.link === 'live'`,
+        { timeout: 9000, what: 'the first live beat' });
+    }
     // Hunt can show its first page before the last network page arrives.
     // Require the complete count, allowing extra time only for that bulk read.
     if (mode === 'online' && route.hash === '#/hunt') {

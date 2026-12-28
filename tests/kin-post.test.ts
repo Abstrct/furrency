@@ -227,6 +227,44 @@ assert.notDeepEqual(shift(70,false),shift(71,false));
   assert.equal(g.selected,-1);
   assert.equal(g.score,6);assert.equal(g.remembered,0);
 }
+function returningGuest(fps:number) {
+  const g=trolley(4);
+  for(let cup=0;cup<2;cup++){
+    for(const i of g.visitor.order)g.button(i,true);
+    advance(g,.86,fps);
+    assert.equal(g.serving,0);
+  }
+  assert.equal(g.score,4);
+  assert.deepEqual(g.visitor.order,[1,0]);
+  assert.equal(g.mystery,1.85);
+  return g;
+}
+{
+  const g=returningGuest(100);
+  // A tap on the visible mint beside "?" cannot spend the memory bonus.
+  g.pointer('down',{x:229,y:84});
+  assert(g.mystery>0);assert.equal(g.selected,-1);assert.equal(g.steps,0);
+  g.button(1,true);g.key('h',true);
+  assert.equal(g.selected,0);
+  g.key('Enter',true);
+  assert.equal(g.score,8);assert.equal(g.remembered,1);
+  assert(g.streams[1]>0&&g.streams[0]>0,'Both quick pours are visible');
+  advance(g,.26,100);
+  assert.deepEqual(g.streams,[0,0,0]);
+}
+for(const hint of ['h','H','?']){
+  const g=returningGuest(100);
+  g.key(hint,true);
+  assert.equal(g.mystery,0);assert.equal(g.selected,1);assert.equal(g.steps,0);
+  g.key('Enter',true);g.button(0,true);
+  assert.equal(g.score,6);assert.equal(g.remembered,0);
+}
+for(const fps of [100,200])for(const early of [0,1]){
+  const g=returningGuest(fps);
+  advance(g,1.85-early/fps,fps);
+  for(const i of g.visitor.order)g.button(i,true);
+  assert.equal(g.remembered,early);
+}
 for(const fps of [60,90,120])for(const g of [rhino(options()),trolley(42)]) {
   advance(g,g.left,fps);
   assert(g.done); assert.equal(g.score,0);

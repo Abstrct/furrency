@@ -10,17 +10,18 @@ import { kinIcon } from '../ui/portrait';
 import { callWait } from './den-call';
 
 export const gameHosts=Object.keys(kinGames).map(Number);
+export interface GamesMenu { button:HTMLButtonElement; show:()=>void }
 
 // The same host must still be present after a slow download and at scoring time.
-export async function visitKin(owner:string,id:string,type:number,available:()=>boolean) {
+export async function visitKin(owner:string,id:string,type:number,available:()=>boolean,menu?:GamesMenu) {
   const activity=kinGames[type];
   if(!activity || !available())return;
   if(activity.load){
     const [{visit},{default:create}]=await Promise.all([import('./kin-game'),activity.load()]);
-    if(available())return visit(type,id,owner,kinName(owner,id,type),available,create);
+    if(available())return visit(type,id,owner,kinName(owner,id,type),available,create,menu);
   }else{
     const {starDrop}=await import('./star-drop');
-    if(available())return starDrop(owner,kinName(owner,id,type),available);
+    if(available())return starDrop(owner,kinName(owner,id,type),available,menu);
   }
 }
 
@@ -42,8 +43,10 @@ export function packGames(owner:string,read:()=>PlayerState|null,review:(type:nu
   let nextType:number|undefined;
   const next=h('button',{type:'button',class:'dg-next','aria-haspopup':'dialog',
     onclick:()=>{if(nextType)void choose(nextType);}});
+  const photo=h('button',{type:'button',class:'dg-next dg-photo','aria-haspopup':'dialog',
+    onclick:()=>void showPhoto()},'PACK PHOTO');
   const strip=h('div',{class:'dg-strip'},h('div',null,
-    h('div',{class:'dg-tally'},progress,...stars),note),next);
+    h('div',{class:'dg-tally'},progress,...stars),note),next,photo);
   const footer=h('footer');
   const list=h('div',{class:'dg-list'});
   const exit=h('button',{type:'button',class:'x','aria-label':'Close games',onclick:close},glyph('close',22));
@@ -51,14 +54,38 @@ export function packGames(owner:string,read:()=>PlayerState|null,review:(type:nu
     h('header',null,glyph('arcade',27),h('h2',null,'KIN GAMES'),ready,exit),
     strip,list,footer);
   let game:Awaited<ReturnType<typeof visitKin>>;
+  let picture:HTMLDialogElement|undefined;
+  let resultAction:HTMLButtonElement|undefined;
   let playing:OwnedStruct|undefined;
   let last='';
+  async function showPhoto(){
+    if(photo.disabled || picture?.open || playing)return;
+    photo.disabled=true;
+    const day=gameDay();
+    try{
+      const {packPhoto}=await import('./pack-photo');
+      const p=read();
+      if(!p || !sheet.open || playing || day!==gameDay())return;
+      const pack=tiles.map(({records},i)=>{
+        const type=gameHosts[i],kin=host(p,type);
+        const {attempts,today}=records.read(owner,day);
+        return {type,name:kin?.built?kinName(owner,kin.id,type):beastName(type),attempts,today};
+      });
+      if(pack.every(s=>s.attempts)){
+        const print=picture=packPhoto(day,pack);
+        print.addEventListener('close',()=>{if(picture===print)picture=undefined;},{once:true});
+      }
+    }catch{
+      note.textContent='Couldn’t open the photo. Try again when connected.';
+    }finally{photo.disabled=false;}
+  }
   function current() {
     const s=playing && read()?.structs.get(playing.id);
     return !!(sheet.open && s?.built && !s.destroyed && s.typeId===playing?.typeId);
   }
   function close() {
     playing=undefined;
+    picture?.close();
     game?.close();
     sheet.close();
     sheet.remove();
@@ -72,15 +99,36 @@ export function packGames(owner:string,read:()=>PlayerState|null,review:(type:nu
     if(!kin.built){close();select(kin.id);return;}
     playing=kin;
     note.textContent='Opening '+kinGames[type]!.title+'…';
+    // Hold the advertised destination through the dialog close. Recheck
+    // eligibility before opening another game, even on a slow connection.
+    let follow:number|'photo'|undefined;
+    let armed=false;
+    const button=h('button',{type:'button',class:'dg-follow',hidden:true,onclick:(e:MouseEvent)=>{
+      if((e.detail && !armed) || !current())return;
+      armed=false;
+      follow=photo.hidden?nextType:'photo';
+      game?.close();
+    }});
+    button.addEventListener('pointerdown',()=>{armed=true;});
+    button.addEventListener('pointercancel',()=>{armed=false;});
     try{
-      game=await visitKin(owner,kin.id,type,current);
+      game=await visitKin(owner,kin.id,type,current,{button,show(){
+        armed=false;
+        resultAction=button;
+        button.hidden=false;
+        last='';
+        update();
+      }});
       if(game){
-        game.sheet.querySelector('.sd-close')?.setAttribute('aria-label','Back to Kin Games');
         game.sheet.addEventListener('close',()=>{
           game=undefined;
+          resultAction=undefined;
           playing=undefined;
           last='';
           update();
+          if(!sheet.open)return;
+          if(follow==='photo' && !photo.hidden)void showPhoto();
+          else if(follow && follow===nextType)void choose(follow);
         },{once:true});
       }else close();
     }catch{
@@ -107,7 +155,7 @@ export function packGames(owner:string,read:()=>PlayerState|null,review:(type:nu
     if(!sheet.open)return;
     const p=read();
     if(!p || playing && !current())return close();
-    if(playing)return;
+    if(playing && (!resultAction || resultAction.hidden))return;
     const day=gameDay();
     const hosts=gameHosts.map(type=>host(p,type));
     // Keep the countdown in sync with the Den without re-reading nine
@@ -131,17 +179,23 @@ export function packGames(owner:string,read:()=>PlayerState|null,review:(type:nu
     const iNext=hosts.findIndex((s,i)=>s?.built && !scores[i].attempts);
     nextType=iNext<0?undefined:gameHosts[iNext];
     // A dialog can return focus to Play Next just as its last star lands.
-    if(!nextType && document.activeElement===next)exit.focus({preventScroll:true});
+    if((!nextType && document.activeElement===next) || (!full && document.activeElement===photo))exit.focus({preventScroll:true});
     next.hidden=!nextType;
+    photo.hidden=!full;
+    if(!full)picture?.close();
     next.textContent=nextType?'PLAY NEXT':'';
     next.setAttribute('aria-label',nextType?'Play next · '+kinGames[nextType]!.title:'Play next');
     strip.classList.toggle('dg-full',full);
     progress.textContent=full?'ALL '+count+' STARS!':count+'/'+tiles.length+' TODAY';
     stars.forEach((star,i)=>star.classList.toggle('lit',i<count));
-    note.textContent=full?'Every Kin got a turn! Come back tomorrow for another nine.':
+    note.textContent=full?'You played all nine! Take a pack photo.':
       nextType?'Next up · '+kinGames[nextType]!.title:
       waiting?'Choose View to check on a traveling Kin.':
       n?'Call another Kin to play their game.':'Each Kin brings a game when they arrive.';
+    if(resultAction){
+      resultAction.replaceChildren(h('span',null,full?'PACK PHOTO':nextType?'PLAY NEXT':'KIN GAMES'),
+        h('small',null,nextType?kinGames[nextType]!.title:count+'/'+tiles.length+' stars today'));
+    }
     const reset=new Date();
     reset.setUTCHours(24,0,0,0);
     footer.textContent='Finish a game for a star · No Pulse needed · Stars reset at '+

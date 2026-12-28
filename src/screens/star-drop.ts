@@ -1,6 +1,7 @@
 import { h } from '../core/dom';
 import { audio } from '../core/audio';
 import { kinIcon } from '../ui/portrait';
+import type { GamesMenu } from './den-games';
 import { glyph } from '../ui/glyphs';
 import { drawStarDrop, type DropRow } from '../art/star-drop';
 import { dropDay, dropRecord, finishDrop, land, padX, starRun, STEPS, tally, watchDrops, type Catch } from '../game/star-drop';
@@ -8,7 +9,7 @@ import './star-drop.css';
 
 /** This game lives inside an actual Mole's friendship visit. Being asleep
  * is fine. Losing the visit closes the game, including a paused run. */
-export function starDrop(owner:string,name:string,available:()=>boolean) {
+export function starDrop(owner:string,name:string,available:()=>boolean,menu?:GamesMenu) {
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
   let day=dropDay(), pads=starRun(day);
   const rows:DropRow[]=[], hits:Catch[]=[];
@@ -24,10 +25,10 @@ export function starDrop(owner:string,name:string,available:()=>boolean) {
   const plaque=h('div',{class:'sd-plaque'});
   const go=h('button',{type:'button',class:'sd-go'});
   const pause=h('button',{type:'button',class:'sd-pause','aria-label':'Pause game',onclick:rest},glyph('pause',20));
-  const closeButton=h('button',{type:'button',class:'sd-close','aria-label':'Back to friend card',onclick:close},glyph('close',22));
+  const closeButton=h('button',{type:'button',class:'sd-close','aria-label':menu?'Back to Kin Games':'Back to friend card',onclick:close},glyph('close',22));
   const field=h('div',{class:'sd-field'},canvas,plaque);
   const stats=h('div',{class:'sd-stats'});
-  const controls=h('div',{class:'sd-controls'},go,pause);
+  const controls=h('div',{class:'sd-controls'},go,pause,menu?.button);
   const sheet=h('dialog',{class:'sd-dialog','aria-label':'Star Drop with '+name},
     h('header',null,glyph('star',24),h('h2',null,'STAR DROP'),top,closeButton),
     field,h('div',{class:'sd-rail'},
@@ -60,6 +61,7 @@ export function starDrop(owner:string,name:string,available:()=>boolean) {
       stat('RUNS TODAY',book.attempts));
   }
   function fresh() {
+    if(menu)menu.button.hidden=true;
     mode='intro';active=elapsed=0;phase=-1;
     hits.length=0;
     day=dropDay();pads=starRun(day);
@@ -123,6 +125,7 @@ export function starDrop(owner:string,name:string,available:()=>boolean) {
       !result.old.attempts?'★ Daily star earned · Den → Games':
       gain>0?'+'+gain+' over your previous best today':
       gain<0?-gain+' shy of today’s best':'New cave daily at 00:00 UTC';
+    menu?.show();
   }
   function tick(now:number) {
     if(mode!=='playing'||!sheet.open)return;

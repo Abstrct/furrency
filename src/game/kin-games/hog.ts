@@ -111,7 +111,7 @@ const hog:GameFactory=({kin,random,reduced,sound})=>{
     waves.push({mask:sets[k],drift:names.map(()=>random()*6.28)});
   }
   let round=0,time=0,age=0,gone=0,cleared=0,misses=0,combo=0,popped=0,total=0;
-  let clean=false;
+  let clean=false,coast=1;
   const bursts:(Burst|null)[]=[null,null,null];
   const storm=(lane:number)=>(waves[round].mask&(1<<lane))!==0;
   const span=()=>round===0?3.65:2.74-round*.095;
@@ -124,7 +124,8 @@ const hog:GameFactory=({kin,random,reduced,sound})=>{
   const remaining=()=>names.filter((_,i)=>storm(i)&&!(gone&(1<<i)));
   function prompt(){
     const lanes=remaining().join(' and ');
-    game.say=lanes?'Pop '+lanes+'! Let the smiling kites through.':'Hold fire. The kites are coming home!';
+    game.say='Pop '+lanes+'! '+(round===0?'Purple balloons only. Spare the smiling kites.':
+      round===1?'Fast hits earn 30 extra before halfway.':'Let the smiling kites through.');
   }
   function fire(i:number){
     if(game.done||cleared||i<0||i>2||(gone&(1<<i)))return;
@@ -136,8 +137,15 @@ const hog:GameFactory=({kin,random,reduced,sound})=>{
     bursts[i]={...coords(i),age:0,ok,text:ok?'+'+points:points?'KITE! '+points:'OOPS!'};
     if(ok){popped++;combo++;sound(fast?'great':'good');}
     else {misses++;combo=0;sound('miss');}
-    prompt();
-    if(!ok)game.say='That was a kite! Only pop the purple balloons.';
+    const left=remaining();
+    if(!ok){
+      game.say=left.length?'Kite hit! Pop '+left.join(' and ')+' before the stripe.':'Kite hit! Spare the smiles for a clean wave.';
+    }else if(!left.length){
+      // Only speed up the flight home once every storm has been popped.
+      // All targets keep their full deadline and their original fast window.
+      coast=Math.max(1,(span()-age)/Math.max(.66,1.12-age));
+      game.say=gone===waves[round].mask?'Hold fire for +50! Let the kites land.':'Hold fire. The last balloon is gone!';
+    }else prompt();
   }
   const game:Round={
     score:0,result:'',say:'',done:false,buttons:[...names],
@@ -147,10 +155,13 @@ const hog:GameFactory=({kin,random,reduced,sound})=>{
       fire(key==='ArrowLeft'?0:key==='ArrowRight'?2:[' ','ArrowUp','ArrowDown'].includes(key)?1:-1);
     },
     button(i,down){if(down)fire(i);},
-    pointer(kind,p){if(kind==='down'&&p.x>=0&&p.x<=400)fire(p.x<135?0:p.x<265?1:2);},
+    pointer(kind,p){
+      if(kind==='down' && p.y>=44 && p.y<=360 && p.x>=0 && p.x<=400)
+        fire(p.x<135?0:p.x<265?1:2);
+    },
     tick(dt){
       if(game.done)return;
-      time+=dt;age+=dt;
+      time+=dt;age+=dt*coast;
       for(let i=0;i<3;i++){
         const b=bursts[i];
         if(b&&(b.age+=dt)>.58)bursts[i]=null;
@@ -160,10 +171,10 @@ const hog:GameFactory=({kin,random,reduced,sound})=>{
         if(round===count-1) {
           game.done=true;game.result=popped+'/'+total+' popped · '+misses+' slip'+(misses===1?'':'s');return;
         }
-        round++;age=gone=cleared=0;clean=false;prompt();return;
+        round++;age=gone=cleared=0;clean=false;bursts.fill(null);prompt();return;
       }
       if(age<span())return;
-      cleared=age+.39;
+      coast=1;cleared=age+.39;
       let escaped=false;
       for(let i=0;i<3;i++){
         if(!storm(i))continue;
@@ -183,9 +194,12 @@ const hog:GameFactory=({kin,random,reduced,sound})=>{
       box(c,9,9,115,32,14,ink,2,honey);
       label(c,'WAVE '+(round+1)+' / '+count,66,25,19,cream,0,99);
       box(c,275,9,116,32,14,ink,2,jade);
-      label(c,'RUN '+combo,333,25,20,jade,0,99);
-      box(c,137,17,126,15,7,ink);
-      box(c,140,20,120*(1-progress()),9,5,progress()>.78?'#ff567a':honey);
+      label(c,'STREAK '+combo,333,25,20,jade,0,99);
+      const aim=(gone&waves[round].mask)!==waves[round].mask;
+      const quick=progress()<=.5;
+      box(c,130,9,140,32,14,ink);
+      box(c,134,13,132*(1-progress()),24,11,!aim?jade:quick?honey:rose);
+      label(c,!aim?'HOLD FIRE':quick?'FAST +30':'LAST CALL!',200,25,19,cream,4,120);
       for(let i=0;i<3;i++){
         if(gone&(1<<i))continue;
         const pos=coords(i);

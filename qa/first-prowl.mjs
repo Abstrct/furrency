@@ -59,12 +59,12 @@ async function trial({me,rival,paw,job,load,typeOf,txq,empire}) {
     planet:{Planet:{owner:'1-44',id:'2-44'}},structs:new Map([['5-44',kin('5-44',1)]]),
     fleet:{...me.fleet,commandStruct:'5-44',locationId:'2-44'}};
   const swap=(change=true)=>{paw.playerId=change?other.playerId:me.playerId;wallet.emit();empire.emit();};
-  const win=()=>{
-    notify({hash:'test',height:201,events:[
+  const win=(height=201)=>{
+    notify({hash:'test',height,events:[
       {type:'EventRaid',data:{fleetId:me.fleetId,planetId:rival.planetId,status:3}},
       {type:'EventOreTheft',data:{thiefPlayerId:me.playerId,victimPlayerId:rival.playerId,amount:'4'}},
     ]});
-    me.ore+=4;rival.ore=0;report(false,false,202);
+    me.ore+=4;rival.ore=0;report(false,false,height+1);
   };
   const beat=()=>{live.lastBlockAt=Date.now();tick({height:++live.height});};
   window.replay=()=>tick({height:live.height});
@@ -82,8 +82,25 @@ async function trial({me,rival,paw,job,load,typeOf,txq,empire}) {
     rival.structs.set('5-91',kin('5-91',8));
     pow.tasks.set('raid-test',{kind:'raid',id:'raid-test',status:'idle',planetId:rival.planetId,
       playerId:me.playerId,objectId:me.fleetId,blockStart:185,firstLegal:201,range:24});
-    live.state='live';live.height=192;
+    live.state='live';live.height=192;live.lastBlockAt=Date.now();
     report(true,true,192);
+  };
+  window.lastPounce=()=>{
+    // The feed sees the hit before its receipt. The claim only starts
+    // once the packs catch up, and remains separate from combat orders.
+    const attackerStructId=out.at(-1).msgs[0].value.operatingStructId;
+    const actor=me.structs.get(attackerStructId);
+    const events=[{type:'EventAttack',data:{attackerPlayerId:me.playerId,attackerStructId,
+      attackerStructTypeId:actor.typeId,attackerHealthAfter:actor.health,eventAttackShotDetail:[
+        {targetPlayerId:rival.playerId,targetStructId:'5-22',targetStructTypeId:1,targetHealthAfter:0,
+          targetHealthMax:6,damage:2,targetDestroyed:true}]}}];
+    const height=live.height;
+    notify({hash:'last-hit',height,time:Date.now()-1,events});
+    update('success',{height,events},true);
+    window.claim={kind:'raid',id:'raid-end',status:'idle',planetId:rival.planetId,objectId:me.fleetId,
+      playerId:me.playerId,blockStart:height,firstLegal:height+16,range:24};
+    pow.tasks.set(claim.id,claim);
+    report(true,true,height);
   };
   window.solo=mode=>{
     const escort=me.structs.get('5-37'), king=rival.structs.get('5-22');
@@ -136,6 +153,7 @@ async function trial({me,rival,paw,job,load,typeOf,txq,empire}) {
   // side. Retain real reach, Pulse, health, slot and counter rules.
   window.fullPack=(defense=false)=>{
     txq.jobs=[];
+    rival.ore=4;
     Object.assign(live,{state:'live',lastBlockAt:Date.now()});
     me.lastAction=live.height-8;
     me.fleet.commandStruct='5-11';
@@ -324,6 +342,8 @@ try {
       await p.eval('location.hash="#/den"');await ready('.den-drill');
       await p.eval('start()');
       await tap('.den-trip-open');
+      // Measure Scout Now after the pop-in stops moving its touch target.
+      await wait('document.querySelector(".den-trip-dialog > .panel")?.getAnimations().every(a=>a.playState==="finished")');
       const startHunt=Date.now();
       await tap('.den-trip-actions [href="#/hunt/shards"]');
       await ready('.hunt-scout:not(:disabled)');
@@ -756,9 +776,53 @@ try {
       assert.equal(await p.eval('out.at(-1).msgs[0].value.defenderStructId'),'5-110');
       await p.eval('postGuard("5-110");loseGuard("5-110");beat()');
       await noMore(25);await check('Auto stopped · Check cover');await ready('.rp-ward');
+
+      // Explicitly start again after the two guards fell. Expose claim
+      // settings before the last hit. Opening them must not change them.
+      await p.eval('pow.settings.enabled=false;charge(5)');
+      await confirm(auto,'auto');await tap(yes);
+      await tap('.rp-retreat');await tap('.raid-retreat [data-dismiss]');
+      await check('Tap Auto Fight to restart');await p.eval('beat()');await noMore(25);
+      await confirm(auto,'auto');await tap(yes);
+      await ready('.raid-claim-setup');await check('Howl paused');await shot('claim-warning');
+      await tap('.raid-claim-setup');await ready('.howl:not([hidden])');await tap('.howl .x');
+      assert.equal(await p.eval('pow.settings.enabled'),false);
+      await p.eval('pow.settings.enabled=true;pow.settings.autoSubmit=false;empire.emit()');
+      await check('Auto claim off');await noMore(25);
+      await nextHit(26,'5-11','5-22');
+      await p.eval('lastPounce();beat()');
+      await check('Auto fight done');await check('Auto claim off');
+      assert(!await p.eval('!!document.querySelector(".raid-auto,.raid-hold progress")'));
+      await p.eval('pow.settings.autoSubmit=true;empire.emit()');
+      await ready('.raid-hold progress');await check('Further hits are optional');await shot('auto-claim');
+
+      // A different ship, a dropped feed and a stale King from an old
+      // report must never produce an ETA or a second Pounce prompt.
+      const noEta=async label=>{
+        await check(label);
+        assert(!await p.eval('!!document.querySelector(".raid-hold progress,.prowl-actions,.raid-auto,.raid-finish")'),label);
+        await noMore(26);
+      };
+      await p.eval('claim.objectId="9-44";empire.emit()');await noEta('Waiting for Howl');
+      await p.eval('claim.objectId=me.fleetId;live.lastBlockAt=Date.now()-47000;empire.emit()');
+      await noEta('Waiting for link');
+      await p.eval('linkState("connecting");beat()');await noEta('Waiting for link');await shot('claim-link');
+      await p.eval('linkState("live")');await noEta('Updating packs');
+      await p.eval('report(true,true,live.height)');await ready('.raid-hold progress');
+      await p.eval('window.priorFleet=rival.fleet;rival.fleet=null;empire.emit()');
+      await noEta('Checking the sky');
+      assert.equal(await p.eval('document.querySelectorAll(".raid-hold button").length'),1);
+      await p.eval('rival.fleet=priorFleet;Object.assign(rival.structs.get("5-22"),{destroyed:false,health:2});beat()');
+      await noEta('Checking the sky');
+      await p.eval('rival.structs.get("5-22").destroyed=true;me.structs.get("5-11").destroyed=true;empire.emit()');
+      await noEta('Your king fell');
+      await p.eval('me.structs.get("5-11").destroyed=false;claim.status="submitting";empire.emit()');
+      await noEta('Claiming…');assert(await p.eval('document.querySelector(".rp-retreat").disabled'));
+      await p.eval('pow.tasks.delete(claim.id);win(live.height+1)');
+      await ready('.prize.loot');await check('+4 shards');await noMore(26);
       assert(!p.requests.some(r=>r.method==='POST'));
       assert.deepEqual(p.exceptions,[]);
-      console.log(width+'×'+height,mobile?'touch':'keyboard',width===390?'4× CPU':'1× CPU','Hunt '+huntMs+'ms, update '+ms+'ms, idle '+idle.join('/')+' canvas/read, 25 intercepted orders, solo king, Pulse, claims, guard → king, crossed reads, lanes, reconnect, ten-Kin packs and alerts OK');
+      console.log(width+'×'+height,mobile?'touch':'keyboard',width===390?'4× CPU':'1× CPU','Hunt '+huntMs+'ms, update '+ms+'ms, idle '+idle.join('/')+' canvas/read, 26 intercepted orders, solo king, Pulse, guard → king → claim, crossed reads, lanes, reconnect, ten-Kin packs and alerts OK');
     } catch(e) {
       await shot('error').catch(()=>{});
       console.error(width,e,await p.eval('location.hash+" "+document.body.innerText.slice(-600)').catch(()=>''),p.exceptions.slice(0,1));

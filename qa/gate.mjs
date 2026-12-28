@@ -16,7 +16,11 @@ try {
     await p.send('Network.setBlockedURLs',{urls:['https://*','wss://*','*/__relay/*']});
     await p.send('Page.addScriptToEvaluateOnNewDocument',{source:`
       window.WebSocket=class extends EventTarget {
-        constructor(){super(); setTimeout(()=>this.onclose?.({}),80)}
+        constructor(url){
+          super();
+          if(${!mobile} && String(url).endsWith('/websocket') && !window.beatsDone)window.feed=this;
+          else setTimeout(()=>this.onclose?.({}),80);
+        }
         close(){} send(){}
       };
     `});
@@ -82,6 +86,25 @@ try {
       await p.goto(app+'#/',{waitLoad:false});
       await ready();
       assert.equal(await text('.gate-play'),'Play now');
+      if(!mobile){
+        // The socket opens before its first beat. A reconnect must not
+        // briefly present the previous socket's height as current.
+        for(const height of [1234,1240]){
+          await wait('!!window.feed?.onopen');
+          await p.eval('window.feed.onopen()');
+          assert.equal(await text('.gate-status'),'Linking');
+          assert(await p.eval(q('.gate-beat')+'.hidden'));
+          await p.eval(`
+            const header={height:${height},time:new Date().toISOString()};
+            const data={type:'tendermint/event/NewBlock',value:{block:{header}}};
+            window.feed.onmessage({data:JSON.stringify({result:{data}})});
+          `);
+          assert.equal(await text('.gate-status'),'Live');
+          assert.equal(await text('.gate-beat b'),'#'+height.toLocaleString('en-US'));
+          await p.eval('window.beatsDone='+String(height===1240)+';window.feed.onclose();window.feed=null');
+          assert.equal(await text('.gate-status'),'Offline');
+        }
+      }
       if (limit) {
         await tap('.gate-play'); await choices('guest'); await tap('.pact-guest');
         await wait('!!document.querySelector(".nk-pal") && document.body.textContent.includes("THIS TAB ONLY")');

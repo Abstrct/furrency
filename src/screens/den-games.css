@@ -52,11 +52,35 @@
   font:21px/1 var(--boom); letter-spacing:.04em;
 }
 .dg-next:hover { background:var(--yellow); }
+.dg-next.dg-photo { background:var(--yellow); }
+.dg-next.dg-photo:hover { background:var(--paper); }
 .dg-next:active { transform:translateY(2px); box-shadow:none; }
 .dg-full {
   border-color:var(--yellow);
   background:radial-gradient(circle at right,#b25081,transparent 75%),#461b64;
 }
+.sd-dialog .sd-controls:has(.dg-follow:not([hidden])) .sd-go {
+  font-size:clamp(17px,3.7vw,23px); flex:.88;
+}
+.sd-dialog .dg-follow {
+  flex:1; min-width:0; color:var(--ink); background:var(--cyan);
+  font:clamp(17px,3.7vw,22px)/1 var(--boom); align-content:center;
+  box-shadow:inset 0 4px #fff6,0 3px var(--ink);
+}
+.dg-follow small { font:900 11px/1.05 var(--ui); text-wrap:balance; }
+.dg-print {
+  width:min(570px,100vw - 16px); max-height:calc(100dvh - 14px);
+  padding:8px 12px 14px; border:3px solid var(--ink); border-radius:18px;
+  margin:auto; color:var(--yellow); background:#302457; text-align:center;
+  overscroll-behavior:contain; box-shadow:0 5px var(--ink);
+}
+.dg-print::backdrop { background:#080420de; }
+.dg-print header { display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; }
+.dg-print h2 { font:25px/1 var(--boom); }
+.dg-print .x { display:grid; place-items:center; width:44px; height:44px; border-radius:50%; background:var(--ink); color:white; }
+.dg-print canvas { display:block; width:min(100%,max(150px,(100dvh - 178px)*.9)); margin:auto; }
+.dg-print small { display:block; margin:7px auto; font:800 12px/1.2 var(--ui); color:var(--paper); }
+.dg-print .dg-next { display:inline-flex; align-items:center; gap:6px; }
 .dg-stamp {
   position:absolute; left:3px; top:3px; filter:drop-shadow(1px 2px var(--ink));
 }
@@ -123,4 +147,16 @@
 @media (width < 370px) {
   .dg-tally svg { width:10px; height:11px; }
   .dg-next { font-size:15px; padding-inline:5px; }
+}
+@media (height < 540px) and (width >= 425px) {
+  .dg-print[open] {
+    width:min(630px,100vw - 14px); display:grid; align-items:center;
+    grid-template-columns:minmax(0,1.3fr) minmax(170px,1fr); gap:8px;
+  }
+  .dg-print canvas { grid-column:1; grid-row:1/4; width:min(100%,(100dvh - 48px)*.9); }
+  .dg-print header { align-self:start; }
+  .dg-print .dg-next { justify-content:center; }
+  .dg-follow small { font-size:10px; }
+  .sd-dialog .sd-controls:has(.dg-follow:not([hidden])) .sd-go { font-size:16px; }
+  .sd-dialog .dg-follow { font-size:16px; }
 }

@@ -4,8 +4,16 @@ import { box, ink, label, oval, path, shine, sky, type C } from './paint';
 import type { GameFactory, Round } from './play';
 
 const cyan='#60f6ff', yellow='#ffdf57', cream='#fff7d5', rose='#ff8abe';
+const green='#80ffba',coral='#ff697f';
 const pads=['Zig','Wave','Left','Right'];
 const rounds=12;
+const cheers=[
+  'Spot on! Even my ears are smiling.',
+  'The stalactites are tapping along.',
+  'I hear my cousins cheering!',
+  'Even the crystals caught that one.',
+  'I think the moon just winked at us.',
+];
 const zig='M-90 0 L-75 -30 -45 30 -15 -30 15 30 45 -30 75 30 90 0';
 const wave='M-90 0 C-78 -42 -57 -42 -45 0 S-12 42 0 0 33 -42 45 0 78 42 90 0';
 const arrow='M-28 -10 H-6 V-26 L28 0 -6 26 V10 H-28Z';
@@ -45,12 +53,14 @@ function cave(c:C,t:number) {
   }
 }
 
-function pad(c:C,i:number,selected:boolean,win:boolean,miss:boolean) {
-  c.save();c.translate(56+i*96,291+(selected?4:0));
-  const tint=win?'#9affa5':miss?'#ff7d8e':i<2?rose:cyan;
+function pad(c:C,i:number,state:'idle'|'picked'|'hit'|'miss') {
+  const selected=state!=='idle', miss=state==='miss';
+  const tint=state==='hit'?green:miss?coral:i<2?rose:cyan;
+  const face=state==='picked'?yellow:state==='idle'?'#503678':tint;
+  c.save();c.translate(53+i*93+(i>=2?15:0),290+(selected?4:0));
   box(c,-43,-35,86,84,14,ink);
   box(c,-43,-39,86,81,14,selected?tint:'#332353',4);
-  box(c,-39,-35,78,70,10,selected?yellow:'#503678',2,selected?cream:'#9177b8');
+  box(c,-39,-35,78,70,10,face,2,selected?cream:'#9177b8');
   c.save();c.translate(0,-11);
   if(i<2) {
     c.scale(.345,.45);
@@ -62,6 +72,12 @@ function pad(c:C,i:number,selected:boolean,win:boolean,miss:boolean) {
   }
   c.restore();
   label(c,pads[i].toUpperCase(),0,18,21,selected?ink:cream,selected?0:3,71);
+  if(selected){
+    c.save();c.translate(31,-31);
+    oval(c,0,0,12,12,ink,2,miss?coral:green);
+    path(c,miss?'M-5 -5L5 5M5 -5L-5 5':'M-6 0L-1 5L7 -5','',4,miss?coral:green);
+    c.restore();
+  }
   c.restore();
 }
 
@@ -78,37 +94,44 @@ const bat:GameFactory=({random,reduced,sound,kin})=>{
   const heading=()=>2+(calls[turn]>>1);
   const cue=()=>pads[form()]+' to the '+pads[heading()].toLowerCase();
   const span=()=>turn===0?4.8:3.36-.146*turn;
-  function ask(){game.say=cue()+'! Tap a shape and an arrow below.';}
+  function ask(){game.say=cue()+'! Tap a shape and arrow. Gold time adds 30!';}
+  // A call exactly at the halfway mark should pay the same on every display.
+  const quick=()=>age<=span()*.5+1e-8;
   function resolve(ok:boolean) {
     won=ok;
     streak=ok?streak+1:0;
     best=Math.max(best,streak);
-    const quick=age<=span()*.5;
-    const points=(quick?100:70)+Math.min(5,streak-1)*10;
     if(ok){
+      const points=(quick()?100:70)+Math.min(5,streak-1)*10;
       hits++;game.score+=points;
-      word=(quick?'SNAP! +':'ECHO! +')+points;
-      game.say=streak>1?streak+' in a row! The whole cave is singing.':'Spot on! Even my ears are smiling.';
-      sound(quick?'great':'good');
+      word=(quick()?'SNAP! +':'ECHO! +')+points;
+      game.say=(streak>1?streak+' in a row! ':'')+cheers[(streak-1)%cheers.length];
+      sound(quick()?'great':'good');
     }else{
-      word=cue().toUpperCase();
-      game.say='It was '+cue().toLowerCase()+'. Catch the next squeak!';
+      word=shape<0||direction<0?'TIME UP!':'MISSED!';
+      game.say=cue()+' was the pair. Look for the green checks.';
       sound('miss');
     }
     flash=age;until=Math.max(age+.83,1.74);
+  }
+  function prompt(){
+    if(shape<0 && direction<0)return 'Use the four pads below. One shape and one arrow!';
+    if(shape>=0&&shape!==form())return 'Switch to '+pads[form()]+' before choosing an arrow!';
+    if(direction>=0&&direction!==heading())return 'Switch to '+pads[heading()]+' before choosing a shape!';
+    return shape<0?'Arrow matched! Tap '+pads[form()]+' to finish.':
+      'Shape matched! Tap '+pads[heading()]+' to finish.';
   }
   function choose(i:number){
     if(game.done||until||i<0||i>3)return;
     if(i<2)shape=i;else direction=i;
     if(shape>=0&&direction>=0)resolve(shape===form()&&direction===heading());
     else {
-      game.say=shape<0?'Which shape? Tap '+pads[form()]+' to finish.':
-        'Which way? Tap '+pads[heading()]+' to finish.';
+      game.say=prompt();
       sound('tap');
     }
   }
   const game:Round={
-    score:0,say:'',result:'',done:false,buttons:[...pads],hint:'↑ Zig · ↓ Wave · ← Left · → Right',
+    score:0,say:'',result:'',done:false,buttons:[...pads],hint:'Z or ↑ Zig · W or ↓ Wave · ← Left · → Right',
     button(i,down){if(down)choose(i);},
     key(key,down){
       if(!down)return;
@@ -117,16 +140,19 @@ const bat:GameFactory=({random,reduced,sound,kin})=>{
     },
     pointer(kind,p){
       if(kind!=='down'||game.done||until||p.x<0||p.x>400)return;
-      if(p.y<238){game.say='Use the four pads below my squeak.';return;}
-      if(p.y<=360)choose(Math.max(0,Math.min(3,Math.floor((p.x-8)/96))));
+      if(p.y<242){game.say=prompt();return;}
+      if(p.y<=360)choose(Math.min(3,Math.floor(p.x/100)));
     },
     tick(dt){
       if(game.done)return;
       age+=dt;time+=dt;
-      if(!until&&age>=span())resolve(false);
-      if(!until||age<until)return;
+      if(!until&&age+1e-8>=span())resolve(false);
+      if(!until||age+1e-8<until)return;
       if(turn===rounds-1){
-        game.done=true;game.result=hits+' of '+rounds+' echoes · Best run '+best;return;
+        game.done=true;game.result=hits+' of '+rounds+' echoes · Best run '+best;
+        game.say=hits===rounds?'All twelve! Not a single squeak out of place.':
+          hits?'That last echo will go all the way to the moon.':'Try one pink shape and one blue arrow on each call.';
+        return;
       }
       turn++;age=until=0;shape=direction=-1;won=false;ask();
     },
@@ -145,7 +171,7 @@ const bat:GameFactory=({random,reduced,sound,kin})=>{
       label(c,(turn+1)+' / '+rounds,54,26,23,cream,0,77);
       label(c,'RUN '+streak,345,26,21,yellow,0,77);
       kin(c,6,200,112+Math.sin(t*3)*2,82+(won?4*Math.max(0,1-delta*4):0),t);
-      const rim=until?(won?'#7bffad':'#ff7c8e'):cyan;
+      const rim=until?(won?green:coral):cyan;
       box(c,18,123,364,111,21,'#201130',5);
       box(c,18,117,364,110,21,'#111435',4,rim);
       c.save();c.translate(200,167);
@@ -154,13 +180,24 @@ const bat:GameFactory=({random,reduced,sound,kin})=>{
       path(c,d,'',17,'#bc34fa3d');path(c,d,'',10,'#e34aff');path(c,d,'',5,'#ffe0fd');
       const sign=heading()===2?-1:1;
       c.translate(sign*(130+3*Math.sin(t*6)),0);c.scale(sign,1);
-      path(c,arrow,yellow,5);path(c,'M-23 -6 H-2 V-17 L17 -1 -2 -5 V-1 H-23Z',cream);
+      path(c,arrow,cyan,5);path(c,'M-23 -6 H-2 V-17 L17 -1 -2 -5 V-1 H-23Z',cream);
       c.restore();
       const left=Math.max(0,1-age/span());
-      if(!until)box(c,39,210,322*left,8,4,left<.24?'#ff737a':yellow);
+      if(!until){
+        box(c,39,210,322,8,4,'#544684');
+        box(c,39,210,322*left,8,4,quick()?yellow:left<.24?coral:cyan);
+        // Bolt sits at the end of the fast window, not at the time limit.
+        c.save();c.translate(200,214);
+        path(c,'M1 -10H9L3 -2H8L-5 10L-2 2H-8Z',quick()?yellow:cream,2.6);
+        c.restore();
+      }
       else {
-        box(c,81,198,238,38,14,rim,4);
-        label(c,word,200,217,25,ink,0,219);
+        box(c,95,200,210,36,14,rim,4);
+        label(c,word,200,219,25,ink,0,193);
+        label(c,turn===rounds-1?'END':'NEXT',54,214,19,cream,3,51);
+        c.beginPath();c.arc(348,212,11,0,Math.PI*2);c.strokeStyle='#4a3973';c.lineWidth=5;c.stroke();
+        c.beginPath();c.arc(348,212,11,-Math.PI/2,Math.PI*(2*(age-flash)/(until-flash)-.5));
+        c.strokeStyle=rim;c.stroke();
         if(won)for(let i=0;i<8;i++){
           if(i===2)continue;
           const a=i*Math.PI/4;
@@ -169,7 +206,7 @@ const bat:GameFactory=({random,reduced,sound,kin})=>{
       }
       for(let i=0;i<4;i++) {
         const picked=i===shape||i===direction,correct=i===form()||i===heading();
-        pad(c,i,until?correct:picked,!!until&&correct,!!until&&!won&&picked&&!correct);
+        pad(c,i,until&&correct?'hit':!picked?'idle':correct?'picked':'miss');
       }
       c.restore();
     },

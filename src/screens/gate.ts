@@ -137,7 +137,7 @@ export function gate(ctx: Ctx): Screen {
     h('div', { class: 'gate-main' }, branding, menu), roar, foot, guide);
 
   const paintLink = () => {
-    const state = live.state;
+    const state = live.state === 'live' && !live.receivingBlocks ? 'connecting' : live.state;
     if (status.dataset.link !== state) {
       status.dataset.link = state;
       status.replaceChildren(h('i'), state === 'live' ? 'Live' : state === 'down' ? 'Offline' : 'Linking');
@@ -153,7 +153,7 @@ export function gate(ctx: Ctx): Screen {
   let tip = 0;
   const recent: { symbol: GlyphName; message: string }[] = [];
   function showNews() {
-    if (live.state !== 'live') {
+    if (!live.receivingBlocks) {
       activity.replaceChildren(h('b', null, glyph('nook',19), 'Solo'), h('span', null, 'Play in your Nook or the Arcade while the pack reconnects.'));
       return;
     }

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { launchChrome, sleep } from './lib/cdp.mjs';
 import { fixtures } from './lib/chiefs.mjs';
+import { downloadedPNG } from './lib/download.mjs';
 
 const app=new URL(process.argv[2]||'http://127.0.0.1:5193/');
 assert(app.protocol==='http:'&&['localhost','127.0.0.1'].includes(app.hostname));
@@ -190,6 +191,16 @@ try{
             assert((await p.eval(score))>first,'Enter behaved like an instant tap');
           }
           if(type===11&&mobile){
+            // Check the painted clean percentage. Passing a clam can cost
+            // five points on the same frame that new sand is scrubbed.
+            await p.eval(`
+              const ctx=document.querySelector('.kg .sd-field canvas').getContext('2d');
+              const fill=ctx.fillText;
+              ctx.fillText=function(text,...args){
+                if(/^\\d+%$/.test(text))window.cleanPercent=parseInt(text);
+                return fill.call(this,text,...args);
+              };
+            `);
             const pos=await p.eval(`const r=document.querySelector('.kg-action:nth-child(4)').getBoundingClientRect();
               return {x:r.left+r.width/2,y:r.top+r.height/2,id:1};`);
             await p.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[pos]});
@@ -205,16 +216,17 @@ try{
             const paused=await p.eval(q('.kg .sd-tally')+'.textContent');
             await tap(go);await ready(action);await sleep(430);
             assert.equal(await p.eval(q('.kg .sd-tally')+'.textContent'),paused,'Gliding after a hold was interrupted');
+            const clean=await p.eval('window.cleanPercent');
             const up=await p.eval(`const r=document.querySelector('.kg-action:nth-child(2)').getBoundingClientRect();
               return {x:r.left+r.width/2,y:r.top+r.height/2,id:2};`);
             await p.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[pos,up]});
-            await sleep(280);
+            await wait('window.cleanPercent>'+clean);
             await p.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
             await sleep(90);
-            const after=await p.eval(q('.kg .sd-tally')+'.textContent');
-            assert(parseInt(after)>parseInt(paused),'Two-finger diagonal did not scrub sand');
+            const after=await p.eval('window.cleanPercent');
+            assert(after>clean,'Two-finger diagonal did not scrub sand');
             await sleep(190);
-            assert.equal(await p.eval(q('.kg .sd-tally')+'.textContent'),after,'A direction stuck after a two-finger lift');
+            assert.equal(await p.eval('window.cleanPercent'),after,'A direction stuck after a two-finger lift');
           }
           if(mobile){await tap(action,90);await tap('.kg .sd-field canvas');}
           else {await p.key('1',{code:'Digit1'});await p.key('ArrowRight');await p.key(' ');}
@@ -287,6 +299,64 @@ try{
       assert.match(await p.eval(q(card(14)+' .dg-score')+'.textContent'),/Best 100/);
       await ready('.dg-next');
       await shot('game-reset');
+      assert(await p.eval(q('.dg-photo')+'.hidden'));
+      // Two games remain after another tab's finishes. Move straight
+      // from Owl to Mole, then claim the photo with a real final drop.
+      await p.eval(`
+        const day=Math.floor(Date.now()/86400000);
+        for(const id of [2,6,7,9,10,11,15]){
+          localStorage.setItem('furrency.kin-game.'+id+'.v1.1-11',
+            JSON.stringify({day,best:id*250,today:id*132,attempts:2}));
+        }
+        dispatchEvent(new StorageEvent('storage',{key:'furrency.kin-game.2.v1.1-11'}));
+      `);
+      await wait(stars+'===7');
+      await tap('.dg-next');
+      await ready('.kg[data-type="4"]');
+      await tap(go);
+      for(let n=0;n<26;n++){
+        const choices=await p.eval(labels);
+        await tap(choices.includes('SEAL')?'.kg .kg-action:nth-child(2)':action);
+        if(choices[0]==='FINISH')break;
+      }
+      await ready('.dg-follow');
+      assert.match(await p.eval(q('.dg-follow')+'.innerText'),/Star Drop/i);
+      await layout('game-follow');
+      if(mobile)await tap('.dg-follow');
+      else{
+        await p.key('Tab');
+        assert(await p.eval('document.activeElement.matches(".dg-follow")'));
+        await p.key('Enter');
+      }
+      await ready('.sd-dialog:not(.kg) .sd-go');
+      assert.equal(await p.eval(stars),8);
+      await tap('.sd-go');
+      for(let i=1;i<=5;i++){
+        await wait(q('.sd-go')+'.textContent.includes("'+i+' / 5")');
+        await sleep(300);
+        await tap('.sd-go');
+      }
+      await ready('.sd-result');
+      assert.equal(await p.eval(stars),9);
+      assert.match(await p.eval(q('.dg-follow')+'.innerText'),/PACK PHOTO/);
+      await shot('game-ninth');
+      await tap('.dg-follow');
+      await ready('.dg-print[open] canvas');
+      assert(await p.eval(`const e=document.querySelector('.dg-print');
+        return e.scrollWidth<=e.clientWidth+1 && e.scrollHeight<=e.clientHeight+1
+          && e.querySelector('canvas').toDataURL('image/png').length>100000`),'Photo did not render or fit');
+      await shot('game-photo');
+      const {targetInfo}=await browser.send('Target.getTargetInfo',{targetId:p.targetId});
+      const folder=join(browser.profile,'photo-'+width);
+      await browser.send('Browser.setDownloadBehavior',{behavior:'allow',browserContextId:targetInfo.browserContextId,downloadPath:folder});
+      await tap('.dg-print .dg-next');
+      const date=await p.eval('new Date(Date.now()).toISOString().slice(0,10)');
+      const png=await downloadedPNG(join(folder,'Furrency-Nine-Stars-'+date+'.png'));
+      assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)],[1080,1200]);
+      await tap('.dg-print .x');
+      await ready('.dg-photo');
+      await tap('.dg-photo');
+      await tap('.dg-print .x');
       for(const [type,title] of [...games,[14,'Star Drop']]){
         await tap(card(type)+'[data-state=ready]');
         await ready('.sd-dialog[open]');
@@ -297,6 +367,16 @@ try{
           await p.eval('leave("destroy")');
           await wait('!'+q('.dg-sheet,.sd-dialog'));
         }else{
+          if(type===6 && mobile){
+            await tap(go);
+            const cue=await p.eval(q('.sd-bubble span')+'.innerText');
+            const pair=[cue.startsWith('Wave')?1:0,cue.includes('left')?2:3];
+            const points=await p.eval(`const r=document.querySelector('.sd-field canvas').getBoundingClientRect();
+              return [${pair}].map((i,id)=>({x:r.left+r.width*(56+i*96)/400,y:r.top+r.height*.81,id:id+1}))`);
+            for(const touchPoints of [points.slice(0,1),points])await p.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints});
+            await p.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+            await wait('parseInt('+q('.kg .sd-tally')+'.innerText)===100');
+          }
           if(type===4 && width===320){
             // With all nine games open behind it, an untimed reduced-motion
             // board needs no repaints while the player thinks.
@@ -317,8 +397,11 @@ try{
       }
       await tap('.den-games');
       await ready(card(14)+'[data-state=missing]');
+      assert.equal(await p.eval(stars),9);
+      await tap('.dg-photo');
+      await ready('.dg-print[open] canvas');
       await p.eval('leave("lock")');
-      await wait('!'+q('.dg-sheet,.den-games'));
+      await wait('!'+q('.dg-sheet,.den-games,.dg-print'));
       assert.deepEqual(p.exceptions,[]);
       assert.equal(await p.eval('orders'),0);
       assert(!p.requests.some(r=>r.method==='POST'));

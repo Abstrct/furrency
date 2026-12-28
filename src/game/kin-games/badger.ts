@@ -5,7 +5,7 @@ const tea=['MINT','BERRY','HONEY'];
 const color=['#3ddfbc','#ff547a','#ffbd32'];
 const trim=['#167b76','#bf2864','#d56d19'];
 const ivory='#fff7d9', gold='#ffe275', yes='#67ffe7';
-const duration=42, recall=1.85;
+const duration=42, recall=1.85, toast=.86, jet=.25;
 const regulars=[
   {kin:2, name:'BEAR', brew:'NIGHTCAP', order:[2,1], thanks:'Just the way I like it. Wake me up in spring.'},
   {kin:7, name:'HARE', brew:'DOUBLE MINT', order:[0,0], thanks:'Fast asleep. I set a new record!'},
@@ -28,10 +28,10 @@ class Trolley implements Round {
   score=0; done=false; result='';
   buttons=tea;
   say='Tea break! Read the order left to right. Tap matching kettles.';
-  hint='1 / 2 / 3 pour. Or choose ← → then Space.';
+  hint='1 / 2 / 3 or ← → then Space · H for a hint';
   left=duration; clock=0; cups=0; remembered=0; steps=0;
   bonus=false; mystery=0; paid=0; serving=0; spill=0; selected=-1;
-  stream=0; pot=0;
+  streams=[0,0,0]; pot=0;
   private queue:number[];
   private seen=new Set<number>();
   constructor(readonly o:GameOptions) {
@@ -51,8 +51,17 @@ class Trolley implements Round {
     }
     this.mystery=this.seen.has(this.queue[0])?recall:0;
     this.steps=0; this.bonus=false;
-    this.say=this.mystery?'Remember the first pour for +2? Wait for a free hint.':
+    this.say=this.mystery?'First pour from memory earns +2. Tap ? or wait for a hint.':
       'New regular! Follow the recipe from the left.';
+  }
+  private showHint() {
+    if(this.serving>0)return;
+    const reveal=this.mystery>0;
+    this.mystery=0;
+    this.selected=this.visitor.order[this.steps];
+    this.say=reveal?'Pour '+tea[this.selected]+' first! Try for +2 on their next visit.':
+      'Try the '+tea[this.selected]+' kettle below. I marked it for you!';
+    this.o.sound('tap');
   }
   button(i:number,down:boolean) {
     if(!down||this.done||this.serving>0||i<0||i>=tea.length)return;
@@ -60,7 +69,7 @@ class Trolley implements Round {
     const v=this.visitor;
     if(v.order[this.steps]!==i){
       if(this.spill>0)return;
-      this.mystery=0; this.bonus=false; this.steps=0; this.spill=.56; this.stream=0;
+      this.mystery=0; this.bonus=false; this.steps=0; this.spill=.56; this.streams.fill(0);
       this.say='Oops! Fresh cup. Start with '+tea[v.order[0]]+'.';
       this.o.sound('miss');
       return;
@@ -69,15 +78,15 @@ class Trolley implements Round {
     // telling someone to refill the cup.
     this.spill=0;
     if(this.mystery>0) {this.bonus=true; this.mystery=0;}
-    this.pot=i; this.stream=.25; this.steps++;
+    this.pot=i; this.streams[i]=jet; this.steps++;
     if(this.steps===v.order.length) {
       this.paid=this.steps+(this.bonus?2:0);
       if(this.bonus)this.remembered++;
-      this.score+=this.paid; this.cups++; this.serving=.86;
-      this.say=v.name+' says, “'+v.thanks+'”';
+      this.score+=this.paid; this.cups++; this.serving=toast;
+      this.say=v.name[0]+v.name.slice(1).toLowerCase()+' says, “'+v.thanks+'”';
       this.o.sound(this.bonus?'great':'good');
     } else {
-      this.say=(this.bonus?'Remembered! +2 when served. ':'')+'Next pour: '+tea[v.order[this.steps]]+'.';
+      this.say=(this.bonus?'Remembered! +2 when served. ':'')+'Pour '+tea[v.order[this.steps]]+' next.';
       this.o.sound('tap');
     }
   }
@@ -86,7 +95,8 @@ class Trolley implements Round {
     if(k==='ArrowRight'||k==='ArrowLeft') {
       const step=k==='ArrowRight'?1:-1;
       this.selected=this.selected<0?(step>0?0:2):(this.selected+step+3)%3;
-    } else if(k===' ') {
+    } else if(k==='h'||k==='H'||k==='?')this.showHint();
+    else if(k===' '||k==='Enter') {
       const selected=Math.max(0,this.selected);
       this.button(selected,true);
       this.selected=selected;
@@ -94,13 +104,13 @@ class Trolley implements Round {
   }
   pointer(kind:'down'|'move'|'up'|'cancel',p:Point) {
     if(kind!=='down'||this.done||this.serving>0)return;
-    if(p.y>=50&&p.y<=122&&Math.abs(p.x-200)<this.visitor.order.length*29+8){
-      // The illustrated order doubles as an optional hint. Asking straight
-      // away trades only the recall bonus for this cup.
-      this.mystery=0;
-      this.selected=this.visitor.order[this.steps];
-      this.say='Try the '+tea[this.selected]+' kettle below. I marked it for you!';
-      this.o.sound('tap');
+    const n=this.visitor.order.length;
+    if(p.y>=50&&p.y<=122&&Math.abs(p.x-200)<n*29+8){
+      // Looking at a visible ingredient must not spend the recall bonus.
+      // Only tapping the question-mark cell asks for an immediate reveal.
+      if(this.mystery>0 && p.x>200-(n-2)*28.5)
+        this.say='Know the first pour? Try it for +2, or tap ? for a hint.';
+      else this.showHint();
     } else if(p.y>=229&&p.y<=360 && p.x>=0&&p.x<400)this.button(Math.floor(p.x*3/400),true);
   }
   tick(dt:number) {
@@ -114,13 +124,13 @@ class Trolley implements Round {
       return;
     }
     this.spill=Math.max(0,this.spill-dt);
-    this.stream=Math.max(0,this.stream-dt);
+    for(let i=0;i<3;i++)this.streams[i]=Math.max(0,this.streams[i]-dt);
     if(this.mystery>0) {
-      this.mystery=Math.max(0,this.mystery-dt);
-      if(!this.mystery)this.say='Start with '+tea[this.visitor.order[0]]+'. I keep a recipe book in my apron.';
+      this.mystery=this.mystery-dt<1e-8?0:this.mystery-dt;
+      if(!this.mystery)this.say='Start with '+tea[this.visitor.order[0]]+'. Try for +2 on their next visit.';
     }
     if(this.serving>0) {
-      this.serving=Math.max(0,this.serving-dt);
+      this.serving=this.serving-dt<1e-8?0:this.serving-dt;
       if(!this.serving)this.next();
     }
   }
@@ -129,7 +139,7 @@ class Trolley implements Round {
     const t=this.clock;
     carriage(c,t);
     this.o.kin(c,15,66,205,73,t);
-    const hop=!this.o.reduced&&this.serving>0?Math.sin(this.serving/.86*Math.PI)*9:0;
+    const hop=!this.o.reduced&&this.serving>0?Math.sin(this.serving/toast*Math.PI)*9:0;
     this.o.kin(c,this.visitor.kin,332,206-hop,70,t,true);
     if(this.serving>0) {
       for(const dx of [-42,44])shine(c,332+dx,138-hop,11,gold);
@@ -140,7 +150,8 @@ class Trolley implements Round {
     }
     counter(c);
     cup(c,this);
-    if(this.stream>0&&!this.o.reduced)pour(c,this.pot,this.stream);
+    // A fast second pour needn't make the first stream disappear.
+    if(!this.o.reduced)for(let i=0;i<3;i++)if(this.streams[i]>0)pour(c,i,this.streams[i]);
     for(let i=0;i<3;i++)kettle(c,this,i);
     recipe(c,this);
     c.restore();
@@ -204,7 +215,9 @@ function counter(c:C) {
   box(c,0,351,400,3,1,'#ca7962');box(c,0,354,400,2,1,'#fece70');
 }
 function cup(c:C,g:Trolley) {
-  c.save();c.translate(200,181);
+  const glide=g.o.reduced||!g.serving?0:Math.min(1,Math.max(0,(toast-jet-g.serving)/.36));
+  const cx=200+74*glide*glide*(3-2*glide);
+  c.save();c.translate(cx,181);
   oval(c,0,34,53,6,'#441c3966');oval(c,0,30,52,8,ivory,3);oval(c,0,30,40,5,'#9dd1ca');
   if(g.spill>0&&!g.o.reduced)c.rotate(.3*Math.sin(g.spill*19));
   oval(c,34,-4,15,15,ivory,3);oval(c,34,-4,8,8,'#654480',2);
@@ -228,9 +241,11 @@ function cup(c:C,g:Trolley) {
   }
   c.restore();
   if(g.serving>0){
-    label(c,'+'+g.paid,200,184,38,gold,5);
+    label(c,'+'+g.paid,cx,184,38,gold,5);
     if(g.bonus)label(c,'BY HEART!',200,133,20,yes,4);
-    for(let i=0;i<6;i++)shine(c,200+63*Math.cos(i*2.2),181+38*Math.sin(i*2.2),8,gold);
+    for(let i=0;i<6;i++)shine(c,cx+59*Math.cos(i*2.2),181+38*Math.sin(i*2.2),8,gold);
+    box(c,122,219,156,6,3,ink);
+    box(c,123,220,154*(1-g.serving/toast),4,2,yes);
   }
   if(g.spill>0)label(c,'SPILL!',200,184,29,'#ff99b9',5);
 }
@@ -254,8 +269,8 @@ function kettle(c:C,g:Trolley,i:number) {
   c.save();c.translate(x,279);
   if(g.selected===i)box(c,-59,-51,118,124,16,'#ffef9466',3,ivory);
   oval(c,0,32,51,7,'#31152977');
-  const active=g.stream>0&&g.pot===i;
-  if(active&&!g.o.reduced){ c.translate(0,-4); c.rotate((i-1)*g.stream*.9); }
+  const active=g.streams[i]>0;
+  if(active&&!g.o.reduced){ c.translate(0,-4); c.rotate((i-1)*g.streams[i]*.9); }
   if(i===2)c.scale(-1,1);
   path(c,'M-26 -10C-32 -35 -62 -26 -51 -4Q-45 9 -25 12','',13);
   path(c,'M-26 -10C-32 -35 -62 -26 -51 -4Q-45 9 -25 12','',7,trim[i]);
@@ -273,11 +288,13 @@ function kettle(c:C,g:Trolley,i:number) {
   c.save();c.translate(0,3);ingredient(c,i);c.restore();
   c.restore();
   box(c,x-52,319,104,29,13,active?ivory:color[i],2.5);
-  label(c,(i+1)+'   '+tea[i],x,336,21,ink,0);
+  oval(c,x-34,334,11,11,ink);
+  label(c,String(i+1),x-34,335,17,ivory,0);
+  label(c,tea[i],x+10,336,21,ink,0);
 }
 function pour(c:C,i:number,remaining:number) {
   // Move with the spout rather than stretching the jet from a fixed point.
-  const p=1-remaining/.25, a=(i-1)*remaining*.9, tip=i===2?-49:49;
+  const p=1-remaining/jet, a=(i-1)*remaining*.9, tip=i===2?-49:49;
   const x=(i+.5)*400/3+tip*Math.cos(a)+29*Math.sin(a), y=275+tip*Math.sin(a)-29*Math.cos(a);
   function arc(u:number) {
     return [x+(200-x)*u,y+(155-y)*u-140*u*(1-u)] as const;
@@ -310,6 +327,9 @@ function recipe(c:C,g:Trolley) {
     if(served){
       oval(c,16,13,10,10,ink);
       path(c,'M11 13L15 17L22 9','',3,yes);
+    }else if(j!==0||!g.mystery){
+      oval(c,16,13,11,11,ink);
+      label(c,String(v.order[j]+1),16,14,17,ivory,0);
     }
     if(next)path(c,'M-9 35L0 23L9 35Z',gold,2);
     c.restore();

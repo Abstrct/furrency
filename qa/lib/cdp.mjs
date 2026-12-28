@@ -95,6 +95,7 @@ class Browser {
     const { targetId } = await this.send('Target.createTarget', { url: 'about:blank', ...(browserContextId ? { browserContextId } : {}) });
     const { sessionId } = await this.send('Target.attachToTarget', { targetId, flatten: true });
     const page = new Page(this, sessionId, targetId);
+    page.browserContextId = browserContextId;
     this.pages.set(sessionId, page);
     await page.init(width, height);
     return page;
@@ -136,7 +137,8 @@ export class Page {
     const { width, height, mobile } = this.viewport || { width: 1280, height: 800 };
     try { await this.b.send('Target.closeTarget', { targetId: this.targetId }); } catch { /* already gone */ }
     this.b.pages.delete(this.sessionId);
-    const { targetId } = await this.b.send('Target.createTarget', { url: 'about:blank' });
+    const { targetId } = await this.b.send('Target.createTarget', { url: 'about:blank',
+      ...(this.browserContextId ? { browserContextId: this.browserContextId } : {}) });
     const { sessionId } = await this.b.send('Target.attachToTarget', { targetId, flatten: true });
     this.sessionId = sessionId; this.targetId = targetId; this.b.pages.set(sessionId, this);
     await this.init(width, height);
@@ -231,7 +233,15 @@ export class Page {
     const bad = [...this.exceptions.map((e) => ({ kind: 'exception', text: e.text })), ...this.console.filter((c) => c.level === 'error' || c.level === 'assert' || (c.level === 'warning' && /WebGL|CONTEXT_LOST|THREE\./.test(c.text))).map((c) => ({ kind: 'console', text: c.text + (c.stack ? ' @ ' + c.stack : '') }))];
     return bad.filter((b) => !allow.some((re) => re.test(b.text)));
   }
-  async close() { try { await this.b.send('Target.closeTarget', { targetId: this.targetId }); } catch { /* ignore */ } this.b.pages.delete(this.sessionId); }
+  async close() {
+    // Each isolated playtester owns its context. Closing only the tab
+    // left every profile and its workers around for the entire suite.
+    try {
+      if (this.browserContextId) await this.b.send('Target.disposeBrowserContext', { browserContextId: this.browserContextId });
+      else await this.b.send('Target.closeTarget', { targetId: this.targetId });
+    } catch { /* already gone */ }
+    this.b.pages.delete(this.sessionId);
+  }
 }
 
 export { sleep };
