@@ -7,6 +7,7 @@ import { gameDay, recordBook } from '../game/kin-games/records';
 import { beastName } from '../lore';
 import { glyph } from '../ui/glyphs';
 import { kinIcon } from '../ui/portrait';
+import { callWait } from './den-call';
 
 export const gameHosts=Object.keys(kinGames).map(Number);
 
@@ -35,12 +36,20 @@ function host(p:PlayerState,type:number) {
 
 export function packGames(owner:string,read:()=>PlayerState|null,review:(type:number)=>void,select:(id:string)=>void) {
   const ready=h('strong');
-  const note=h('p',{role:'status'});
+  const progress=h('strong');
+  const stars=gameHosts.map(()=>glyph('star',17));
+  const note=h('span',{role:'status'});
+  let nextType:number|undefined;
+  const next=h('button',{type:'button',class:'dg-next','aria-haspopup':'dialog',
+    onclick:()=>{if(nextType)void choose(nextType);}});
+  const strip=h('div',{class:'dg-strip'},h('div',null,
+    h('div',{class:'dg-tally'},progress,...stars),note),next);
+  const footer=h('footer');
   const list=h('div',{class:'dg-list'});
+  const exit=h('button',{type:'button',class:'x','aria-label':'Close games',onclick:close},glyph('close',22));
   const sheet=h('dialog',{class:'dg-sheet','aria-label':'Kin Games'},
-    h('header',null,glyph('arcade',27),h('h2',null,'KIN GAMES'),ready,
-      h('button',{type:'button',class:'x','aria-label':'Close games',onclick:close},glyph('close',22))),
-    note,list,h('footer',null,'Daily scores on this device · No Pulse to play'));
+    h('header',null,glyph('arcade',27),h('h2',null,'KIN GAMES'),ready,exit),
+    strip,list,footer);
   let game:Awaited<ReturnType<typeof visitKin>>;
   let playing:OwnedStruct|undefined;
   let last='';
@@ -66,6 +75,7 @@ export function packGames(owner:string,read:()=>PlayerState|null,review:(type:nu
     try{
       game=await visitKin(owner,kin.id,type,current);
       if(game){
+        game.sheet.querySelector('.sd-close')?.setAttribute('aria-label','Back to Kin Games');
         game.sheet.addEventListener('close',()=>{
           game=undefined;
           playing=undefined;
@@ -83,14 +93,15 @@ export function packGames(owner:string,read:()=>PlayerState|null,review:(type:nu
     const activity=kinGames[type]!;
     const name=h('small');
     const score=h('span',{class:'dg-score'});
+    const stamp=h('span',{class:'dg-stamp',role:'img','aria-label':'Star earned today'},glyph('star',28));
     const action=h('b');
     const button=h('button',{type:'button','data-game':type,style:{'--tint':activity.color},
-      onclick:()=>void choose(type),'aria-haspopup':'dialog'},
-      h('span',{class:'dg-art'},kinIcon(type,100,{still:true,seedFrom:'game'+type})),
+      onclick:()=>void choose(type)},
+      h('span',{class:'dg-art'},kinIcon(type,100,{still:true,seedFrom:'game'+type}),stamp),
       h('span',{class:'dg-info'},name,h('strong',null,activity.title),score),action);
     list.append(button);
     const records=activity.load?recordBook('kin-game.'+type):recordBook('star-drop',600);
-    return {button,name,score,action,records};
+    return {button,name,score,action,records,stamp};
   });
   function update() {
     if(!sheet.open)return;
@@ -99,21 +110,53 @@ export function packGames(owner:string,read:()=>PlayerState|null,review:(type:nu
     if(playing)return;
     const day=gameDay();
     const hosts=gameHosts.map(type=>host(p,type));
+    // Keep the countdown in sync with the Den without re-reading nine
+    // scorebooks or moving the player's focus on each tick.
+    hosts.forEach((kin,i)=>{
+      if(!kin || kin.built)return;
+      const {note,estimate}=callWait(p,kin);
+      const text=estimate?'On the way · '+estimate:note;
+      if(tiles[i].score.textContent!==text)tiles[i].score.textContent=text;
+    });
     const names=hosts.map((s,i)=>s?.built?kinName(owner,s.id,s.typeId):beastName(gameHosts[i]));
     const key=JSON.stringify([day,names,hosts.map(s=>s && [s.id,s.built])]);
     if(last===key)return;
     last=key;
     const n=hosts.filter(s=>s?.built).length;
     ready.textContent=n+'/'+tiles.length+' READY';
-    note.textContent=n===tiles.length?'The whole pack is here! Who’s up first?':'Each Kin brings a game when they arrive. Sleepy Kin can play too.';
-    tiles.forEach(({button,name,action,score,records},i)=>{
+    const scores=tiles.map(t=>t.records.read(owner,day));
+    const count=scores.filter(r=>r.attempts).length;
+    const full=count===tiles.length;
+    const waiting=hosts.some(s=>s && !s.built);
+    const iNext=hosts.findIndex((s,i)=>s?.built && !scores[i].attempts);
+    nextType=iNext<0?undefined:gameHosts[iNext];
+    // A dialog can return focus to Play Next just as its last star lands.
+    if(!nextType && document.activeElement===next)exit.focus({preventScroll:true});
+    next.hidden=!nextType;
+    next.textContent=nextType?'PLAY NEXT':'';
+    next.setAttribute('aria-label',nextType?'Play next · '+kinGames[nextType]!.title:'Play next');
+    strip.classList.toggle('dg-full',full);
+    progress.textContent=full?'ALL '+count+' STARS!':count+'/'+tiles.length+' TODAY';
+    stars.forEach((star,i)=>star.classList.toggle('lit',i<count));
+    note.textContent=full?'Every Kin got a turn! Come back tomorrow for another nine.':
+      nextType?'Next up · '+kinGames[nextType]!.title:
+      waiting?'Choose View to check on a traveling Kin.':
+      n?'Call another Kin to play their game.':'Each Kin brings a game when they arrive.';
+    const reset=new Date();
+    reset.setUTCHours(24,0,0,0);
+    footer.textContent='Finish a game for a star · No Pulse needed · Stars reset at '+
+      reset.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})+' · Bests stay on this device';
+    tiles.forEach(({button,name,action,score,stamp},i)=>{
       const kin=hosts[i];
+      const {attempts,today,best}=scores[i];
+      stamp.hidden=!attempts;
       name.textContent=names[i];
       button.dataset.state=kin?.built?'ready':kin?'traveling':'missing';
+      if(kin && !kin.built)button.removeAttribute('aria-haspopup');
+      else button.setAttribute('aria-haspopup','dialog');
       action.textContent=kin?.built?'PLAY':kin?'VIEW':'REVIEW';
-      if(!kin?.built){score.textContent=kin?'On the way':'Call to unlock';return;}
-      const {attempts,today,best}=records.read(owner,day);
-      score.textContent=attempts?'Today '+today+' · Best '+best:best?'Best '+best+' · New day':'First run today';
+      if(!kin)score.textContent=best?'Best '+best+' · Call again':'Call to unlock';
+      else if(kin.built)score.textContent=attempts?'Today '+today+' · Best '+best:best?'Best '+best+' · New day':'First run today';
     });
   }
   function storage(e:StorageEvent) {

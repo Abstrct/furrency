@@ -30,6 +30,11 @@ assert.equal(finishDrop('1-1',1,Array(5).fill('miss')).record.today,600);
 assert.equal(dropRecord('1-1',1).attempts,2);
 assert.deepEqual(dropRecord('1-1',2),{day:2,today:0,attempts:0,best:600});
 assert.equal(dropRecord('1-2',1).best,0);
+// A five-catch round begun yesterday can improve the lifetime record but
+// must not take a turn or set a target on the current cave.
+finishDrop('1-3',102,Array(5).fill('good'));
+finishDrop('1-3',101,perfect);
+assert.deepEqual(dropRecord('1-3',102),{day:102,best:600,today:350,attempts:1});
 Object.defineProperty(globalThis,'localStorage',{get(){throw new Error('blocked')}});
 assert.equal(finishDrop('1-2',1,perfect).saved,false);
 assert.equal(dropRecord('1-2',1).best,600);

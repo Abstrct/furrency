@@ -15,11 +15,11 @@ const tips:Record<number,string>={
   9:'Hold either side of the road to drive',
   6:'Answer in either order · Be quick for a bonus',
   15:'Tap the kettles from the recipe on top',
-  11:'Glide near the shells without touching them',
+  11:'Drag a trail · Tap to change course',
   7:'Drag back along the ribbon to undo',
   10:'Tap a lane with a purple balloon',
   2:'Aim for the dotted line inside the ring',
-  4:'Tap a red mark on the dotted path',
+  4:'Shield one ! · Others become gremlins',
 };
 const cheers:Record<number,string>={
   9:'LOVE SENT!',6:'LOUD & CLEAR!',15:'TEA TIME!',11:'SPLASH!',
@@ -45,11 +45,16 @@ export function visit(type:number,id:string,owner:string,name:string,available:(
     drawKin(c,species,0,0,size,{t,seed:species*13,still:motion.matches});
     c.restore();
   };
-  let day=gameDay();
-  const newRun=()=>create({kin,sound,random:randomFor(day,type),name,reduced:motion.matches,
-    poem:type===9?readPoem(owner,id):[]});
+  let day=gameDay(),stillBoard=false;
+  function newRun(){
+    // Only the Library is untimed. With its motion off, every visible
+    // change follows an input or a resize, even on the final page.
+    stillBoard=type===4 && motion.matches;
+    return create({kin,sound,random:randomFor(day,type),name,reduced:motion.matches,
+      poem:type===9?readPoem(owner,id):[]});
+  }
   let game=newRun(), mode:'intro'|'playing'|'pause'|'result'='intro';
-  let frame=0,previous=0;
+  let frame=0,previous=0,resultSaved=true;
   const canvas=h('canvas',{width:400,height:360,tabIndex:-1,'aria-label':title+' playfield'});
   const ctx=canvas.getContext('2d')!;
   const top=h('strong',{class:'sd-tally'});
@@ -114,8 +119,23 @@ export function visit(type:number,id:string,owner:string,name:string,available:(
   }
   // Use persistent controls so a change of stage during a hold cannot
   // hand the release to a different button or swallow its pointer capture.
-  const held=new Map<number,number>();
+  const held=new Map<number,()=>void>();
   const keys=new Map<string,()=>void>();
+  // A key, a finger and another finger can all hold the same pad. Release
+  // on the last lift, and never lift a new control occupying the same slot.
+  const active=new Map<string,number>();
+  function press(i:number){
+    const label=game.buttons[i],id=i+':'+label;
+    const count=active.get(id)??0;
+    active.set(id,count+1);
+    if(!count)game.button(i,true);
+    return ()=>{
+      const remaining=(active.get(id)??1)-1;
+      if(remaining){active.set(id,remaining);return;}
+      active.delete(id);
+      if(game.buttons[i]===label)game.button(i,false);
+    };
+  }
   let finger:number|undefined;
   let pos:Point={x:0,y:0};
   const buttons=Array.from({length:4},(_,i)=>{
@@ -124,17 +144,17 @@ export function visit(type:number,id:string,owner:string,name:string,available:(
       if(mode!=='playing'||e.button!==0)return;
       e.preventDefault();
       b.setPointerCapture(e.pointerId);
-      held.set(e.pointerId,i);
-      game.button(i,true);
+      held.set(e.pointerId,press(i));
     });
     const lift=(e:PointerEvent)=>{
-      if(held.delete(e.pointerId))game.button(i,false);
+      held.get(e.pointerId)?.();
+      held.delete(e.pointerId);
     };
     b.addEventListener('pointerup',lift);
     b.addEventListener('pointercancel',lift);
     b.addEventListener('lostpointercapture',lift);
     b.addEventListener('click',e=>{
-      if(mode==='playing' && e.detail===0){game.button(i,true);game.button(i,false);}
+      if(mode==='playing' && e.detail===0)press(i)();
     });
     return b;
   });
@@ -162,7 +182,7 @@ export function visit(type:number,id:string,owner:string,name:string,available:(
   function release(){
     if(finger!==undefined)game.pointer?.('cancel',pos);
     finger=undefined;
-    for(const i of held.values())game.button(i,false);
+    for(const up of held.values())up();
     held.clear();
     for(const up of keys.values())up();
     keys.clear();
@@ -182,11 +202,12 @@ export function visit(type:number,id:string,owner:string,name:string,available:(
     }
     scores();
     mode='playing';plaque.hidden=true;controls(true);update();draw();
-    previous=performance.now();frame=requestAnimationFrame(tick);
+    previous=performance.now();
+    if(!stillBoard)frame=requestAnimationFrame(tick);
   }
   function rest(){
     if(mode!=='playing')return;
-    mode='pause';cancelAnimationFrame(frame);release();
+    mode='pause';cancelAnimationFrame(frame);frame=0;release();
     plaque.hidden=false;plaque.replaceChildren(h('strong',null,'PAUSED'));
     go.textContent='RESUME';controls(false);
   }
@@ -194,6 +215,7 @@ export function visit(type:number,id:string,owner:string,name:string,available:(
     if(!available())return close();
     mode='result';release();
     const {old,saved}=records.finish(owner,day,game.score);
+    resultSaved=saved;
     scores();
     const gain=game.score-old.today;
     const title=old.best && game.score>old.best?'NEW BEST!':old.attempts && gain>0?'DAILY BEST!':
@@ -201,13 +223,15 @@ export function visit(type:number,id:string,owner:string,name:string,available:(
     plaque.hidden=false;
     plaque.replaceChildren(h('strong',null,title),h('b',null,points()),h('small',null,game.result));
     hint.textContent=!saved?'Score kept for this visit only':day!==gameDay()?'New challenge ready!':
-      old.attempts && gain>0?'+'+gain+' over your previous best today':
+      !old.attempts?'★ Daily star earned · Den → Games':
+      gain>0?'+'+gain+' over your previous best today':
       gain<0?-gain+' shy of today’s best':'New challenge daily at 00:00 UTC';
     go.textContent='PLAY AGAIN';controls(false);
   }
   function tick(now:number){
+    frame=0;
     if(mode!=='playing'||!sheet.open)return;
-    let dt=Math.max(0,(now-previous)/1000);previous=now;
+    let dt=stillBoard?0:Math.max(0,(now-previous)/1000);previous=now;
     if(dt>.75 || document.hidden)return rest();
     while(dt>0 && !game.done){
       const step=Math.min(dt,1/60);
@@ -215,8 +239,14 @@ export function visit(type:number,id:string,owner:string,name:string,available:(
     }
     update();draw();
     if(game.done)return finish();
-    frame=requestAnimationFrame(tick);
+    if(!stillBoard)frame=requestAnimationFrame(tick);
   }
+  function repaint(){
+    if(stillBoard && mode==='playing' && !frame)frame=requestAnimationFrame(tick);
+  }
+  sheet.addEventListener('pointerdown',repaint);
+  sheet.addEventListener('keydown',repaint);
+  sheet.addEventListener('click',repaint);
   sheet.addEventListener('keydown',e=>{
     e.stopPropagation();
     if(e.key==='Escape'||e.metaKey||e.ctrlKey||e.altKey)return;
@@ -226,24 +256,32 @@ export function visit(type:number,id:string,owner:string,name:string,available:(
       if(!e.repeat){if(mode==='pause')play();else rest();}
       return;
     }
-    if(mode!=='playing'||e.key==='Tab'||e.key==='Enter')return;
+    if(mode!=='playing'||e.key==='Tab')return;
     const action=buttons.indexOf(e.target as HTMLButtonElement);
-    if(e.key===' ' && e.target!==canvas && action<0)return;
+    const activate=e.key===' '||e.key==='Enter';
+    if(activate && e.target!==canvas && action<0)return;
     e.preventDefault();
-    if(e.repeat||keys.has(e.code))return;
-    const i=/^[1-4]$/.test(e.key)?Number(e.key)-1:e.key===' '?action:-1;
-    if(i>=0 && i>=game.buttons.length)return;
-    const toggle=(d:boolean)=>i<0?game.key?.(e.key,d):game.button(i,d);
-    keys.set(e.code,()=>toggle(false));toggle(true);
+    const code=e.code||e.key;
+    if(e.repeat||keys.has(code))return;
+    let i=/^[1-4]$/.test(e.key)?Number(e.key)-1:activate?action:-1;
+    // The two steering games share held directions with their arrow pads.
+    if(i<0 && type===11)i=['ArrowLeft','ArrowUp','ArrowDown','ArrowRight'].indexOf(e.key);
+    if(i<0 && type===9 && game.buttons[1]==='BRAKE')i=['ArrowLeft',' ','ArrowRight'].indexOf(e.key);
+    if(i>=game.buttons.length)return;
+    if(i>=0)keys.set(code,press(i));
+    else{
+      keys.set(code,()=>game.key?.(e.key,false));
+      game.key?.(e.key,true);
+    }
   });
   sheet.addEventListener('keyup',e=>{
     e.stopPropagation();
-    const up=keys.get(e.code);
-    if(up){e.preventDefault();keys.delete(e.code);up();}
+    const code=e.code||e.key,up=keys.get(code);
+    if(up){e.preventDefault();keys.delete(code);up();}
   });
   function hide(){if(document.hidden)rest();}
   function close(){
-    cancelAnimationFrame(frame);release();resize.disconnect();
+    stopScores();cancelAnimationFrame(frame);release();resize.disconnect();
     document.removeEventListener('visibilitychange',hide);
     window.removeEventListener('blur',rest);
     if(sheet.open)sheet.close();
@@ -260,5 +298,13 @@ export function visit(type:number,id:string,owner:string,name:string,available:(
     if(sheet.open && mode==='intro')draw();
   }).catch(()=>{});
   go.focus({preventScroll:true});
+  const stopScores=records.watch(owner,()=>{
+    if(!sheet.open)return;
+    if(mode==='intro' && day!==gameDay()){
+      day=gameDay();game=newRun();update();draw();
+    }
+    if(mode==='result' && resultSaved && day!==gameDay())hint.textContent='New challenge ready!';
+    scores();
+  });
   return {close,sheet};
 }

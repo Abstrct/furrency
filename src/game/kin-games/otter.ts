@@ -3,13 +3,19 @@ import { box, ink, label, oval, path, shine, sky, type C } from './paint';
 
 const X=(column:number)=>24+22*column, Y=(row:number)=>82+22*row;
 const distance=(a:Point,b:Point)=>(a.x-b.x)**2+(a.y-b.y)**2;
-const times=[16,14,12], brushRadius=38, wakeRadius=30;
+const times=[16,14,12], brushRadius=38, wakeRadius=30, pace=265;
 const directions=['ArrowLeft','ArrowUp','ArrowDown','ArrowRight'];
 const clamp=(n:number,min:number,max:number)=>Math.max(min,Math.min(max,n));
 type Clam=Point & {awake:boolean};
 type Speck=Point & {size:number;life:number};
 type Sand=Point & {tint:number;clean:boolean};
 const origin=()=>({x:42,y:313});
+
+function crosses(a:Point,b:Point,clam:Clam) {
+  const dx=b.x-a.x,dy=b.y-a.y;
+  const u=clamp(((clam.x-a.x)*dx+(clam.y-a.y)*dy)/(dx*dx+dy*dy||1),0,1);
+  return (clam.x-a.x-dx*u)**2+(clam.y-a.y-dy*u)**2<wakeRadius**2;
+}
 
 export function tidePools(random:()=>number) {
   return times.map((_,pool)=>{
@@ -72,7 +78,7 @@ function reef(c:C,x:number,y:number,color:string){
   path(c,stems,'',1.5,'#fff4bc');
   c.restore();
 }
-function pebble(c:C,t:number){
+function pebble(c:C,t:number,warning:boolean){
   oval(c,0,0,36,36,'#d8ffff58',2,'#d5fffa');
   for(let i=0;i<8;i++){
     const a=i*Math.PI/4+t;
@@ -82,8 +88,43 @@ function pebble(c:C,t:number){
   path(c,'M-23 0 Q-8 -28 16 -11 Q21 -4 13 0 Q-3 8 -23 0','#899be2');
   path(c,'M-15 -8 Q-9 -14 -5 -13','',3,'#fff9ed');
   for(const i of [-1,1])oval(c,10*i,0,2.5,3.5,ink);
-  path(c,'M-4 3 Q0 9 4 3','',2.2,ink);
+  if(warning){
+    path(c,'M-14 -9L-7 -5M14 -9L7 -5','',2.8,ink);
+    oval(c,0,6,3,3,'#ff7e9e',2);
+  }else path(c,'M-4 3 Q0 9 4 3','',2.2,ink);
   shine(c,19,-16,7,'#fff');
+}
+function guide(c:C,rock:Point,trail:Point[],clams:Clam[],t:number) {
+  const end=trail.at(-1);
+  if(!end)return;
+  let danger:Clam|undefined;
+  c.save();c.beginPath();c.moveTo(rock.x,rock.y);
+  for(let i=0;i<trail.length;i++){
+    const p=trail[i];
+    danger??=clams.find(s=>!s.awake&&crosses(trail[i-1]??rock,p,s));
+    c.lineTo(p.x,p.y);
+  }
+  const tone=danger?'#ff6687':'#66fffa';
+  c.lineWidth=8;c.strokeStyle='#1c2146c9';c.stroke();
+  c.lineWidth=4;c.setLineDash([3,9]);c.lineDashOffset=-28*t;
+  c.strokeStyle=tone;c.stroke();
+  c.restore();
+  oval(c,end.x,end.y,10,10,tone,2.7);
+  oval(c,end.x,end.y,4,4,'#fff');
+  return danger;
+}
+function reward(c:C,title:string,total:number,pool:number) {
+  box(c,61,140,278,111,18,'#08092388');
+  box(c,61,135,278,111,18,'#11183deb',3,'#b9fbff');
+  label(c,title,200,166,37,'#ffea60',4,246);
+  label(c,'+'+total+(total===1?' PT':' PTS'),200,199,26,'#75ffef',0);
+  label(c,pool<2?'NEXT   POOL '+(pool+2)+'   /   '+times[pool+1]+'S':'LAST TIDE',200,227,18,'#ffefdc',0);
+  for(const x of [111,289]){
+    oval(c,x,202,13,13,'#da75c4',2.6);
+    oval(c,x,198,11,9,'#ffe1f0');
+    shine(c,x-4,193,8,'white');
+    shine(c,x+15,210,6,'#fbe665');
+  }
 }
 const colors=[
   ['#03b8c4','#155797','#f8da8f','#edbc72','#fa7e70'],
@@ -95,21 +136,23 @@ const otter:GameFactory=({random,reduced,kin,sound})=>{
   let pool=0,previous=0,polished=0,woken=0,wokeTotal=0,cleared=0;
   let left=times[0],elapsed=0,pause=0,toast='',message=0,down=false;
   const held=new Set<number>(),bubbles:Speck[]=[];
-  let rock=origin(),target:Point|null=null,pending=-1;
+  const trail:Point[]=[];
+  let rock=origin(),pending=-1;
   const percent=()=>Math.floor(100*polished/pools[pool].sand.length);
   const points=()=>Math.max(0,percent()-5*woken)+(percent()===100&&!woken?20:0);
   function score() {
     game.score=previous+points();
   }
   function finishPool(){
-    pause=1.35;
+    pause=1.35;message=0;
     cleared+=percent()===100?1:0;
     previous=game.score;
-    toast=percent()===100&&!woken?'SPOTLESS! +120':percent()+'% CLEAN';
+    toast=percent()===100&&!woken?'SPOTLESS!':percent()+'% CLEAN';
     game.say=percent()===100&&!woken?'Sparkling! A quiet sweep is worth 20 extra.':
-      woken?'I heard a yawn. Each wake costs five points.':'Even the clams are dreaming in sparkles!';
-    sound(percent()===100?'great':'good');
-    held.clear();down=false;target=null;pending=-1;
+      woken?'I heard a yawn. Each wake costs five points.':
+      polished?'Even the clams are dreaming in sparkles!':'Draw a trail in the sand and I’ll follow!';
+    if(polished)sound(percent()===100?'great':'good');
+    held.clear();down=false;trail.length=0;pending=-1;
   }
   function next(){
     if(pool===2){
@@ -121,30 +164,63 @@ const otter:GameFactory=({random,reduced,kin,sound})=>{
     }
     pool++;polished=woken=0;
     left=times[pool];rock=origin();bubbles.length=0;
-    game.say='Fresh sand! Leave the pink clams asleep.';
+    game.say=pool===1?'Three sleepy clams! The foam can brush past them.':
+      'Last pool! Tap a new spot to change course.';
     message=0;toast='';
   }
-  function brush() {
+  function brush(from:Point) {
     const {sand,clams}=pools[pool];
     const before=polished;
     for(const tile of sand)if(!tile.clean && distance(tile,rock)<=brushRadius**2){
       tile.clean=true;polished++;
       if(!reduced)bubbles.push({x:tile.x,y:tile.y,size:2+tile.tint,life:.42});
     }
-    for(const clam of clams)if(!clam.awake && distance(rock,clam)<wakeRadius**2){
+    for(const clam of clams)if(!clam.awake && crosses(from,rock,clam)){
       clam.awake=true;woken++;wokeTotal++;
       game.say='Whoops! A clam woke up. Glide around the others.';
       message=.75;toast='WAKE! −5';sound('miss');
     }
     if(polished>before){
       if((polished>>5)>(before>>5))sound('tap');
-      if(before<sand.length*.84 && polished>=sand.length*.84 && message<=0){
-        game.say='The last sand sparkles! Scrub those little patches.';
+      if(message<=0){
+        if(before<sand.length*.84 && polished>=sand.length*.84)
+          game.say='The last sand sparkles! Scrub those little patches.';
+        else if(before<sand.length*.5 && polished>=sand.length*.5)
+          game.say=woken?'Halfway! Each clam only wakes up once.':'Halfway! Clear it quietly for 20 extra points.';
+        else if(before<sand.length*.2 && polished>=sand.length*.2)
+          game.say='The foam can touch a ring. Keep my face outside!';
       }
     }
     score();
   }
+  // Follow the actual stroke, including fast corners. A new press replaces
+  // this route, while releasing at the end lets the pebble catch up.
+  function addPoint(p:Point) {
+    const pt={x:clamp(p.x,21,379),y:clamp(p.y,80,326)};
+    const last=trail.at(-1);
+    if(last && distance(last,pt)<1)return;
+    const from=trail.at(-2)??rock;
+    if(last && (last.x-from.x)*(pt.y-last.y)===(last.y-from.y)*(pt.x-last.x)
+      && (last.x-from.x)*(pt.x-last.x)+(last.y-from.y)*(pt.y-last.y)>=0){
+      trail[trail.length-1]=pt;
+    }else if(trail.length<512)trail.push(pt);
+  }
   function move(dt:number){
+    if(trail.length){
+      // Share one frame's movement budget across all queued samples.
+      // A corner never incurs an extra frame or a diagonal shortcut.
+      let budget=dt*pace;
+      while(budget>0 && trail.length){
+        const from=rock,target=trail[0],dx=target.x-rock.x,dy=target.y-rock.y;
+        const len=Math.hypot(dx,dy);
+        if(len<=budget){
+          rock=target;trail.shift();
+        }else rock={x:rock.x+dx*budget/len,y:rock.y+dy*budget/len};
+        budget-=len;
+        brush(from);
+      }
+      return;
+    }
     let dx=Number(held.has(3))-Number(held.has(0)),dy=Number(held.has(2))-Number(held.has(1));
     // A tap shorter than one frame still nudges the pebble. Repeated keydown
     // events never move it faster than a sustained press.
@@ -152,22 +228,20 @@ const otter:GameFactory=({random,reduced,kin,sound})=>{
       dx=[-1,0,0,1][pending];dy=[0,-1,1,0][pending];
     }
     pending=-1;
-    if(target){dx=target.x-rock.x;dy=target.y-rock.y;}
     const len=Math.hypot(dx,dy);
     if(!len||!dt)return;
-    const speed=Math.min(dt*265,target?len:Infinity)/len;
+    const from=rock,speed=dt*pace/len;
     rock={x:clamp(rock.x+dx*speed,21,379),y:clamp(rock.y+dy*speed,80,326)};
-    if(target && distance(rock,target)<.01)target=null;
-    brush();
+    brush(from);
   }
   function direction(i:number,on:boolean){
     if(game.done||pause||i<0||i>=4)return;
     if(!on){held.delete(i);return;}
-    target=null;down=false;
+    trail.length=0;down=false;
     if(!held.has(i)){held.add(i);pending=i;}
   }
   const game:ReturnType<GameFactory>={
-    score:0,say:'Glide my rock over all the sand. Shh! Let pink clams sleep.',done:false,result:'',
+    score:0,say:'Draw a trail in the sand. Keep my rock out of pink rings!',done:false,result:'',
     buttons:['←','↑','↓','→'],hint:'Drag, tap a spot or hold arrows to glide',
     tick(dt){
       if(game.done)return;
@@ -189,9 +263,12 @@ const otter:GameFactory=({random,reduced,kin,sound})=>{
     },
     pointer(kind,p){
       if(game.done||pause)return;
-      if(kind==='cancel'){down=false;target=null;return;}
-      if(kind==='down'){down=p.y>54;held.clear();pending=-1;}
-      if(down)target={x:clamp(p.x,21,379),y:clamp(p.y,80,326)};
+      if(kind==='cancel'){down=false;trail.length=0;return;}
+      if(kind==='down'){
+        down=p.y>54;
+        if(down){held.clear();pending=-1;trail.length=0;}
+      }
+      if(down)addPoint(p);
       if(kind==='up')down=false;
     },
     key(k,on){direction(directions.indexOf(k),on);},
@@ -237,24 +314,36 @@ const otter:GameFactory=({random,reduced,kin,sound})=>{
         }
         if(highlight)shine(c,x,y,7+Math.cos(t*6+x)*2,'#fff');
       }
+      const danger=guide(c,rock,trail,pools[pool].clams,t);
       for(const clam of pools[pool].clams){
         c.save();c.translate(clam.x,clam.y);
-        if(!clam.awake)oval(c,0,0,wakeRadius,wakeRadius,'#dd43802e',2,'#fb7289');
-        scallop(c,clam.awake,t);c.restore();
+        if(!clam.awake){
+          oval(c,0,0,wakeRadius,wakeRadius,'#dd43802e',5,'#580e4b9e');
+          oval(c,0,0,wakeRadius,wakeRadius,'',3,clam===danger?'#ff3857':'#ff91d3');
+        }
+        scallop(c,clam.awake,t);
+        if(clam===danger){
+          oval(c,-20,-19,11,11,'#f02b56',2.5);
+          label(c,'!',-20,-18,20,'#fff',0);
+        }
+        c.restore();
       }
-      if(target && distance(rock,target)>44**2){
-        c.save();c.setLineDash([2,9]);c.lineWidth=4;c.strokeStyle='white';
-        c.beginPath();c.moveTo(rock.x,rock.y);c.lineTo(target.x,target.y);c.stroke();c.restore();
-        oval(c,target.x,target.y,10,10,'#31f0e6c0',3,'#fff');
+      if(!polished&&!trail.length&&!pause){
+        c.save();c.translate(87+Math.sin(t*4)*4,311);
+        path(c,'M0 -6H44V-16L64 0L44 16V6H0Z','#5bfff5',3);
+        for(let i=0;i<3;i++)oval(c,9+i*11,0,2.5,2.5,ink);
+        c.restore();
       }
       for(const b of bubbles)oval(c,b.x,b.y,b.size*b.life*2,b.size*b.life*2,'#8cfeffad',1.4,'#f7fffa');
-      c.save();c.translate(rock.x,rock.y);pebble(c,t*2.5);c.restore();
+      c.save();c.translate(rock.x,rock.y);pebble(c,t*2.5,!!danger||message>0);c.restore();
+      if(danger&&message<=0)label(c,'SHH!',clamp(rock.x,40,360),rock.y<121?rock.y+46:rock.y-43,20,'#ffccdf',4);
       c.restore();
       box(c,7,57,386,286,35,'',4);
       box(c,9,59,382,282,33,'',2,'#adfff9');
       box(c,13,10,174,37,13,ink);
       label(c,'POOL '+(pool+1)+' / 3',62,30,21,'#fff1bd',0,89);
       label(c,percent()+'%',143,30,23,'#69ffde',0);
+      if(polished)box(c,22,42,156*percent()/100,3,1.5,'#69ffde');
       box(c,209,11,79,34,12,ink);
       label(c,Math.ceil(left)+'s',248,30,24,left<=4?'#ff7b94':'#f8f5e3',0);
       oval(c,344,49,41,10,'#f25774',3);
@@ -262,7 +351,8 @@ const otter:GameFactory=({random,reduced,kin,sound})=>{
       path(c,'M302 47 Q314 68 346 57 Q382 68 386 47','',4,'#b4ffff');
       box(c,28,345,344,9,4,ink);
       if(left>0)box(c,31,347,338*left/times[pool],5,2,left<=4?'#ff819f':'#95fff7');
-      if(pause || message>0)label(c,toast,200,pause?188:93,pause?43:29,pause?'#ffea60':'#ff8da6',6,350);
+      if(pause&&!game.done)reward(c,toast,points(),pool);
+      else if(message>0)label(c,toast,200,rock.y<130?294:93,29,'#ff8da6',6,350);
       c.restore();
     }
   };

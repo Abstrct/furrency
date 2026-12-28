@@ -13,6 +13,9 @@ const games=[
 ];
 
 async function setup({me,rival,paw,load,typeOf,empire}){
+  // Keep ordinary rounds on one UTC course, even if QA runs at midnight.
+  const noon=Date.UTC(2026,11,27,12);
+  Date.now=()=>noon+Math.floor(performance.now());
   const {live}=await load('chain/live'),{pow}=await load('pow/pow');
   pow.schedule=()=>{};
   pow.save=pow.submit=()=>{window.orders++;throw Error('Unexpected order');};
@@ -51,7 +54,7 @@ try{
       await ready(s);
       const [x,y,clear]=await p.eval(`
         const el=${q(s)};
-        if(el.matches('[data-key],[data-game]')) el.scrollIntoView({block:'nearest',inline:'center',behavior:'instant'});
+        if(el.matches('[data-key],[data-game],.dg-next')) el.scrollIntoView({block:'nearest',inline:'center',behavior:'instant'});
         const r=el.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;
         return [x,y,el.contains(document.elementFromPoint(x,y))];`);
       assert(clear,s+' covered at '+[x,y]);
@@ -119,6 +122,14 @@ try{
         if(type===15)assert.deepEqual(await p.eval('Array.from(document.querySelectorAll("'+action+'"),e=>getComputedStyle(e).backgroundColor)'),
           ['rgb(61, 223, 188)','rgb(255, 84, 122)','rgb(255, 189, 50)']);
         await layout(name+'-play');
+        if(width===480 && type===7){
+          // A landscape browser raising its toolbar used to switch this
+          // board to a portrait layout with a vanishingly small field.
+          for(const [w,h] of [[480,414],[430,320],[640,360],[320,480],[480,320]]){
+            await p.setViewport(w,h,{mobile});await sleep(120);
+            await layout('turn-'+w+'-'+h);
+          }
+        }
         if(mobile)await tap(pause);else await p.key('p');
         await ready(go);
         assert.equal(await p.eval(q(go)+'.textContent'),'RESUME');
@@ -156,6 +167,7 @@ try{
           await ready('.kg .sd-plaque b');
           assert.equal(rooms,5);
           assert.equal(await p.eval(q('.kg .sd-stats div:last-child b')+'.textContent'),overnight?'3':'1');
+          assert.match(await p.eval(q('.kg .sd-hint')+'.textContent'),overnight?/New challenge ready/:/Daily star earned/);
           if(overnight)assert.equal(await p.eval(q('.kg .sd-stats div:first-child b')+'.textContent'),'225');
           assert.equal(await p.eval(q('.kg .sd-plaque b')+'.textContent'),await p.eval(q('.kg .sd-tally')+'.textContent'));
           await layout(name+'-result');await tap(go);await ready(action);
@@ -164,11 +176,28 @@ try{
           assert.equal(await p.eval(q('.kg .sd-stats div:last-child b')+'.textContent'),overnight?'3':'1');
           await tap(go);await ready(action);
         }else{
+          if(type===11&&!mobile){
+            // Tab to the actual RIGHT pad. Enter should drive it for the
+            // duration of a physical key press, just as Space does.
+            for(let n=0;n<4;n++)await p.key('Tab');
+            assert.equal(await p.eval('document.activeElement.textContent'),'→');
+            const enter={key:'Enter',code:'Enter',windowsVirtualKeyCode:13,nativeVirtualKeyCode:13};
+            await p.send('Input.dispatchKeyEvent',{...enter,type:'keyDown',text:'\r'});
+            const score='parseInt('+q('.kg .sd-tally')+'.textContent)';
+            await wait(score+'>0');const first=await p.eval(score);
+            await sleep(480);
+            await p.send('Input.dispatchKeyEvent',{...enter,type:'keyUp'});
+            assert((await p.eval(score))>first,'Enter behaved like an instant tap');
+          }
           if(type===11&&mobile){
             const pos=await p.eval(`const r=document.querySelector('.kg-action:nth-child(4)').getBoundingClientRect();
               return {x:r.left+r.width/2,y:r.top+r.height/2,id:1};`);
             await p.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[pos]});
             await wait('parseInt('+q('.kg .sd-tally')+'.textContent)>0');
+            await p.key('4',{code:'Digit4'});
+            const start=await p.eval('parseInt('+q('.kg .sd-tally')+'.textContent)');
+            await sleep(390);
+            assert((await p.eval('parseInt('+q('.kg .sd-tally')+'.textContent)'))>start,'Keyup cancelled the held pointer');
             await p.eval('window.dispatchEvent(new Event("blur"))');
             await ready(go);
             assert.equal(await p.eval(q(go)+'.textContent'),'RESUME');
@@ -176,6 +205,16 @@ try{
             const paused=await p.eval(q('.kg .sd-tally')+'.textContent');
             await tap(go);await ready(action);await sleep(430);
             assert.equal(await p.eval(q('.kg .sd-tally')+'.textContent'),paused,'Gliding after a hold was interrupted');
+            const up=await p.eval(`const r=document.querySelector('.kg-action:nth-child(2)').getBoundingClientRect();
+              return {x:r.left+r.width/2,y:r.top+r.height/2,id:2};`);
+            await p.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[pos,up]});
+            await sleep(280);
+            await p.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+            await sleep(90);
+            const after=await p.eval(q('.kg .sd-tally')+'.textContent');
+            assert(parseInt(after)>parseInt(paused),'Two-finger diagonal did not scrub sand');
+            await sleep(190);
+            assert.equal(await p.eval(q('.kg .sd-tally')+'.textContent'),after,'A direction stuck after a two-finger lift');
           }
           if(mobile){await tap(action,90);await tap('.kg .sd-field canvas');}
           else {await p.key('1',{code:'Digit1'});await p.key('ArrowRight');await p.key(' ');}
@@ -199,6 +238,9 @@ try{
       assert.equal(await p.eval('document.querySelectorAll("[data-game]").length'),9);
       const card=type=>'.dg-list [data-game="'+type+'"]';
       await ready(card(9)+'[data-state=traveling]');
+      assert(!await p.eval(q(card(9))+'.hasAttribute("aria-haspopup")'));
+      assert(await p.eval(q('.dg-next')+'.hidden'));
+      assert.match(await p.eval(q(card(9)+' .dg-score')+'.innerText'),/other tab|Link down|Checking/);
       await tap(card(14)+'[data-state=missing]');
       await ready('.dc-poster');
       assert.match(await p.eval(q('.dc-poster')+'.innerText'),/Star Drop/);
@@ -212,17 +254,63 @@ try{
       await wait(q('.dg-sheet header strong')+'.textContent==="9/9 READY"');
       assert.match(await p.eval(q(card(4)+' .dg-score')+'.textContent'),/Today \d+ · Best \d+/);
       await shot('game-list');
-      const overflow=await p.eval(`[...document.querySelectorAll('.dg-sheet,.dg-list button,.dg-info,.den-games')].filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>e.className)`);
+      const overflow=await p.eval(`[...document.querySelectorAll('.dg-sheet,.dg-strip,.dg-tally,.dg-list button,.dg-info,.den-games')].filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>e.className)`);
       assert.deepEqual(overflow,[]);
+      const stars='document.querySelectorAll(".dg-stamp:not([hidden])").length';
+      assert.equal(await p.eval(stars),1);
+      await tap('.dg-next');
+      await ready('.kg[open][data-type="2"]');
+      await tap('.sd-close');
+      await ready('.dg-sheet[open]');
+      assert.equal(await p.eval(stars),1,'Leaving a game early earned a star');
+      // A finished zero-point game counts. Include a second tab, a lost
+      // host and the next day, all while the original list stays open.
+      await p.eval(`
+        const day=Math.floor(Date.now()/86400000);
+        document.querySelector('.dg-next').focus();
+        for(const id of [2,6,7,9,10,11,14,15]){
+          const key='furrency.'+(id===14?'star-drop':'kin-game.'+id)+'.v1.1-11';
+          localStorage.setItem(key,JSON.stringify({day,best:100,today:id===2?0:100,attempts:1}));
+        }
+        dispatchEvent(new StorageEvent('storage',{key:'furrency.star-drop.v1.1-11'}));
+      `);
+      await wait(stars+'===9');
+      assert(await p.eval(q('.dg-next')+'.hidden'));
+      assert(await p.eval('document.activeElement.matches(".dg-sheet .x")'),'Focus lost after last star');
+      await sleep(400);
+      await shot('game-stars');
+      await p.eval('leave("destroy")');
+      await ready(card(14)+'[data-state=missing]');
+      assert.equal(await p.eval(stars),9);
+      await p.eval('arrive(14,true,true);const before=Date.now;Date.now=()=>before()+86400000');
+      await wait(stars+'===0');
+      assert.match(await p.eval(q(card(14)+' .dg-score')+'.textContent'),/Best 100/);
+      await ready('.dg-next');
+      await shot('game-reset');
       for(const [type,title] of [...games,[14,'Star Drop']]){
         await tap(card(type)+'[data-state=ready]');
         await ready('.sd-dialog[open]');
+        assert.equal(await p.eval(q('.sd-close')+'.ariaLabel'),'Back to Kin Games');
         assert((await p.eval(q('.sd-dialog')+'.ariaLabel')).startsWith(title+' with '));
         if(type===14){
           await tap('.sd-go');
           await p.eval('leave("destroy")');
           await wait('!'+q('.dg-sheet,.sd-dialog'));
         }else{
+          if(type===4 && width===320){
+            // With all nine games open behind it, an untimed reduced-motion
+            // board needs no repaints while the player thinks.
+            await tap(go);await ready(action);
+            const draws=await p.eval(`const ctx=document.querySelector('.kg .sd-field canvas').getContext('2d');
+              const old=ctx.setTransform;let draws=0;
+              ctx.setTransform=function(...args){draws++;old.apply(this,args)};
+              await new Promise(done=>setTimeout(done,360));
+              ctx.setTransform=old;return draws;`);
+            assert(draws<=1,'Idle reduced-motion board painted '+draws+' times');
+            const before=await p.eval(q('.kg .sd-bubble')+'.innerText');
+            await tap('.kg .kg-action:nth-child(2)');
+            assert.notEqual(await p.eval(q('.kg .sd-bubble')+'.innerText'),before);
+          }
           await tap('.sd-close');
           await ready('.dg-sheet[open]');
         }

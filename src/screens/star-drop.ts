@@ -3,7 +3,7 @@ import { audio } from '../core/audio';
 import { kinIcon } from '../ui/portrait';
 import { glyph } from '../ui/glyphs';
 import { drawStarDrop, type DropRow } from '../art/star-drop';
-import { dropDay, dropRecord, finishDrop, land, padX, starRun, STEPS, tally, type Catch } from '../game/star-drop';
+import { dropDay, dropRecord, finishDrop, land, padX, starRun, STEPS, tally, watchDrops, type Catch } from '../game/star-drop';
 import './star-drop.css';
 
 /** This game lives inside an actual Mole's friendship visit. Being asleep
@@ -13,6 +13,7 @@ export function starDrop(owner:string,name:string,available:()=>boolean) {
   let day=dropDay(), pads=starRun(day);
   const rows:DropRow[]=[], hits:Catch[]=[];
   let frame=0, active=0, elapsed=0, phase=-1, previous=0;
+  let saved=true;
   let mode:'intro'|'playing'|'pause'|'result'='intro';
   const canvas=h('canvas',{width:400,height:360,'aria-label':'Five catch pads. Drop the star down the dotted line.'});
   const ctx=canvas.getContext('2d')!;
@@ -33,6 +34,7 @@ export function starDrop(owner:string,name:string,available:()=>boolean) {
       h('div',{class:'sd-host'},kinIcon(14,84,{seedFrom:name}),prompt),
       stats,controls,hint));
   function close() {
+    stopScores();
     cancelAnimationFrame(frame);
     resize.disconnect();
     document.removeEventListener('visibilitychange',onHide);
@@ -105,6 +107,7 @@ export function starDrop(owner:string,name:string,available:()=>boolean) {
     mode='result';
     const {score,caught}=tally(hits);
     const result=finishDrop(owner,day,hits);
+    saved=result.saved;
     scores();
     const headline=score===600?'FIVE PERFECT!':score>result.old.best && result.old.best?'NEW BEST!':
       result.old.attempts && score>result.old.today?'DAILY BEST!':caught>=4?'STAR CATCHER!':'SOFT LANDING';
@@ -117,7 +120,8 @@ export function starDrop(owner:string,name:string,available:()=>boolean) {
     pause.hidden=true;
     const gain=score-result.old.today;
     hint.textContent=!result.saved?'Score kept for this visit only':day!==dropDay()?'A new cave is ready!':
-      result.old.attempts && gain>0?'+'+gain+' over your previous best today':
+      !result.old.attempts?'★ Daily star earned · Den → Games':
+      gain>0?'+'+gain+' over your previous best today':
       gain<0?-gain+' shy of today’s best':'New cave daily at 00:00 UTC';
   }
   function tick(now:number) {
@@ -181,5 +185,11 @@ export function starDrop(owner:string,name:string,available:()=>boolean) {
   window.addEventListener('blur',rest);
   document.body.append(sheet);
   sheet.showModal();fresh();resize.observe(canvas);go.focus({preventScroll:true});
+  const stopScores=watchDrops(owner,()=>{
+    if(!sheet.open)return;
+    if(mode==='intro' && day!==dropDay())return fresh();
+    scores();
+    if(mode==='result' && saved && day!==dropDay())hint.textContent='A new cave is ready!';
+  });
   return {close,sheet};
 }

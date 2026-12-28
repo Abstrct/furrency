@@ -55,6 +55,48 @@ assert.deepEqual(rollover.finish(late,today,35).record,{day:today,best:80,today:
 // A late same-day write with the same count cannot lower a known best.
 saved.set(lateKey,JSON.stringify({day:today,best:50,today:20,attempts:1}));
 assert.deepEqual(rollover.read(late,today),{day:today,best:80,today:35,attempts:1});
+// An open game wakes at UTC midnight without polling. The next focus/visibility
+// event also catches a suspended page, while stale listeners never follow a Paw.
+{
+  const clock=Date.now,midnight=Date.UTC(2027,0,1);
+  let now=midnight-73,changes=0,next=0;
+  const timers=new Map<number,{ms:number;fire:()=>void}>();
+  const win=Object.assign(new EventTarget(),{
+    setTimeout(fire:()=>void,ms:number){timers.set(++next,{ms,fire});return next;},
+    clearTimeout(id:number){timers.delete(id);},
+  });
+  const doc=new EventTarget();
+  Object.assign(globalThis,{window:win,document:doc});
+  Date.now=()=>now;
+  const storage=(key:string)=>win.dispatchEvent(Object.assign(new Event('storage'),{key}));
+  try{
+    const stop=rollover.watch(late,()=>changes++);
+    assert.equal(timers.get(next)!.ms,73);
+    now=midnight;
+    timers.get(next)!.fire();
+    assert.equal(changes,1);
+    assert.equal(timers.get(next)!.ms,86_400_000);
+    win.dispatchEvent(new Event('focus'));
+    assert.equal(changes,1);
+    now+=86_400_000*2+2;
+    doc.dispatchEvent(new Event('visibilitychange'));
+    assert.equal(changes,2);
+    assert.equal(timers.get(next)!.ms,86_399_998);
+    assert.equal(timers.size,1);
+    storage(lateKey+'0');storage('furrency.kin-game.6.v1.'+late);
+    assert.equal(changes,2);
+    storage(lateKey);
+    assert.equal(changes,3);
+    stop();
+    now+=86_400_000;
+    storage(lateKey);win.dispatchEvent(new Event('focus'));doc.dispatchEvent(new Event('visibilitychange'));
+    assert.equal(changes,3);
+    assert.equal(timers.size,0);
+  }finally{
+    Date.now=clock;
+    Reflect.deleteProperty(globalThis,'window');Reflect.deleteProperty(globalThis,'document');
+  }
+}
 Object.defineProperty(globalThis,'localStorage',{get(){throw Error('locked');}});
 const letters=recordBook('kin-game.9');
 assert.equal(letters.finish(paw,101,30).saved,false);

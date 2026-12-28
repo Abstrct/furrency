@@ -80,10 +80,13 @@
   .sd-dialog h2 { font-size:23px; }
   .sd-tally { font-size:17px; padding:6px; }
 }
-@media (width>=440px) and (height<400px), (width>=500px) and (height<520px), (width>=720px) and (height<586px) {
+@media (width>=425px) and (height<480px), (width>=500px) and (height<520px), (width>=720px) and (height<586px) {
   .sd-dialog[open] { grid-template-columns:minmax(0,1.2fr) minmax(216px,1fr); max-width:min(860px,190dvh); }
   .sd-field { max-width:calc((100dvh - 96px) / .9); }
   .sd-host canvas { width:42px!important; }
   .sd-bubble { font-size:12px; min-height:72px; }
   .sd-stats small { font-size:9px; }
+}
+@media (425px<=width<460px) and (height<480px) {
+  .sd-dialog[open] { gap:4px; padding-inline:5px; }
 }

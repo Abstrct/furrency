@@ -2,7 +2,28 @@
 type RecordBook={day:number; best:number; today:number; attempts:number};
 const scores=new Map<string,RecordBook>();
 const valid=(n:unknown,max:number)=>typeof n==='number' && Number.isSafeInteger(n) && n>=0 && n<=max;
-export const gameDay = () => Math.floor(Date.now()/86_400_000);
+const utcDay=86_400_000;
+export const gameDay = () => Math.floor(Date.now()/utcDay);
+
+/** One wake-up at midnight, also catch up when returning from a suspended tab. */
+export function watchGameDay(changed:()=>void) {
+  let day=gameDay(),timer=0;
+  function check(){
+    window.clearTimeout(timer);
+    const prev=day,now=Date.now();
+    day=Math.floor(now/utcDay);
+    timer=window.setTimeout(check,(day+1)*utcDay-now);
+    if(day!==prev)changed();
+  }
+  window.addEventListener('focus',check);
+  document.addEventListener('visibilitychange',check);
+  check();
+  return ()=>{
+    window.clearTimeout(timer);
+    window.removeEventListener('focus',check);
+    document.removeEventListener('visibilitychange',check);
+  };
+}
 
 export function recordBook(game:string,limit=999999) {
   const key=(owner:string)=>'furrency.'+game+'.v1.'+owner;
@@ -31,6 +52,13 @@ export function recordBook(game:string,limit=999999) {
     return forDay(latest(owner),day);
   }
 
+  function watch(owner:string,changed:()=>void){
+    const stop=watchGameDay(changed);
+    const storage=(e:StorageEvent)=>{if(e.key===null||e.key===key(owner))changed();};
+    window.addEventListener('storage',storage);
+    return ()=>{stop();window.removeEventListener('storage',storage);};
+  }
+
   function finish(owner:string,day:number,score:number) {
     if(!valid(score,limit))throw Error('Invalid score');
     const current=latest(owner),old=forDay(current,day),best=Math.max(old.best,score);
@@ -43,5 +71,5 @@ export function recordBook(game:string,limit=999999) {
     try{localStorage.setItem(key(owner),JSON.stringify(record));}catch{saved=false;}
     return {old,record,saved};
   }
-  return {read,finish};
+  return {read,finish,watch};
 }

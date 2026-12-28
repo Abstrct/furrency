@@ -39,6 +39,7 @@ export function tally(hits:readonly Catch[]) {
 
 const records=recordBook('star-drop',600);
 export const dropRecord=records.read;
+export const watchDrops=records.watch;
 export function finishDrop(owner:string,day:number,hits:readonly Catch[]) {
   if(hits.length!==STEPS)throw new Error('Unfinished drop');
   return records.finish(owner,day,tally(hits).score);

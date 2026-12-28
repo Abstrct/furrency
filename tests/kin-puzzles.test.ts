@@ -148,6 +148,32 @@ for(let day=0;day<200;day++){
   }
 }
 assert(solved.size>=30);
+// On either orientation, the teaching cursor must never point at a tile
+// that immediately cuts the book off. The alternatives remain playable.
+for(let day=0;day<24;day++){
+  const cues:string[]=[];
+  const g=owl(options(day,4,cues));
+  g.button(1,true);frames(g,2);
+  assert.equal(g.buttons[1],'SEAL');
+  assert.deepEqual(cues,['zap']);
+}
+{
+  const cues:string[]=[];
+  const g=owl(options(7,4,cues));
+  const touch=(x:number,y:number)=>g.pointer!('down',{x,y});
+  touch(86,80);assert.match(g.say,/spread/);
+  touch(200,80);assert.match(g.say,/book/);
+  touch(200,304);assert.match(g.say,/trail/);
+  assert.deepEqual(cues,[]);
+  touch(110,80); // 33px left of the mark, just outside its grid cell.
+  assert.deepEqual(cues,['zap']);
+  touch(86,192);frames(g,70);
+  assert.equal(g.score,0);
+  assert.equal(g.buttons[0],'NEXT');
+  assert.match(g.say,/cut me off/);
+  g.button(0,true);
+  assert.match(g.say,/clear for now/,'Do not tell players to choose a nonexistent path threat');
+}
 for(const input of ['tap','keys','buttons']) {
   const g=owl(options(8,4));
   frames(g,4000);assert(!g.done);
@@ -227,6 +253,37 @@ for(const day of [3,4,40,121]){
     frames(g,82);
   }
   assert.match(g.result,/3 swept clean · 0 clams woke/);frozen(g);
+}
+// A fast right-angle drag passes the clam at (134,236) on two safe
+// segments. Replacing the corner with a diagonal would wake it.
+for(const fps of [60,90,120]){
+  const cues:string[]=[],g=otter(options(7,11,cues));
+  const a={x:42,y:313},b={x:182,y:313},c={x:182,y:192};
+  g.pointer!('down',a);g.pointer!('move',b);g.pointer!('up',c);
+  assert.equal(g.score,0,'Queued samples cannot move before a tick');
+  for(let i=0;i<fps;i++)g.tick(1/fps);
+  assert(!cues.includes('miss'));
+  const tapped=otter(options(7,11));
+  for(const p of [b,c]){
+    tapped.pointer!('down',p);tapped.pointer!('up',p);
+    frames(tapped,40);
+  }
+  assert.equal(g.score,tapped.score);
+  g.pointer!('down',{x:134,y:236});
+  frames(g,30);assert(cues.includes('miss'));
+}
+{
+  const cues:string[]=[],g=otter(options(7,11,cues));
+  const start={x:42,y:313},danger={x:134,y:236};
+  g.pointer!('down',start);g.pointer!('up',start);frames(g,1);
+  assert(g.score>0,'A tap on the rock should scrub its own patch');
+  const before=g.score;
+  g.pointer!('down',danger);g.pointer!('cancel',danger);
+  frames(g,60);assert.equal(g.score,before);
+  g.pointer!('down',danger);g.pointer!('up',danger);
+  g.pointer!('down',{x:300,y:313});g.pointer!('up',{x:300,y:313});
+  frames(g,75);
+  assert(g.score>before);assert(!cues.includes('miss'),'A fresh tap must cancel the earlier route');
 }
 {
   const sounds:string[]=[];

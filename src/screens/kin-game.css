@@ -43,7 +43,12 @@
 @media (width<500px) and (height<540px) {
   .kg .sd-field { max-width:calc((100dvh - 275px) / .9); }
 }
-@media (width>=440px) and (height<400px) {
+@media (width>=425px) and (height<480px) {
   .sd-dialog.kg[open] { grid-template-columns:minmax(0,1.2fr) minmax(222px,1fr); }
   .kg .sd-field { max-width:calc((100dvh - 96px) / .9); }
+}
+@media (425px<=width<460px) and (height<480px) {
+  .sd-dialog.kg[open] { grid-template-columns:minmax(0,1fr) minmax(214px,1fr); }
+  .kg .sd-controls { gap:4px; }
+  .kg-pads { gap:2px; }
 }

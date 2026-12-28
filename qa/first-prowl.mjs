@@ -166,6 +166,16 @@ async function trial({me,rival,paw,job,load,typeOf,txq,empire}) {
       msgs:[{typeUrl:'/structs.structs.MsgStructDeactivate',value:{structId:id}}]}));
     txq.emitLocal();
   };
+  window.holdReads=()=>{
+    const refresh=empire.refresh,done=[];
+    window.delayed=[];
+    empire.refresh=id=>new Promise(resolve=>{delayed.push(id);done.push(resolve);});
+    window.releaseReads=()=>{empire.refresh=refresh;for(const finish of done)finish();};
+  };
+  window.paySign=async()=>{
+    const {toast}=await load('core/dom');
+    toast('YOUR KING FELL','enemy',20000,{label:'PAY BACK',run:()=>{window.sawSign=true;}});
+  };
   window.postGuard=id=>{
     update('success',{height:live.height},true);
     me.structs.get('5-11').defenders=[id];me.structs.get(id).protectedStructIndex=11;
@@ -703,21 +713,52 @@ try {
       await fullAuto('me.fleet.commandStruct="";me.structs.delete("5-11")',true);
       await p.eval('beat()');await noMore(20);await check('Check king · Use tactics');
 
+      // Refresh only the changed side. A newer, valid pair of reports
+      // should unblock Auto even while the fallback is still in flight.
+      await fullAuto('charge(2)');
+      await p.eval('holdReads();guardUpdate();beat();beat();beat()');
+      await check('Checking both packs');await noMore(20);
+      assert.deepEqual(await p.eval('delayed'),['1-22']);
+      await p.eval('report(true,true,live.height)');
+      await nextHit(21,'5-102','5-22');await p.eval('releaseReads()');
+
+      // At home, don't spend the Pulse for a ready clean finish on
+      // assigning a guard. Abroad, preserve real cover for the claim.
+      const finishNow='me.structs.get("5-11").defenders=[];me.structs.get("5-37").protectedStructIndex=0;rival.structs.get("5-22").health=2;charge(3)';
+      await fullAuto(finishNow,true);await check('King KO');await shot('finish-now');
+      await nextHit(22,'5-11','5-22');
+      await fullAuto(finishNow+';me.structs.get("5-37").online=false;me.structs.get("5-110").online=false');
+      await nextHit(23,'5-11','5-22');
+
       // One witnessed KO restores the Guard choice. A second replacement
       // requires a fresh decision. Missing reports alone never replace Kin.
-      await fullAuto('me.structs.get("5-11").defenders=[];me.structs.get("5-37").protectedStructIndex=0');
-      await p.eval('beat()');await noMore(21);
+      await fullAuto(finishNow);
+      await p.eval('beat()');await noMore(24);
       assert.equal(await p.eval('out.at(-1).msgs[0].value.defenderStructId'),'5-37');
-      await p.eval('postGuard("5-37");me.structs.get("5-11").defenders=[];beat()');
-      await noMore(21);
-      await p.eval('loseGuard("5-37")');await check('Quill Hog');await shot('new-guard');
-      await p.eval('beat();beat()');await noMore(22);
+      await p.eval('postGuard("5-37");me.structs.get("5-11").defenders=[];charge(5);beat()');
+      await noMore(24);await check('Checking both packs');
+      const beforeKO=await p.eval('reads');
+      await p.eval('loseGuard("5-37")');await check('Quill Hog');
+      const clearAlert=`(()=>{
+        const stage=document.querySelector('.prowl-view canvas.stage'),tray=document.querySelector('#signs');
+        if(!tray?.children.length || !stage?.__hits?.length)return false;
+        const notice=tray.getBoundingClientRect(),top=stage.getBoundingClientRect().top;
+        return notice.height>0 && stage.__hits.every(hit=>top+hit.y-hit.r>=notice.bottom);
+      })()`;
+      await wait(clearAlert);await shot('new-guard');
+      if(width===320) {
+        await sleep(850);
+        assert.equal(await p.eval('reads'),beforeKO,'Refetched both fresh packs after KO animation');
+      }
+      await p.eval('paySign()');await ready('#signs .sign-b');await wait(clearAlert);await shot('pay-sign');
+      await tap('#signs .sign-b');assert(await p.eval('sawSign'));
+      await p.eval('beat();beat()');await noMore(25);
       assert.equal(await p.eval('out.at(-1).msgs[0].value.defenderStructId'),'5-110');
       await p.eval('postGuard("5-110");loseGuard("5-110");beat()');
-      await noMore(22);await check('Auto stopped · Check cover');await ready('.rp-ward');
+      await noMore(25);await check('Auto stopped · Check cover');await ready('.rp-ward');
       assert(!p.requests.some(r=>r.method==='POST'));
       assert.deepEqual(p.exceptions,[]);
-      console.log(width+'×'+height,mobile?'touch':'keyboard',width===390?'4× CPU':'1× CPU','Hunt '+huntMs+'ms, update '+ms+'ms, idle '+idle.join('/')+' canvas/read, 22 intercepted orders, solo king, Pulse, claims, guard → king, crossed reads, lanes, reconnect and ten-Kin packs OK');
+      console.log(width+'×'+height,mobile?'touch':'keyboard',width===390?'4× CPU':'1× CPU','Hunt '+huntMs+'ms, update '+ms+'ms, idle '+idle.join('/')+' canvas/read, 25 intercepted orders, solo king, Pulse, claims, guard → king, crossed reads, lanes, reconnect, ten-Kin packs and alerts OK');
     } catch(e) {
       await shot('error').catch(()=>{});
       console.error(width,e,await p.eval('location.hash+" "+document.body.innerText.slice(-600)').catch(()=>''),p.exceptions.slice(0,1));

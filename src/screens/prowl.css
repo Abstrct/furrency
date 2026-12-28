@@ -277,6 +277,18 @@ body[data-route=prowl] .sign:not(:has(.sign-b)) { pointer-events: none; }
 .raid-fighting b { font-size:20px; }
 .raid-fighting .raid-order-pair { gap:6px; }
 .raid-fighting progress { accent-color:var(--green); }
+/* On short phones share the first row with Stop, giving the Star lane
+   room even when a loss bulletin or Pulse meter appears. */
+@media (max-width:500px) and (max-height:660px) and (orientation:portrait) {
+  .prowl-view .raid-fighting {
+    display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px;
+    font-size:12px; padding:5px 8px 7px;
+  }
+  .prowl-view .raid-fighting > * { grid-column:1/-1; }
+  .prowl-view .raid-fighting strong { grid-column:1; justify-content:center; font-size:20px; gap:4px; }
+  .prowl-view .raid-fighting .raid-auto { grid-area:1/2; }
+  .prowl-view .raid-fighting progress { height:8px; }
+}
 .raid-forecast { color:var(--green); font:17px/1 var(--title); letter-spacing:.015em; }
 .raid-forecast.trade { color:#ffcb8e; }
 .raid-stopped, .raid-banner .raid-stopped {

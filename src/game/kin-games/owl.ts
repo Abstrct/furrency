@@ -51,6 +51,7 @@ export function seal(library:Library,index:number) {
   return {tiles:tiles.join(''),waves:library.waves-1};
 }
 const covers=['#ff6988','#37cabe','#be81ed','#ffa44b','#648df9'];
+const titles=['How to Hoot Softly','Tales of the Tide','Rhino’s Secret Poems','The Last Mooncake','Do Gremlins Dream?'];
 function bookcase(c:C,x:number,n:number){
   c.save();c.translate(x,50);
   box(c,-5,-10,57,316,8,'#25132f',4);
@@ -100,14 +101,16 @@ function gremlin(c:C,t:number){
   c.restore();
 }
 function danger(c:C,chosen:boolean,t:number){
-  const color=chosen?'#ffe857':'#ff8e92';
+  const color=chosen?'#ffe857':'#ff9aa6';
   if(chosen){
-    path(c,'M-23 -10 V-23 H-10 M10 -23 H23 V-10 M23 10 V23 H10 M-10 23 H-23 V10','',5,color);
+    path(c,'M-24 -12 V-24 H-12 M12 -24 H24 V-12 M24 12 V24 H12 M-12 24 H-24 V12','',4.5,color);
   }
   c.save();c.scale(1+Math.sin(t)*.035,1+Math.sin(t)*.035);
-  box(c,-15,-17,30,34,13,'#a81546',3,ink);
-  box(c,-15,-17,30,34,13,'',2,color);
-  label(c,'!',0,1,27,'#fff7da',0);
+  oval(c,0,0,20,20,'#ae143d',3,ink);
+  oval(c,0,-2,18,16,'#e52948');
+  path(c,'M-13 -7Q-9 -15 -1 -15','',3,'#ff8f9a');
+  oval(c,0,0,19,19,'',2.2,color);
+  label(c,'!',0,1,31,'#fff7da',2.6);
   c.restore();
 }
 function lock(c:C){
@@ -118,33 +121,44 @@ function lock(c:C){
 const owl:GameFactory=({random,reduced,kin,sound})=>{
   const halls=libraries(random);
   let stage=0,board=halls[stage],route=aisle(board.tiles),red=threatened(board.tiles);
-  let cursor=0,t=0,read=0,splash='',sealed=-1,reveal=0;
-  const help='Seal one ! each wave. The others hatch. Keep my path open!';
-  const keyHelp='Tap ! or use arrows and Space to seal';
+  let previous:number[]=[],hatched:number[]=[];
+  // Start the very first lesson on a threatened path tile. Row order alone
+  // points at a dead end on the upside-down versions of this room.
+  let cursor=Math.max(0,red.findIndex(i=>route.includes(i)));
+  let t=0,read=0,splash='',sealed=-1,reveal=0,arrival=0;
+  const help='Seal a red mark on my path to the book. The rest hatch!';
+  const keyHelp='Tap ! or cycle with arrows. Space seals.';
   const buttons=['←','SEAL','→'];
+  function advice(){
+    if(!red.some(i=>route.includes(i)))return 'Path clear for now. Seal a nearby mark to stop the spread.';
+    return board.waves===1?'One last wave! Keep my path to the book open.':
+      'Shield one red mark each wave. Keep a path to the book!';
+  }
   function point(i:number) {
     if(game.done||splash||!red.includes(i))return;
+    previous=route;
+    hatched=red.filter(j=>j!==i);
     board=seal(board,i);
     route=aisle(board.tiles);red=threatened(board.tiles);sealed=i;
-    reveal=.36;
+    reveal=.44;
     cursor=0;
     if(!route.length || board.waves===0 || !red.length){
       if(!route.length){
         splash='PATH BLOCKED';
-        game.say='They cut me off! Seal a red ! on my dotted path.';
+        game.say='That X is where they cut me off. Keep a path to the book!';
         sound('miss');
       }else{
         read++;
         const bonus=5*[...board.tiles].filter(tile=>tile==='.'||tile==='S').length;
         game.score+=100+bonus;
         splash='SAVED! +'+(100+bonus);
-        game.say='One book rescued! +100 and +5 per open floor tile.';
+        game.say='Saved “'+titles[stage]+'”! +100 and +5 per safe tile.';
         sound('great');
       }
       game.buttons=[stage===4?'FINISH':'NEXT'];
       game.hint=stage===4?'Space to finish':'Space to open the next room';
     } else {
-      game.say=board.waves===1?'One last wave. Keep the dotted path clear!':'Gold shields stop gremlins. I can walk over them!';
+      game.say=stage===0?'We can walk on shields. Gremlins can’t. One wave left!':advice();
       sound('zap');
     }
   }
@@ -155,9 +169,9 @@ const owl:GameFactory=({random,reduced,kin,sound})=>{
       game.say=read===5?'All five! I’ll add your name to the bibliography.':'Phew! Tomorrow I’ll try a quieter hobby. Drums.';
       return;
     }
-    board=halls[++stage];splash='';sealed=-1;reveal=cursor=0;
+    board=halls[++stage];splash='';sealed=-1;arrival=reveal=cursor=0;
     route=aisle(board.tiles);red=threatened(board.tiles);
-    game.say=help;game.buttons=buttons;game.hint=keyHelp;
+    game.say=advice();game.buttons=buttons;game.hint=keyHelp;
     sound('tap');
   }
   function action(i:number){
@@ -171,7 +185,11 @@ const owl:GameFactory=({random,reduced,kin,sound})=>{
   }
   const game:ReturnType<GameFactory>={
     score:0,say:help,done:false,result:'',buttons,hint:keyHelp,
-    tick(dt){if(!game.done){t+=dt;reveal=Math.max(0,reveal-dt);}},
+    tick(dt){
+      if(game.done)return;
+      t+=dt;reveal=Math.max(0,reveal-dt);
+      if(splash)arrival=Math.min(1,arrival+dt);
+    },
     button(i,down){if(down)action(i);},
     key(k,down){
       if(!down)return;
@@ -184,10 +202,20 @@ const owl:GameFactory=({random,reduced,kin,sound})=>{
     pointer(kind,p){
       if(game.done || splash || kind!=='down')return;
       const col=Math.round((p.x-x(0))/57),row=Math.round((p.y-y(0))/56);
-      if(col<0||col>4||row<0||row>4)return;
-      const i=col+row*5;
-      if(red.includes(i))point(i);
-      else game.say='Tap a red ! before it becomes a paper gremlin.';
+      const i=col<0||col>4||row<0||row>4?-1:col+row*5;
+      // Give edge taps a few extra pixels on phones. A direct hit always
+      // wins and ambiguous taps in a gap never spend a wave.
+      if(red.includes(i))return point(i);
+      const near=red.filter(j=>Math.hypot(x(j)-p.x,y(j)-p.y)<35);
+      if(near.length===1)return point(near[0]);
+      switch(board.tiles[i]){
+        case 'O':game.say='I follow the dotted trail. Shield one red mark each wave.';break;
+        case 'B':game.say='My book! Leave a path to it until the last wave.';break;
+        case 'S':game.say='Gold shields stop gremlins. I can walk over them!';break;
+        case 'G':game.say='Gremlins spread up, down and sideways. Seal a red mark!';break;
+        case '#':game.say='Stacks block us both. Look for a red mark to shield.';break;
+        default:game.say=advice();
+      }
     },
     draw(c){
       c.save();c.lineJoin='round';c.lineCap='round';
@@ -204,39 +232,68 @@ const owl:GameFactory=({random,reduced,kin,sound})=>{
         box(c,x(i)-24,y(i)-23,48,46,6,'',1,'#ffffff18');
         if(tile==='.' && !red.includes(i))shine(c,x(i),y(i),6,'#efb6ff4f');
       }
-      if(route.length){
+      const rescue=!!splash&&route.length>0;
+      const travel=reduced?1:Math.max(0,Math.min(1,(arrival-.12)/.78));
+      const pathTiles=route.length?route:previous;
+      if(pathTiles.length){
         c.save();c.beginPath();
-        for(const i of route)c.lineTo(x(i),y(i));
+        for(const i of pathTiles)c.lineTo(x(i),y(i));
         c.lineWidth=14;c.strokeStyle='#0d2d44';c.stroke();
-        c.lineWidth=10;c.strokeStyle='#147283';c.stroke();
+        c.lineWidth=10;c.strokeStyle=route.length?'#147283':'#b42454';c.stroke();
         c.lineWidth=5;c.setLineDash([3,10]);c.lineDashOffset=-time*16;
-        c.strokeStyle='#99ffea';c.stroke();c.restore();
+        c.strokeStyle=route.length?'#99ffea':'#ffc6c2';c.stroke();c.restore();
       }
       for(let i=0;i<25;i++){
         const tile=board.tiles[i];
         c.save();c.translate(x(i),y(i));
-        if(tile==='B'){
+        if(tile==='B'&&!(rescue&&travel===1)){
           tome(c);shine(c,16,-19,6+Math.cos(3*time)*2,'#fffba7');
-        }else if(tile==='O'){
+        }else if(tile==='O'&&!rescue){
           oval(c,0,15,23,8,'#22113b');
-          kin(c,4,0,27,53,time);
+          kin(c,4,0,24,47,time);
         }else if(tile==='#')stack(c);
         else if(tile==='S'){
-          if(!reduced && sealed===i && reveal>0)oval(c,0,0,24,24,'#fff2c362');
+          if(!reduced && sealed===i && reveal>0){
+            oval(c,0,0,24,24,'#fff2c362');
+            for(const k of [-1,1])shine(c,18*k,15*k,7,'#ffffb3');
+            const size=1+.2*Math.sin(reveal/.44*Math.PI);
+            c.scale(size,size);
+          }
           lock(c);
-        }else if(tile==='G')gremlin(c,time*5+i);
-        else if(!splash && red.includes(i))danger(c,red[cursor]===i,time*4);
+        }else if(tile==='G'){
+          if(!reduced&&reveal>0&&hatched.includes(i)){
+            const size=1-Math.max(0,reveal-.18)*2;
+            c.scale(size,size);
+          }
+          gremlin(c,time*5+i);
+          if(!route.length&&previous.includes(i)){
+            oval(c,0,0,19,19,'#ab144fd4',3);
+            path(c,'M-9 -9L9 9M9 -9L-9 9','',6,'#ffecac');
+          }
+        }else if(!splash && red.includes(i))danger(c,red[cursor]===i,time*4);
+        c.restore();
+      }
+      if(rescue){
+        const d=travel*(route.length-1),a=route[Math.floor(d)],b=route[Math.ceil(d)],f=d%1;
+        const px=x(a)+(x(b)-x(a))*f,py=y(a)+(y(b)-y(a))*f;
+        c.save();c.translate(px,py);
+        oval(c,0,17,21,7,'#110f3677');
+        kin(c,4,0,24-7*Math.sin(Math.PI*f),47,time);
+        if(travel===1){
+          for(const k of [-1,1])shine(c,k*25,-16,8,'#fff2a2');
+          c.translate(19,13);c.scale(.63,.63);tome(c);
+        }
         c.restore();
       }
       const tot=halls[stage].waves;
-      box(c,21,7,126,35,12,ink);
-      label(c,'BOOK '+(stage+1)+' / 5',84,26,22,'#ffe39a',0);
-      box(c,171,7,207,35,12,ink);
-      if(splash)label(c,splash,274,26,23,route.length?'#6cffd5':'#ff8b9c',0,188);
+      box(c,43,7,123,35,12,ink);
+      label(c,'BOOK '+(stage+1)+' / 5',104,26,22,'#ffe39a',0);
+      box(c,171,7,186,35,12,ink);
+      if(splash)label(c,splash,264,26,23,route.length?'#6cffd5':'#ff8b9c',0,174);
       else{
-        label(c,'WAVES',218,26,20,'#fff7de',0);
+        label(c,'WAVE '+(tot-board.waves+1)+'/'+tot,218,26,20,'#fff7de',0,78);
         for(let j=0;j<tot;j++){
-          const px=270+21*j;
+          const px=266+20*j;
           oval(c,px,24,8,8,j<board.waves?'#ff5e84':'#5c485f');
           if(j<board.waves)label(c,'!',px,25,14,'#fff3cc',0);
         }

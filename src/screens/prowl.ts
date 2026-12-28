@@ -46,7 +46,7 @@ function remaining(fc:Forecast) {
 
 type AutoPlan =
   | {kind:'stop';why:string}
-  | {kind:'read'}
+  | {kind:'read';ours:boolean;theirs:boolean}
   | {kind:'busy'}
   | {kind:'guard';a:OwnedStruct;t:OwnedStruct;cost:number}
   | {kind:'hit';a:OwnedStruct;t:OwnedStruct;cost:number;forecast:Forecast};
@@ -488,7 +488,7 @@ export function prowl(ctx: Ctx): Screen {
       audio.zap();
       track(job,j => {
         if (unheard === j.id) unheard = null;
-        if (j.status === 'success') hear(j.events || [], j.hash || j.id, j.height);
+        if (j.status === 'success') hear(j.events || [], j.hash || j.id, j.height, j.updatedAt);
         else if (j.status === 'failed') {
           if(fightOn)stopAuto(j.unknown?'POUNCE UNCONFIRMED':'POUNCE FAILED');
           if(!j.unknown){say('POUNCE FAILED · CHECK AND RETRY');audio.thud();}
@@ -590,13 +590,18 @@ export function prowl(ctx: Ctx): Screen {
          ((j.height||0)>p.readHeight || j.updatedAt>(p.readStartedAt??p.readAt)))spent=true;
     }
     if(p.fleet && !p.fleet.commandStruct)return {kind:'stop',why:'CHECK KING · USE TACTICS'};
-    if(spent || rechecking || stalePack(p) || stalePack(f)) {
+    const king=wyrmOf(p),cover=king && guardsOf(king,p)[0];
+    // A Guard receipt often beats its assignment into the report. Until
+    // that guard appears or falls, don't attack or pay for another one.
+    const missingCover=!!autoGuard && !cover && !guardFell(p,autoGuard);
+    const ours=spent || missingCover || stalePack(p),theirs=stalePack(f);
+    if(ours || theirs || rechecking) {
       autoRead??={height:live.height,started:Date.now(),asked:false};
       return live.height-autoRead.height>=8 || Date.now()-autoRead.started>=20_000 ?
-        {kind:'stop',why:'CHECK REPORT'}:{kind:'read'};
+        {kind:'stop',why:missingCover?'CHECK COVER':'CHECK REPORT'}:{kind:'read',ours,theirs};
     }
     autoRead=undefined;
-    const king=wyrmOf(p),route=objective(f);
+    const route=objective(f);
     if(!king || !alive(king) || !king.online)return {kind:'stop',why:'CHECK KING'};
     if(!route || !list.length) {
       const leap=route && reach(king,route.king).soar;
@@ -610,10 +615,14 @@ export function prowl(ctx: Ctx): Screen {
     // A guard is a live order too. Never spend it on a blocked attack,
     // or queue it behind a Pulse shortfall and an obsolete forecast.
     // A standing guard may come into view during the first refresh.
-    autoGuard=guardsOf(king,p)[0]?.id ?? autoGuard;
+    autoGuard=cover?.id ?? autoGuard;
     const guard=nextGuard(p,king);
-    if(guard && autoGuard && (!guardFell(p,autoGuard) || replaced))return {kind:'stop',why:'CHECK COVER'};
-    if(guard)return {kind:'guard',a:guard,t:king,cost:guard.type!.defendChangeCharge};
+    if(guard && replaced)return {kind:'stop',why:'CHECK COVER'};
+    // On defense a clean knockout ends the threat now. On a raid, the
+    // snatch still needs protection, so keep a same-zone shield first.
+    const finish=m.t===route.king && m.f.fellMark===1 && !m.f.backMax && empire.charge(p)>=m.f.arm.charge;
+    if(guard && !(finish && (defending() || guard.ambit!==king.ambit)))
+      return {kind:'guard',a:guard,t:king,cost:guard.type!.defendChangeCharge};
     return {kind:'hit',a:m.a,t:m.t,cost:m.f.arm.charge,forecast:m.f};
   }
   function toggleAuto() {
@@ -660,7 +669,14 @@ export function prowl(ctx: Ctx): Screen {
     if(plan.kind==='busy')return;
     if(plan.kind==='read'){
       if(autoRead && !autoRead.asked && !rechecking && height>autoRead.height+1) {
-        autoRead.asked=true;void recheck();
+        // A fallback read is a nudge, not a second lock. A newer report
+        // can arrive through the feed before this request returns. Never
+        // dirty a fresh pack. Give a scheduled follow-up two more beats
+        // before making one last request in case that follow-up failed.
+        if((plan.ours && p.readSuperseded || plan.theirs && f.readSuperseded) && height<=autoRead.height+3)return;
+        autoRead.asked=true;
+        if(plan.ours)void empire.refresh(p.playerId);
+        if(plan.theirs)void empire.refresh(f.playerId);
       }
       return;
     }
@@ -693,7 +709,7 @@ export function prowl(ctx: Ctx): Screen {
     const owner = bw.attackerOwner ? empire.players.get(bw.attackerOwner) : null;
     if (owner && height && height > owner.lastAction) owner.lastAction = height;
   }
-  function hear(events: { type: string; data: unknown }[], key: string, height?: number) {
+  function hear(events: { type: string; data: unknown }[], key: string, height?: number, heard=Date.now()) {
     events.forEach((e, i) => {
       if (e.type !== 'EventAttack') return;
       const bw = readBlow(e.data, `${key}:${i}`, (id) => typeOf(id));
@@ -718,13 +734,13 @@ export function prowl(ctx: Ctx): Screen {
       if (told.length > 12) told.length = 12;
       const {head,bits}=tellBlow(bw,who);
       report.textContent=[head,...bits.map(bit=>bit.text)].join(' · ');
-      show(bw);
+      show(bw,height,heard);
     });
     paintFray(); paint();
   }
   /** The blow as the chain told it, in its order: every shot of the volley with its counters, burst
    * and answer, the recoil and spire, and only then the attacker's fall. */
-  function show(bw:Blow) {
+  function show(bw:Blow,height:number|undefined,heard:number) {
     if(!bw.shots.length)return;
     const beats=volley(bw);
     scene.volley(beats);
@@ -741,8 +757,15 @@ export function prowl(ctx: Ctx): Screen {
       },fall.at);
       if(fall.id===king)laterOnTrip(()=>audio.howl(.12),fall.at+420);
     }
-    // Keep the refresh independent of rendering, including a hidden tab.
-    laterOnTrip(()=>{if(p)void empire.refresh(p.playerId);if(f && f.playerId!==p?.playerId)void empire.refresh(f.playerId);},beats.duration);
+    // A report started after this blow already includes it. Don't force
+    // both packs through a second read just because the animation ended.
+    laterOnTrip(()=>{
+      for(const side of [p,f]) {
+        const now=side && empire.players.get(side.playerId);
+        if(!now || now.readSuperseded)continue;
+        if(!now.readStartedAt || now.readStartedAt<heard || now.readHeight<(height||0))void empire.refresh(now.playerId);
+      }
+    },beats.duration);
   }
   function finish(events: readonly { type: string; data?: unknown }[], height: number, source?:TxJob) {
     const p = me(), f = foe();
@@ -764,7 +787,7 @@ export function prowl(ctx: Ctx): Screen {
   }
   const offTx = live.onTx(tx => {
     observe(tx);
-    if (tx.events.some(e => e.type === 'EventAttack')) hear(tx.events, tx.hash || String(tx.height), tx.height);
+    if (tx.events.some(e => e.type === 'EventAttack')) hear(tx.events, tx.hash || String(tx.height), tx.height, tx.time);
     if (tx.events.some(e => e.type === 'EventOreTheft' || e.type === 'EventRaid')) finish(tx.events, tx.height);
   });
   offs.push(txq.onSettled(j => {
@@ -889,7 +912,8 @@ export function prowl(ctx: Ctx): Screen {
         h('bdi',null,ownName(p.playerId,step.t.id,step.t.typeId)):beastName(step.t.typeId));
     const fc=step?.kind==='hit'?step.forecast:null;
     const risk=fc?.lost ? (fc.lost<.01?'<1%':pct(fc.lost))+' fall risk' : 'No fall expected';
-    const forecastText=fc ? (fc.guard?beastName(fc.guard.typeId)+' blocks · ':'')+
+    const forecastText=fc ? (fc.guard?beastName(fc.guard.typeId)+' blocks · ':
+      fc.fellMark===1 && isWyrm(step?.t)?'King KO · ':fc.land<1?'Hit '+pct(fc.land)+' · ':'')+
       (fc.backMax?'Up to '+fc.backMax+' back · '+risk:'No counter expected') :
       step?.a.ambit===step?.t.ambit?'Ready to shield your king':'Different zones · guard may miss';
     strike.append(h('section',{class:'raid-banner raid-status raid-fighting'},
@@ -1063,7 +1087,7 @@ export function prowl(ctx: Ctx): Screen {
     strike.append(row);
     if (note && inFight()) strike.append(h('span', { class: 'refusal', title: tag(note) }, tag(note) === 'NOPE' && /^[A-Z ·]+$/.test(note) ? note : tag(note)));
     if (fightNote) strike.append(h('div',{class:'raid-stopped',role:'status'},fightNote,
-      /CHECK REPORT|LINK LOST/.test(fightNote) && h('button',{type:'button',class:'raid-check',
+      /CHECK REPORT|CHECK COVER|LINK LOST/.test(fightNote) && h('button',{type:'button',class:'raid-check',
         disabled:rechecking,onclick:recheck,'aria-label':'Check report'},glyph('redo',18))));
   }
 
@@ -1189,13 +1213,18 @@ export function prowl(ctx: Ctx): Screen {
   // the lanes live between the war bar and the strike panel, whatever size those take on this screen
   const resize = () => {
     const c = canvas.getBoundingClientRect(), wb = warbarEl.getBoundingClientRect(), sk = strikeEl.getBoundingClientRect();
+    // The alert tray is a fixed live region shared with other screens.
+    // Put its first row below the actual controls, even after wrapping.
+    const reserve=parseFloat(getComputedStyle(warbarEl).paddingBottom);
+    if(reserve && wb.height && !ending)document.getElementById('signs')?.style.setProperty('--battle-y',wb.bottom-reserve+5+'px');
     const sideBySide = sk.width && sk.left >= c.right - 1;
     const top = wb.height ? wb.bottom - c.top + 47 : 62;
     const bottom = sideBySide ? 8 : sk.height ? c.bottom - sk.top + 12 : 22;
     scene.inset = { top, bottom };
   };
   const fit = new ResizeObserver(resize);
-  [warbarEl, strikeEl, canvas].forEach((part) => fit.observe(part));
+  fit.observe(warbarEl,{box:'border-box'});
+  [strikeEl, canvas].forEach((part) => fit.observe(part));
   let preferences=settingsNote();
   window.addEventListener('offline', paint);
   window.addEventListener('online', paint);
@@ -1213,6 +1242,6 @@ export function prowl(ctx: Ctx): Screen {
 
   return {
     el, title: 'PROWL',
-    leave: () => { left=true;fightOn=false;revision++;choice.close();map.stop();timers.forEach(clearTimeout);tactics.close();fit.disconnect(); offs.forEach((f) => f()); releaseOrders(); for (const w of watched) empire.unwatch(w); stage?.dispose(); },
+    leave: () => { left=true;fightOn=false;revision++;choice.close();map.stop();timers.forEach(clearTimeout);tactics.close();fit.disconnect(); document.getElementById('signs')?.style.removeProperty('--battle-y'); offs.forEach((f) => f()); releaseOrders(); for (const w of watched) empire.unwatch(w); stage?.dispose(); },
   };
 }

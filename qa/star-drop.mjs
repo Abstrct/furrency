@@ -8,6 +8,8 @@ const app=new URL(process.argv[2] || 'http://127.0.0.1:5193/');
 assert(app.protocol==='http:' && ['localhost','127.0.0.1'].includes(app.hostname));
 
 async function setup({me,rival,paw,load,typeOf,empire}) {
+  const noon=Date.UTC(2026,11,27,12);
+  Date.now=()=>noon+Math.floor(performance.now());
   const {live}=await load('chain/live'), {pow}=await load('pow/pow');
   pow.schedule=()=>{};
   pow.submit=pow.save=()=>{window.orders++; throw Error('Unexpected device action');};
@@ -131,7 +133,14 @@ try {
       assert.equal(await p.eval(q('.sd-tally')+'.innerText'),score);
       assert.equal(await p.eval(q('.sd-stats div:nth-child(2) b')+'.innerText'),score.split(' ')[0]);
       assert.equal(await p.eval(q('.sd-stats div:last-child b')+'.innerText'),overnight?'0':'1');
+      assert.match(await p.eval(q('.sd-hint')+'.textContent'),overnight?/new cave/:/Daily star earned/);
       if(overnight)assert.equal(await p.eval(q('.sd-stats div:first-child b')+'.innerText'),'—');
+      if(width===480){
+        await p.eval('const clock=Date.now; Date.now=()=>clock()+86400000;window.dispatchEvent(new Event("focus"))');
+        assert.equal(await p.eval(q('.sd-stats div:last-child b')+'.innerText'),'0','New day while result is open');
+        assert.equal(await p.eval(q('.sd-result b')+'.innerText'),score);
+        assert.match(await p.eval(q('.sd-hint')+'.innerText'),/new cave/i);
+      }
       await tap('.sd-again'); await ready('.sd-go');
       assert(!await p.eval(visible('.sd-result')),'Result remained on retry');
       await tap('.sd-close'); await wait('!'+q('.sd-dialog[open]'));
@@ -146,6 +155,11 @@ try {
           return {x:r.x+r.width/2,y:r.y+r.height/2,id:1}`);
         await p.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point]});
         await wait(q('.sd-go')+'.innerText.includes("2 / 5")');
+        // A second finger landing elsewhere while the first still rests on
+        // DROP must not spend the next star.
+        const other=await p.eval(`const r=${q('.sd-field canvas')}.getBoundingClientRect();
+          return {x:r.x+r.width/2,y:r.y+r.height/2,id:2}`);
+        await p.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point,other]});
         await p.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
         await sleep(680);
         assert.match(await p.eval(q('.sd-go')+'.innerText'),/2 \/ 5/,'Lift issued an extra drop');
